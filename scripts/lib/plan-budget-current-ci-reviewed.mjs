@@ -5497,7 +5497,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/lib/meta-customer-provider.mjs",
-          "sha256": "a0ea53f1262a5c7319665cf4a7e4cc75dba3d728197c75ca5faa668329304a0b"
+          "sha256": "157057f7097c39a13403b54169afbc9a52755e69bcf36f0826be04da4770e1d1"
         },
         {
           "path": "src/lib/meta-customer-templates.mjs",
@@ -6644,7 +6644,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/lib/meta-customer-provider.mjs",
-          "sha256": "a0ea53f1262a5c7319665cf4a7e4cc75dba3d728197c75ca5faa668329304a0b"
+          "sha256": "157057f7097c39a13403b54169afbc9a52755e69bcf36f0826be04da4770e1d1"
         },
         {
           "path": "src/lib/meta-customer-templates.mjs",
@@ -7812,7 +7812,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/lib/meta-customer-provider.mjs",
-          "sha256": "a0ea53f1262a5c7319665cf4a7e4cc75dba3d728197c75ca5faa668329304a0b"
+          "sha256": "157057f7097c39a13403b54169afbc9a52755e69bcf36f0826be04da4770e1d1"
         },
         {
           "path": "src/lib/meta-customer-templates.mjs",
@@ -8742,7 +8742,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/lib/meta-customer-provider.mjs",
-          "sha256": "a0ea53f1262a5c7319665cf4a7e4cc75dba3d728197c75ca5faa668329304a0b"
+          "sha256": "157057f7097c39a13403b54169afbc9a52755e69bcf36f0826be04da4770e1d1"
         },
         {
           "path": "src/lib/meta-customer-templates.mjs",
@@ -9599,7 +9599,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/lib/meta-customer-provider.mjs",
-          "sha256": "a0ea53f1262a5c7319665cf4a7e4cc75dba3d728197c75ca5faa668329304a0b"
+          "sha256": "157057f7097c39a13403b54169afbc9a52755e69bcf36f0826be04da4770e1d1"
         },
         {
           "path": "src/lib/meta-customer-templates.mjs",
@@ -40871,48 +40871,73 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         "path": "src/lib/meta-customer-provider.mjs",
         "status": "MODIFIED",
         "previousSha256": "1e0ffbe9d6ad70f21dbe0a9d5f1b6a4ad27c1d3d50a1852d0db2f8ef0607377a",
-        "currentSha256": "a0ea53f1262a5c7319665cf4a7e4cc75dba3d728197c75ca5faa668329304a0b",
+        "currentSha256": "157057f7097c39a13403b54169afbc9a52755e69bcf36f0826be04da4770e1d1",
         "previousBytes": 71544,
-        "currentBytes": 74111,
+        "currentBytes": 75552,
         "inverseHunks": [
           {
-            "currentOffsetCharacters": 15129,
+            "currentOffsetCharacters": 1158,
+            "currentText": "const ownRuntimeTemplateLookups=new WeakMap();\n",
+            "previousText": ""
+          },
+          {
+            "currentOffsetCharacters": 15176,
             "currentText": " let inspectedAssets=null,inspectionSequence=0;const registrationProofs=new WeakMap(),transferInventoryProofs=new WeakMap();\n",
             "previousText": " let inspectedAssets=null,inspectionSequence=0;const registrationProofs=new WeakMap();\n"
           },
           {
-            "currentOffsetCharacters": 27914,
+            "currentOffsetCharacters": 27961,
             "currentText": "  const businessAssets={systemUserAssigned:false,appOwned:false,wabaOwned:false};\n  for(const [edge,expected,key] of [['system_users',String(debug.user_id),'systemUserAssigned'],['owned_apps',current.appId,'appOwned'],['owned_whatsapp_business_accounts',current.wabaId,'wabaOwned']]){\n",
             "previousText": "  for(const [edge,expected] of [['system_users',String(debug.user_id)],['owned_apps',current.appId],['owned_whatsapp_business_accounts',current.wabaId]]){\n"
           },
           {
-            "currentOffsetCharacters": 28645,
+            "currentOffsetCharacters": 28692,
             "currentText": "   businessAssets[key]=true;\n",
             "previousText": ""
           },
           {
-            "currentOffsetCharacters": 28678,
+            "currentOffsetCharacters": 28725,
             "currentText": "  const audit=Object.freeze({});ownAudits.set(audit,{policyDigest:current.policyDigest,tokenDigest:customerTokenDigest(token),systemUserId:String(debug.user_id),tokenExpiresAt:ownTokenExpiry(debug),dataAccessExpiresAt:ownDataAccessExpiry(debug),expiresAt:Math.min(Date.parse(current.expiresAt),debug.expires_at*1000,debug.data_access_expires_at?debug.data_access_expires_at*1000:Infinity,now()+60000),businessAssets:Object.freeze(businessAssets)});\n",
             "previousText": "  const audit=Object.freeze({});ownAudits.set(audit,{policyDigest:current.policyDigest,tokenDigest:customerTokenDigest(token),systemUserId:String(debug.user_id),tokenExpiresAt:ownTokenExpiry(debug),dataAccessExpiresAt:ownDataAccessExpiry(debug),expiresAt:Math.min(Date.parse(current.expiresAt),debug.expires_at*1000,debug.data_access_expires_at?debug.data_access_expires_at*1000:Infinity,now()+60000)});\n"
           },
           {
-            "currentOffsetCharacters": 31396,
+            "currentOffsetCharacters": 31443,
             "currentText": "  const audit=ownAudits.get(ownAudit);\n  // Only the real, completed business audit can accompany this exact phone\n  // observation. Stored connection flags and externally supplied DTOs cannot\n  // manufacture this module-private witness.\n  if(audit?.policyDigest!==policy.policyDigest||audit.tokenDigest!==frame.tokenDigest||audit.expiresAt<=now()||!['systemUserAssigned','appOwned','wabaOwned'].every(key=>audit.businessAssets?.[key]===true))return;\n",
             "previousText": ""
           },
           {
-            "currentOffsetCharacters": 32315,
+            "currentOffsetCharacters": 32362,
             "currentText": "  const checkedAt=now(),businessAssets=Object.freeze({...audit.businessAssets,phoneInWaba:true,checkedAt:new Date(checkedAt).toISOString()});\n  frame.inspection={sequence,current:()=>sequence===inspectionSequence,checkedAt,projection:Object.freeze({codeVerificationPresent:present,codeVerificationState:verification,registered:phone.status==='CONNECTED'&&phone.platform_type==='CLOUD_API',platformState:platform,displayComparable:normalized!==null,displayMatchesExpected:normalized!==null&&normalized===policy.expectedPhoneE164,businessAssets})};\n",
             "previousText": "  frame.inspection={sequence,current:()=>sequence===inspectionSequence,checkedAt:now(),projection:Object.freeze({codeVerificationPresent:present,codeVerificationState:verification,registered:phone.status==='CONNECTED'&&phone.platform_type==='CLOUD_API',platformState:platform,displayComparable:normalized!==null,displayMatchesExpected:normalized!==null&&normalized===policy.expectedPhoneE164})};\n"
           },
           {
-            "currentOffsetCharacters": 53517,
+            "currentOffsetCharacters": 34669,
+            "currentText": " async function lookupTemplateByName({token,wabaId,name}){\n   if(!metaAssetId(wabaId)||!/^[a-z0-9_]{1,512}$/.test(name||''))throw new WorkspaceError('META_CUSTOMER_TEMPLATE_INVALID');\n   const result=await request(wabaId+'/message_templates?'+new URLSearchParams({name,fields:'id,name,status,language,category,components',limit:'100'}),{token});\n   if(!Array.isArray(result.data)||result.paging?.next)throw new WorkspaceError('META_CUSTOMER_TEMPLATE_LOOKUP_UNCONFIRMED',503);\n   const exact=result.data.filter(item=>item.name===name);if(exact.length>1)throw new WorkspaceError('META_CUSTOMER_TEMPLATE_IDENTITY_CONFLICT',409);return exact[0]||null;\n }\n async function authorizedTemplateDefinition({capability,connection,token,beforeExternal,context,blueprintKey}){\n    const {buildCustomerTemplate}=await import('./meta-customer-templates.mjs');\n    const current=ownCompanyTransportPolicy(capability,environment,now()),canonical=ownCompanyConnectionPolicy(connection,environment,now());\n    if(ownCompanyCapabilityKind(capability)!=='RUNTIME'||current.grantDigest!==canonical?.grantDigest||current.connectionId!==connection.id||current.tokenDigest!==customerTokenDigest(token||'')||context?.member?.role!=='ADMIN'||context.member.actorId!==current.actorId||context.member.organizationId!==current.organizationId||context.session?.userId!==current.clerkUserId||context.session.organizationId!==current.clerkOrganizationId||context.session.organizationRole!=='org:admin'||context.project?.id!==current.projectId||typeof beforeExternal!=='function')throw new WorkspaceError('META_OWN_COMPANY_UNAVAILABLE',403);\n    return buildCustomerTemplate(connection,blueprintKey);\n }\n const api={\n",
+            "previousText": " return {\n"
+          },
+          {
+            "currentOffsetCharacters": 42751,
+            "currentText": "   async forOwnTemplateRecovery({capability,connection,token,beforeExternal,context,blueprintKey}){\n    if(ownCapability||pilotCapability)throw new WorkspaceError('META_OWN_COMPANY_ADAPTER_UNAVAILABLE',409);\n    const binding={capability,connection,token,beforeExternal};\n    const definition=await authorizedTemplateDefinition({...binding,context,blueprintKey});\n    const wabaId=ownCompanyTransportPolicy(capability,environment,now()).wabaId;\n    const scoped=await ownConnectionProvider(binding);\n    const lookup=ownRuntimeTemplateLookups.get(scoped);\n    if(!lookup)throw new WorkspaceError('META_OWN_COMPANY_ADAPTER_UNAVAILABLE',409);\n    return Object.freeze({async findTemplate(input){\n     if(input?.token!==token||input.wabaId!==wabaId||input.name!==definition.name)throw new WorkspaceError('META_OWN_COMPANY_ASSET_REJECTED',403);\n     return lookup({token,wabaId,name:definition.name});\n    }});\n   },\n   async forOwnTemplateAdministration({capability,connection,token,beforeExternal,context,blueprintKey}){\n    const definition=await authorizedTemplateDefinition({capability,connection,token,beforeExternal,context,blueprintKey});\n    const administration=Object.freeze({});ownTemplateAdministrations.set(administration,{capability,definition});\n",
+            "previousText": "   async forOwnTemplateAdministration({capability,connection,token,beforeExternal,context,blueprintKey}){\n    // The catalogue is needed only for this explicit management action. Keep\n    // read-only transport/release inspection free of the template UI graph.\n    const {buildCustomerTemplate}=await import('./meta-customer-templates.mjs');\n    const current=ownCompanyTransportPolicy(capability,environment,now()),canonical=ownCompanyConnectionPolicy(connection,environment,now());\n    if(ownCompanyCapabilityKind(capability)!=='RUNTIME'||current.grantDigest!==canonical?.grantDigest||current.connectionId!==connection.id||current.tokenDigest!==customerTokenDigest(token||'')||context?.member?.role!=='ADMIN'||context.member.actorId!==current.actorId||context.member.organizationId!==current.organizationId||context.session?.userId!==current.clerkUserId||context.session.organizationId!==current.clerkOrganizationId||context.session.organizationRole!=='org:admin'||context.project?.id!==current.projectId||typeof beforeExternal!=='function')throw new WorkspaceError('META_OWN_COMPANY_UNAVAILABLE',403);\n    const administration=Object.freeze({}),definition=buildCustomerTemplate(connection,blueprintKey);ownTemplateAdministrations.set(administration,{capability,definition});\n"
+          },
+          {
+            "currentOffsetCharacters": 55217,
             "currentText": "  async verifyTransferGrant({token,wabaId,phoneNumberId}){\n    config(true);if(readiness!==metaCustomerReadiness||ownCapability||pilotCapability)throw new WorkspaceError('COMPANY_TRANSFER_PROVIDER_GRANT_REJECTED',403);\n    const verification=await this.inspect({token,wabaId,phoneNumberId,numberMode:'DEDICATED',inspectionPhase:META_CUSTOMER_INSPECTION_PHASE.OPERATIONAL});\n    const inventory=transferInventoryProofs.get(verification);\n    if(!inventory||inventory.complete!==true||inventory.phoneIds.length!==1||inventory.phoneIds[0]!==phoneNumberId||verification.registered!==true||verification.isOnBizApp!==false||verification.platformType!=='CLOUD_API')throw new WorkspaceError('COMPANY_TRANSFER_WABA_SCOPE_REJECTED',409);\n    const subscribed=await this.inspectSubscription({token,wabaId});if(!subscribed)throw new WorkspaceError('COMPANY_TRANSFER_SUBSCRIPTION_REQUIRED',409);\n    return {token,wabaId,phoneNumberId,inventory:[...inventory.phoneIds],checkedAt:new Date(now()).toISOString(),verification:{...verification,displayPhoneNumber:normalizeCompanyPhone(verification.displayPhoneNumber,true)},subscribed};\n   },\n   async exchangeTransferGrant({code,wabaId,phoneNumberId}){\n    config(true);if(readiness!==metaCustomerReadiness||ownCapability||pilotCapability)throw new WorkspaceError('COMPANY_TRANSFER_PROVIDER_GRANT_REJECTED',403);\n    const token=await this.exchange(code);return {...await this.verifyTransferGrant({token,wabaId,phoneNumberId}),origin:'fresh-customer-oauth'};\n   },\n   async exchange(code){\n",
             "previousText": "  async exchange(code){\n"
           },
           {
-            "currentOffsetCharacters": 63049,
+            "currentOffsetCharacters": 64749,
             "currentText": "   if(readiness===metaCustomerReadiness&&!ownCapability&&!pilotCapability)transferInventoryProofs.set(verified,Object.freeze({complete:!phones.paging?.next,phoneIds:Object.freeze(phones.data.map(item=>String(item.id)))}));\n",
+            "previousText": ""
+          },
+          {
+            "currentOffsetCharacters": 72013,
+            "currentText": "   return lookupTemplateByName({token,wabaId,name});\n",
+            "previousText": "   if(!metaAssetId(wabaId)||!/^[a-z0-9_]{1,512}$/.test(name||''))throw new WorkspaceError('META_CUSTOMER_TEMPLATE_INVALID');\n   const result=await request(wabaId+'/message_templates?'+new URLSearchParams({name,fields:'id,name,status,language,category,components',limit:'100'}),{token});\n   if(!Array.isArray(result.data)||result.paging?.next)throw new WorkspaceError('META_CUSTOMER_TEMPLATE_LOOKUP_UNCONFIRMED',503);\n   const exact=result.data.filter(item=>item.name===name);if(exact.length>1)throw new WorkspaceError('META_CUSTOMER_TEMPLATE_IDENTITY_CONFLICT',409);return exact[0]||null;\n"
+          },
+          {
+            "currentOffsetCharacters": 75273,
+            "currentText": " // Only an internally audited operational connection can provide the private GET.\n // The ordinary transport and the recovery adapter expose disjoint capabilities.\n if(ownTransportInspections.has(ownAudit))ownRuntimeTemplateLookups.set(api,lookupTemplateByName);\n return api;\n",
             "previousText": ""
           }
         ]
@@ -41171,14 +41196,19 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         "path": "src/lib/meta-own-company-templates.mjs",
         "status": "MODIFIED",
         "previousSha256": "3e37105bbc94fb62a548b7ddca79d9bf1dd6e9f8727d8fae48f13e86cd1e8659",
-        "currentSha256": "e04ca86d97f3602a21338e034f8b99718ce14733e141767e31830a42dac9b54e",
+        "currentSha256": "8db5246b964c13d6aaaa083b46f9831bb5ddcc74795879cd9a6460abd20d920a",
         "previousBytes": 16852,
-        "currentBytes": 20057,
+        "currentBytes": 20140,
         "inverseHunks": [
           {
             "currentOffsetCharacters": 971,
             "currentText": "// The source connection is locked by the caller. A recorded API receipt is\n// not reconciliation: only the current draft's exact, confirmed readback can\n// supersede an older reservation/UNKNOWN of the same immutable submission.\nexport function ownCompanyTemplateTransferPending(connection,receipts){\n const drafts=connection.metadata?.ownCompanyTemplateDrafts||{};\n // PREPARE only records a local view of an existing draft. It never reserves\n // a provider effect, even if that view happened to say UNKNOWN at the time.\n const uncertain=m=>m.state==='PROVIDER_STARTED'||m.action!=='PREPARE_OWN_TEMPLATE'&&['SUBMISSION_STARTED','SUBMISSION_UNKNOWN'].includes(m.submissionState);\n const records=receipts.map(row=>row.metadata);\n for(const [key,draft] of Object.entries(drafts)){\n  if(['SUBMISSION_STARTED','SUBMISSION_UNKNOWN'].includes(draft?.state))return true;\n  if(draft?.state!=='SUBMITTED')continue;\n  const observation=draft.lastConfirmedObservation;\n  const current=records.find(m=>m.operationId===draft.observationOperationId&&m.connectionId===connection.id&&m.blueprintKey===key&&m.grantDigest===draft.grantDigest&&m.contentSha256===draft.definition?.contentSha256&&m.state==='RECORDED'&&m.submissionState==='SUBMITTED'&&m.providerConfirmed===true&&m.lastObservation?.providerConfirmed===true&&m.lastObservation.submissionState==='SUBMITTED'&&m.lastObservation.operationId===draft.observationOperationId&&m.lastObservation.observationRevision===draft.observationRevision&&m.lastObservation.providerStatus===observation?.status&&m.lastObservation.observedAt===observation?.recordedAt);\n  if(!current||observation?.source!=='PROVIDER_READBACK'||String(observation.providerId)!==String(draft.providerId)||!Number.isSafeInteger(draft.observationRevision)||draft.observationRevision<1)return true;\n }\n for(const m of records.filter(uncertain)){\n  const draft=drafts[m.blueprintKey],latest=draft?.lastConfirmedObservation;\n  if(!draft||draft.state!=='SUBMITTED'||m.connectionId!==connection.id||m.grantDigest!==draft.grantDigest||m.contentSha256!==draft.definition?.contentSha256||latest?.source!=='PROVIDER_READBACK')return true;\n  // A crashed initial submission has no observation revision in old receipts.\n  // A later recovery must name that submission; an orphan recovery reservation\n  // stays on HOLD until that exact operation is recovered canonically.\n  const initial=m.action==='SUBMIT_OWN_TEMPLATE'&&m.operationId===draft.submissionOperationId;\n  const olderObservation=Number.isSafeInteger(m.lastObservation?.observationRevision)&&m.lastObservation.observationRevision<draft.observationRevision;\n  if(!initial&&!olderObservation)return true;\n }\n return false;\n}\nexport async function assertOwnCompanyTemplatesSettledForTransfer(client,connection,organizationId){\n const receipts=(await client.query(`SELECT id,metadata FROM public.\"AuditLog\" WHERE \"organizationId\"=$1 AND action='company.own.template.recorded' AND metadata->>'projectId'=$2 AND metadata->>'connectionId'=$3 ORDER BY id FOR SHARE`,[organizationId,connection.projectId,connection.id])).rows;\n if(ownCompanyTemplateTransferPending(connection,receipts))throw new WorkspaceError('COMPANY_TRANSFER_PENDING_OPERATIONS',409);\n}\n",
             "previousText": ""
+          },
+          {
+            "currentOffsetCharacters": 17060,
+            "currentText": "     const options={capability:a.capability,connection:a.connection,token,beforeExternal:fence,context:{member,session,project},blueprintKey:claim.definition.blueprintKey};\n     const scoped=recover?await provider.forOwnTemplateRecovery(options):await provider.forOwnTemplateAdministration(options);\n",
+            "previousText": "     const scoped=await provider.forOwnTemplateAdministration({capability:a.capability,connection:a.connection,token,beforeExternal:fence,context:{member,session,project},blueprintKey:claim.definition.blueprintKey});\n"
           }
         ]
       },
@@ -54837,7 +54867,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/lib/meta-customer-provider.mjs",
-            "sha256": "a0ea53f1262a5c7319665cf4a7e4cc75dba3d728197c75ca5faa668329304a0b"
+            "sha256": "157057f7097c39a13403b54169afbc9a52755e69bcf36f0826be04da4770e1d1"
           },
           {
             "path": "src/lib/meta-customer-templates.mjs",
@@ -56319,7 +56349,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/lib/meta-customer-provider.mjs",
-            "sha256": "a0ea53f1262a5c7319665cf4a7e4cc75dba3d728197c75ca5faa668329304a0b"
+            "sha256": "157057f7097c39a13403b54169afbc9a52755e69bcf36f0826be04da4770e1d1"
           },
           {
             "path": "src/lib/meta-customer-templates.mjs",
@@ -57665,7 +57695,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/lib/meta-customer-provider.mjs",
-            "sha256": "a0ea53f1262a5c7319665cf4a7e4cc75dba3d728197c75ca5faa668329304a0b"
+            "sha256": "157057f7097c39a13403b54169afbc9a52755e69bcf36f0826be04da4770e1d1"
           },
           {
             "path": "src/lib/meta-customer-templates.mjs",
@@ -64331,7 +64361,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/lib/meta-customer-provider.mjs",
-            "sha256": "a0ea53f1262a5c7319665cf4a7e4cc75dba3d728197c75ca5faa668329304a0b"
+            "sha256": "157057f7097c39a13403b54169afbc9a52755e69bcf36f0826be04da4770e1d1"
           },
           {
             "path": "src/lib/meta-customer-templates.mjs",
@@ -66093,7 +66123,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/lib/meta-customer-provider.mjs",
-            "sha256": "a0ea53f1262a5c7319665cf4a7e4cc75dba3d728197c75ca5faa668329304a0b"
+            "sha256": "157057f7097c39a13403b54169afbc9a52755e69bcf36f0826be04da4770e1d1"
           },
           {
             "path": "src/lib/meta-customer-templates.mjs",

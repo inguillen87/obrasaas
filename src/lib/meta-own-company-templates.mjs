@@ -139,7 +139,8 @@ export function createOwnCompanyTemplates({workspace,provider,environment=proces
     let a=await fence(),remote=null,code=null;
     const token=decryptCustomerSecret(a.connection.encryptedAccessToken,{organizationId:member.organizationId,projectId:a.connection.projectId,purpose:'access-token',resourceId:a.connection.phoneNumberId},environment);
     try{
-     const scoped=await provider.forOwnTemplateAdministration({capability:a.capability,connection:a.connection,token,beforeExternal:fence,context:{member,session,project},blueprintKey:claim.definition.blueprintKey});
+     const options={capability:a.capability,connection:a.connection,token,beforeExternal:fence,context:{member,session,project},blueprintKey:claim.definition.blueprintKey};
+     const scoped=recover?await provider.forOwnTemplateRecovery(options):await provider.forOwnTemplateAdministration(options);
      remote=await scoped.findTemplate({token,wabaId:a.connection.whatsappBusinessId,name:claim.definition.name});
      if(remote&&!customerRemoteTemplateMatches(remote,claim.definition))fail('META_CUSTOMER_TEMPLATE_OWNERSHIP_CONFLICT');
      if(!remote&&!recover){await fence();await scoped.createTemplate({token,wabaId:a.connection.whatsappBusinessId,definition:claim.definition});remote=await scoped.findTemplate({token,wabaId:a.connection.whatsappBusinessId,name:claim.definition.name});}

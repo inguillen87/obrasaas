@@ -56,7 +56,7 @@ async function fixture(options={}){
  const service=createOwnCompanyTemplates({workspace,provider,environment:f.environment,now:()=>f.time,...options});
  const body=(action,operationId=randomUUID(),recoveryOf=null)=>({scope,projectId:f.context.project.id,action,operationId,payload:{connectionId:f.connection.id,ownerRevision:owner.revision,grantDigest:f.runtimeGrant.grantDigest,...(action==='SUBMIT_OWN_TEMPLATE'?{review:{blueprintKey,expectedName:buildCustomerTemplate(f.connection,blueprintKey).name,contentSha256:buildCustomerTemplate(f.connection,blueprintKey).contentSha256,confirmed:true}}:{blueprintKey}),...(action==='RECOVER_OWN_TEMPLATE'?{recoveryOf}:{})}});
  const send=input=>service.command(f.context.session,input),postCount=()=>f.calls.filter(c=>c.method==='POST').length;
- f.calls.length=0;return Object.assign(f,{audits,sql,owner,state,workspace,provider,service,body,send,postCount});
+ f.calls.length=0;return Object.assign(f,{audits,sql,owner,graphState:f.state,state,workspace,provider,service,body,send,postCount});
 }
 
 test('OWN management reads only local canonical state, while customer transport, OAuth, templates send and COMPANY capabilities stay closed',async()=>{
@@ -79,9 +79,66 @@ test('prepare, exact human review and SUBMITTED readback use one create, fixed d
 test('lost provider ACK is recorded honestly and subsequent recovery is GET-only; approved state never permits send',async()=>{
  const f=await fixture();await f.send(f.body('PREPARE_OWN_TEMPLATE'));f.state.postLost=true;
  const submit=f.body('SUBMIT_OWN_TEMPLATE'),unknown=await f.send(submit);assert.equal(unknown.state,'RECORDED');assert.equal(unknown.submissionState,'SUBMISSION_UNKNOWN');assert.equal(unknown.providerConfirmed,false);assert.equal(unknown.providerStatus,null);assert.equal(f.postCount(),1);
- f.state.remote.status='APPROVED';const recovered=await f.send(f.body('RECOVER_OWN_TEMPLATE'));assert.equal(recovered.providerStatus,'APPROVED');assert.equal(recovered.sendingAccepted,false);assert.equal(f.postCount(),1);
+ f.phone.code_verification_status='EXPIRED';f.state.remote.status='APPROVED';const callsBeforeRecovery=f.calls.length;
+ const recovered=await f.send(f.body('RECOVER_OWN_TEMPLATE'));assert.equal(recovered.providerStatus,'APPROVED');assert.equal(recovered.sendingAccepted,false);assert.equal(f.postCount(),1);
+ assert.equal(recovered.providerConfirmed,true);assert.equal(f.audits.get(recovered.receiptId).metadata.lastObservation.providerMutationAuthorized,false);
+ const readCalls=f.calls.slice(callsBeforeRecovery);
+ assert.ok(readCalls.every(call=>call.method==='GET'));
+ assert.deepEqual(readCalls.slice(-3).map(call=>call.path),['phone_numbers','subscribed_apps','message_templates'].map(edge=>f.policy.wabaId+'/'+edge));
+ assert.equal(readCalls.filter(call=>call.path.endsWith('/message_templates')).length,1);
  const snapshot=await f.service.read(f.context.session,{scope,projectId:f.connection.projectId});assert.equal(snapshot.workbench.drafts[0].canSend,false);
  const original=f.audits.get(unknown.receiptId);assert.equal(original.metadata.requestDigest,digest(normalizeOwnTemplateCommand(submit)));assert.equal(original.metadata.action,'SUBMIT_OWN_TEMPLATE');
+});
+
+test('an expired ownership code cannot authorize submission of a new template',async()=>{
+ const f=await fixture();await f.send(f.body('PREPARE_OWN_TEMPLATE'));f.phone.code_verification_status='EXPIRED';
+ const result=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+ assert.equal(result.code,'META_OWN_COMPANY_PHONE_REJECTED');assert.equal(result.providerConfirmed,false);
+ assert.equal(f.postCount(),0);assert.equal(f.calls.some(call=>call.path.endsWith('/message_templates')),false);
+});
+
+test('recovery exposes only a frozen lookup bound to the canonical admin, credential, WABA and blueprint name',async()=>{
+ const f=await fixture();f.phone.code_verification_status='EXPIRED';
+ const options={capability:await f.capability(),connection:f.connection,token:f.token,beforeExternal:()=>f.beforeExternal(f.connection),context:f.context,blueprintKey};
+ const wrongActor={...f.context,member:{...f.context.member,role:'DIRECTOR'}};
+ await assert.rejects(f.provider.forOwnTemplateRecovery({...options,context:wrongActor}),{code:'META_OWN_COMPANY_UNAVAILABLE'});
+ assert.equal(f.calls.length,0);
+ const reader=await f.provider.forOwnTemplateRecovery(options);
+ assert.ok(Object.isFrozen(reader));assert.deepEqual(Object.keys(reader),['findTemplate']);
+ const input={token:f.token,wabaId:f.policy.wabaId,name:buildCustomerTemplate(f.connection,blueprintKey).name};
+ f.calls.length=0;
+ for(const change of [{token:'foreign-token'},{wabaId:'990000001'},{name:buildCustomerTemplate(f.connection,'participant_invitation').name}]){
+  await assert.rejects(reader.findTemplate({...input,...change}),{code:'META_OWN_COMPANY_ASSET_REJECTED'});
+ }
+ assert.equal(f.calls.length,0);
+ f.controls.issuerActive=false;
+ await assert.rejects(reader.findTemplate(input));
+ assert.equal(f.calls.length,0);
+});
+
+for(const [condition,change] of [
+ ['missing subscription',f=>{f.graphState.subscribed=false;}],
+ ['pending registration',f=>{f.graphState.registered=false;}],
+ ['different phone',f=>{f.phone.display_phone_number='+5491100000001';}],
+ ['non-Cloud platform',f=>{f.phone.platform_type='NOT_APPLICABLE';}],
+ ['unverified code',f=>{f.phone.code_verification_status='NOT_VERIFIED';}],
+])test('GET-only recovery denies '+condition+' before accessing the catalog',async()=>{
+ const f=await fixture();await f.send(f.body('PREPARE_OWN_TEMPLATE'));await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+ f.calls.length=0;f.phone.code_verification_status='EXPIRED';change(f);
+ const result=await f.send(f.body('RECOVER_OWN_TEMPLATE'));
+ assert.equal(result.submissionState,'SUBMISSION_UNKNOWN');assert.equal(result.providerConfirmed,false);
+ assert.equal(result.providerStatus,null);assert.equal(f.postCount(),0);
+ assert.equal(f.calls.some(call=>call.path.endsWith('/message_templates')),false);
+});
+
+test('an absent or foreign remote definition leaves the recovery unconfirmed and never creates a replacement',async()=>{
+ for(const invalidate of [f=>{f.state.remote=null;},f=>{f.state.remote.components[0].text='Different synthetic text';}]){
+  const f=await fixture();await f.send(f.body('PREPARE_OWN_TEMPLATE'));await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+  f.phone.code_verification_status='EXPIRED';invalidate(f);f.calls.length=0;
+  const result=await f.send(f.body('RECOVER_OWN_TEMPLATE'));
+  assert.equal(result.submissionState,'SUBMISSION_UNKNOWN');assert.equal(result.providerConfirmed,false);assert.equal(result.sendingAccepted,false);
+  assert.equal(f.postCount(),0);assert.equal(f.calls.filter(call=>call.path.endsWith('/message_templates')).length,1);
+ }
 });
 
 test('crash after committed reservation recovers exact original UUID through GET-only observation with provenance preserved',async()=>{

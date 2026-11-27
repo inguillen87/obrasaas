@@ -11,6 +11,7 @@ import {normalizeCompanyPhone} from './company-onboarding-policy.mjs';
 const pilotAudits=new WeakMap(),pilotInspections=new WeakMap();
 const ownAudits=new WeakMap(),ownInspections=new WeakMap();
 const ownTemplateAdministrations=new WeakMap();
+const ownRuntimeTemplateLookups=new WeakMap();
 const ownParticipantOnboardingScopes=new WeakMap();
 // Only the internal forConnection inspection can consume this purpose. Neither
 // an exported factory option nor a copied capability/inspection can mint it.
@@ -272,7 +273,19 @@ export function createMetaCustomerProvider({environment=process.env,fetchImpl=fe
   if(exact.length!==1||!scope.matches(exact[0],scope.definition)||String(exact[0].id)!==scope.providerId||exact[0].status!=='APPROVED'||exact[0].category!=='UTILITY')throw new WorkspaceError('PARTICIPANT_ONBOARDING_TEMPLATE_APPROVAL_REQUIRED',409);
   return exact[0];
  }
- return {
+ async function lookupTemplateByName({token,wabaId,name}){
+   if(!metaAssetId(wabaId)||!/^[a-z0-9_]{1,512}$/.test(name||''))throw new WorkspaceError('META_CUSTOMER_TEMPLATE_INVALID');
+   const result=await request(wabaId+'/message_templates?'+new URLSearchParams({name,fields:'id,name,status,language,category,components',limit:'100'}),{token});
+   if(!Array.isArray(result.data)||result.paging?.next)throw new WorkspaceError('META_CUSTOMER_TEMPLATE_LOOKUP_UNCONFIRMED',503);
+   const exact=result.data.filter(item=>item.name===name);if(exact.length>1)throw new WorkspaceError('META_CUSTOMER_TEMPLATE_IDENTITY_CONFLICT',409);return exact[0]||null;
+ }
+ async function authorizedTemplateDefinition({capability,connection,token,beforeExternal,context,blueprintKey}){
+    const {buildCustomerTemplate}=await import('./meta-customer-templates.mjs');
+    const current=ownCompanyTransportPolicy(capability,environment,now()),canonical=ownCompanyConnectionPolicy(connection,environment,now());
+    if(ownCompanyCapabilityKind(capability)!=='RUNTIME'||current.grantDigest!==canonical?.grantDigest||current.connectionId!==connection.id||current.tokenDigest!==customerTokenDigest(token||'')||context?.member?.role!=='ADMIN'||context.member.actorId!==current.actorId||context.member.organizationId!==current.organizationId||context.session?.userId!==current.clerkUserId||context.session.organizationId!==current.clerkOrganizationId||context.session.organizationRole!=='org:admin'||context.project?.id!==current.projectId||typeof beforeExternal!=='function')throw new WorkspaceError('META_OWN_COMPANY_UNAVAILABLE',403);
+    return buildCustomerTemplate(connection,blueprintKey);
+ }
+ const api={
   readiness:scopedReady,
    async forOwnParticipantOnboarding({authority,phase,token,beforeExternal,envelope=null}){
     if(ownCapability||pilotCapability||typeof beforeExternal!=='function')throw new WorkspaceError('META_OWN_COMPANY_ADAPTER_UNAVAILABLE',409);
@@ -315,13 +328,22 @@ export function createMetaCustomerProvider({environment=process.env,fetchImpl=fe
     const result=await request(phoneNumberId+'/messages',{token,method:'POST',body:{messaging_product:'whatsapp',recipient_type:'individual',to,...customerTemplateMessage(scope.expectedMessage),biz_opaque_callback_data:correlationId}});
     const id=result.messages?.length===1?result.messages[0].id:null;if(!/^wamid\.[A-Za-z0-9+/_=-]{8,1024}$/.test(id||''))throw new WorkspaceError('META_CUSTOMER_SEND_UNCONFIRMED',503);return {messageId:id};
    },
+   async forOwnTemplateRecovery({capability,connection,token,beforeExternal,context,blueprintKey}){
+    if(ownCapability||pilotCapability)throw new WorkspaceError('META_OWN_COMPANY_ADAPTER_UNAVAILABLE',409);
+    const binding={capability,connection,token,beforeExternal};
+    const definition=await authorizedTemplateDefinition({...binding,context,blueprintKey});
+    const wabaId=ownCompanyTransportPolicy(capability,environment,now()).wabaId;
+    const scoped=await ownConnectionProvider(binding);
+    const lookup=ownRuntimeTemplateLookups.get(scoped);
+    if(!lookup)throw new WorkspaceError('META_OWN_COMPANY_ADAPTER_UNAVAILABLE',409);
+    return Object.freeze({async findTemplate(input){
+     if(input?.token!==token||input.wabaId!==wabaId||input.name!==definition.name)throw new WorkspaceError('META_OWN_COMPANY_ASSET_REJECTED',403);
+     return lookup({token,wabaId,name:definition.name});
+    }});
+   },
    async forOwnTemplateAdministration({capability,connection,token,beforeExternal,context,blueprintKey}){
-    // The catalogue is needed only for this explicit management action. Keep
-    // read-only transport/release inspection free of the template UI graph.
-    const {buildCustomerTemplate}=await import('./meta-customer-templates.mjs');
-    const current=ownCompanyTransportPolicy(capability,environment,now()),canonical=ownCompanyConnectionPolicy(connection,environment,now());
-    if(ownCompanyCapabilityKind(capability)!=='RUNTIME'||current.grantDigest!==canonical?.grantDigest||current.connectionId!==connection.id||current.tokenDigest!==customerTokenDigest(token||'')||context?.member?.role!=='ADMIN'||context.member.actorId!==current.actorId||context.member.organizationId!==current.organizationId||context.session?.userId!==current.clerkUserId||context.session.organizationId!==current.clerkOrganizationId||context.session.organizationRole!=='org:admin'||context.project?.id!==current.projectId||typeof beforeExternal!=='function')throw new WorkspaceError('META_OWN_COMPANY_UNAVAILABLE',403);
-    const administration=Object.freeze({}),definition=buildCustomerTemplate(connection,blueprintKey);ownTemplateAdministrations.set(administration,{capability,definition});
+    const definition=await authorizedTemplateDefinition({capability,connection,token,beforeExternal,context,blueprintKey});
+    const administration=Object.freeze({});ownTemplateAdministrations.set(administration,{capability,definition});
     const scoped=await auditOwnCapability(capability,token,beforeExternal,administration),verified=await scoped.inspect({token,wabaId:connection.whatsappBusinessId,phoneNumberId:connection.phoneNumberId,numberMode:'DEDICATED'});
     if(verified.registered!==true||verified.platformType!=='CLOUD_API'||await scoped.inspectSubscription({token,wabaId:connection.whatsappBusinessId})!==true)throw new WorkspaceError('META_OWN_COMPANY_OWNER_UNVERIFIED',403);return scoped;
    },
@@ -529,10 +551,7 @@ export function createMetaCustomerProvider({environment=process.env,fetchImpl=fe
   async findTemplate({token,wabaId,name}){
    pilotAdapter('templates');
    ownTemplateDefinition(wabaId,name);
-   if(!metaAssetId(wabaId)||!/^[a-z0-9_]{1,512}$/.test(name||''))throw new WorkspaceError('META_CUSTOMER_TEMPLATE_INVALID');
-   const result=await request(wabaId+'/message_templates?'+new URLSearchParams({name,fields:'id,name,status,language,category,components',limit:'100'}),{token});
-   if(!Array.isArray(result.data)||result.paging?.next)throw new WorkspaceError('META_CUSTOMER_TEMPLATE_LOOKUP_UNCONFIRMED',503);
-   const exact=result.data.filter(item=>item.name===name);if(exact.length>1)throw new WorkspaceError('META_CUSTOMER_TEMPLATE_IDENTITY_CONFLICT',409);return exact[0]||null;
+   return lookupTemplateByName({token,wabaId,name});
   },
   async createTemplate({token,wabaId,definition}){
    pilotAdapter('template-create');ownTemplateDefinition(wabaId,definition?.name,definition);
@@ -563,4 +582,8 @@ export function createMetaCustomerProvider({environment=process.env,fetchImpl=fe
   // belong to the caller's canonical plan-import bridge, never a MIME flag.
   async downloadPlanSource(input){return downloadScopedMedia(input,planSourceTypes,2*1024*1024);},
  };
+ // Only an internally audited operational connection can provide the private GET.
+ // The ordinary transport and the recovery adapter expose disjoint capabilities.
+ if(ownTransportInspections.has(ownAudit))ownRuntimeTemplateLookups.set(api,lookupTemplateByName);
+ return api;
 }
