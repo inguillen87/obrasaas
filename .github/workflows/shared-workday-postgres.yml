@@ -8,6 +8,8 @@ on:
       - 'scripts/verify-shared-workday-browser.mjs'
       - 'scripts/verify-field-task-pagination-ui.mjs'
       - 'scripts/lib/shared-workday-browser-server.mjs'
+      - 'scripts/lib/shared-workday-account-reads.mjs'
+      - 'scripts/verify-focused-workspace-ui.mjs'
       - 'scripts/lib/owned-fixture-cleanup.mjs'
       - 'scripts/lib/field-task-request-body.mjs'
       - 'scripts/verify-company-onboarding-postgres.mjs'

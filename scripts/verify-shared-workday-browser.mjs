@@ -7,6 +7,8 @@ import {createServer} from 'node:http';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import puppeteer from 'puppeteer';
+import {focusedWorkspaceUiSourceClosure} from './verify-focused-workspace-ui.mjs';
+import {accountReadHandlers} from './lib/shared-workday-account-reads.mjs';
 import {fieldTaskPaginationSourceClosure} from './verify-field-task-pagination-ui.mjs';
 import {captureOwnedFixture, removeOwnedFixture} from './lib/owned-fixture-cleanup.mjs';
 import {runSharedWorkday} from './lib/shared-workday-scenario.mjs';
@@ -41,7 +43,7 @@ async function openLocalPage(browser, url, errors) {
 }
 
 async function ganttReading(page, task, percent) {
-  await page.waitForFunction((id, value) => document.querySelector(`[data-gantt-task-id="${id}"] strong + span`)?.innerText === value + ' % registrado', {}, task, percent);
+  await page.waitForFunction((id, value) => document.querySelector(`[data-gantt-task-id="${id}"] strong + span`)?.innerText === value + ' % registrado', {timeout: 90000}, task, percent);
   return page.evaluate(id => {
     const row = document.querySelector(`[data-gantt-task-id="${id}"]`);
     const plan = row.querySelector('[data-gantt-planned]');
@@ -53,7 +55,7 @@ async function ganttReading(page, task, percent) {
   }, task);
 }
 
-async function runDecisionBrowser(action, {web, director, scope, decisionPayload, proposalReceiptId, observer, observerScope, task, originalSchedule}) {
+async function runDecisionBrowser(action, {web, director, scope, decisionPayload, proposalReceiptId, observer, observerScope, task, originalSchedule, workspace, connect}) {
   const progressReview = action === 'DECIDE_PROGRESS';
   const token = randomUUID();
   const observerToken = randomUUID();
@@ -65,11 +67,13 @@ async function runDecisionBrowser(action, {web, director, scope, decisionPayload
   const ownership = captureOwnedFixture({workspaceRoot: root, privateRoot, fixture, prefix});
   let command, response, browser, observerBrowser, page, child, exited, uiOrigin;
   const reads = [], errors = [];
-  let browserPosts = 0;
+  let browserPosts = 0, approvedAt;
+  const accountReads = progressReview ? accountReadHandlers({workspace, connect, observer}) : new Map();
   const gateway = createServer(async (request, reply) => {
     try {
       const url = new URL(request.url, 'http://127.0.0.1');
-      const isObserver = progressReview && url.pathname === workspaceEndpoint;
+      const isObserver = progressReview && request.headers.authorization === 'Bearer ' + observerToken;
+      if (isObserver) assert.ok(url.pathname === workspaceEndpoint || accountReads.has(url.pathname));
       assert.ok(isObserver || url.pathname === panelEndpoint);
       assert.equal(request.headers.authorization, 'Bearer ' + (isObserver ? observerToken : token));
       let result;
@@ -89,15 +93,24 @@ async function runDecisionBrowser(action, {web, director, scope, decisionPayload
         assert.equal(command.scope, scope.scope);
         result = await web(director, 'field-operations', 'POST', command);
         response = await result.clone().json();
+        if (progressReview) approvedAt = performance.now();
       } else {
         assert.equal(request.method, 'GET');
         const query = Object.fromEntries(url.searchParams);
-        const expectedScope = isObserver ? observerScope : scope;
-        assert.equal(query.projectId, expectedScope.projectId);
-        assert.equal(query.scope, expectedScope.scope);
-        result = await web(isObserver ? observer : director, isObserver ? 'workspace' : 'field-operations', 'GET', query);
+        if (isObserver) {
+          if (query.projectId) assert.equal(query.projectId, observerScope.projectId);
+          if (query.scope) assert.equal(query.scope, observerScope.scope);
+          result = url.pathname === workspaceEndpoint
+            ? await web(observer, 'workspace', 'GET', query)
+            : await accountReads.get(url.pathname)(new Request(url));
+        } else {
+          assert.equal(query.projectId, scope.projectId);
+          assert.equal(query.scope, scope.scope);
+          result = await web(director, 'field-operations', 'GET', query);
+        }
+        assert.equal(result.status, 200, 'Read failed for ' + url.pathname);
         const dto = await result.clone().json();
-        if (isObserver) reads.push(dto.tasks.find(row => row.id === task).progress);
+        if (isObserver && dto.tasks) reads.push(dto.tasks.find(row => row.id === task).progress);
         else if (!progressReview && dto.inventory) reads.push(dto.inventory.materials.find(material => material.name === 'Cemento').balance);
       }
       reply.writeHead(result.status, Object.fromEntries(result.headers));
@@ -111,18 +124,14 @@ async function runDecisionBrowser(action, {web, director, scope, decisionPayload
   try {
     gateway.listen(0, '127.0.0.1');
     await once(gateway, 'listening');
-    const files = new Set(fieldTaskPaginationSourceClosure(readSource).files);
-    if (progressReview) {
-      files.add('src/app/(identity)/cuenta/schedule-workbench.js');
-      files.add('src/app/(identity)/cuenta/schedule-workbench.module.css');
-    }
+    const files = progressReview ? focusedWorkspaceUiSourceClosure(readSource).files : fieldTaskPaginationSourceClosure(readSource).files;
     for (const file of files) {
       const destination = path.join(fixture, file);
       mkdirSync(path.dirname(destination), {recursive: true});
       copyFileSync(path.join(root, file), destination);
     }
     const app = path.join(fixture, 'src/app');
-    const endpoints = progressReview ? [panelEndpoint, workspaceEndpoint] : [panelEndpoint];
+    const endpoints = progressReview ? [panelEndpoint, workspaceEndpoint, ...accountReads.keys()] : [panelEndpoint];
     const rewrites = endpoints.map(source => ({source, destination: 'http://127.0.0.1:' + gateway.address().port + source}));
     writeFileSync(path.join(fixture, 'next.config.mjs'),
       'export default {devIndicators:false,async rewrites(){return ' + JSON.stringify(rewrites) + '}}');
@@ -141,19 +150,10 @@ export default function Page(){
     if (progressReview) {
       mkdirSync(path.join(app, 'gantt'));
       writeFileSync(path.join(app, 'gantt/page.js'), `'use client';
-import {useEffect, useState} from 'react';
-import {ScheduleWorkbench} from '../(identity)/cuenta/schedule-workbench';
+import {AccountWorkspace} from '../(identity)/cuenta/workspace-client';
+const getSessionToken = async () => ${JSON.stringify(observerToken)};
 export default function Page(){
-  const [data, setData] = useState(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(${JSON.stringify(workspaceEndpoint + '?' + new URLSearchParams(observerScope))}, {cache:'no-store', signal:controller.signal,
-      headers:{authorization:${JSON.stringify('Bearer ' + observerToken)}}})
-      .then(async r => {if (!r.ok) throw Error('Workspace read failed'); const dto = await r.json(); if (!controller.signal.aborted) setData(dto);})
-      .catch(error => {if (!controller.signal.aborted) throw error;});
-    return () => controller.abort();
-  }, []);
-  return data && <ScheduleWorkbench tasks={data.tasks} totalTasks={data.totalTasks} nextCursor={data.nextCursor}/>;
+  return <AccountWorkspace getSessionToken={getSessionToken}/>;
 }`);
     }
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
@@ -177,6 +177,16 @@ export default function Page(){
       const independentBrowserProcesses = observerBrowser.process().pid !== browser.process().pid;
       assert.ok(independentBrowserProcesses);
       const observerPage = await openLocalPage(observerBrowser, uiOrigin + '/gantt', errors);
+      await observerPage.setViewport({width: 1440, height: 960});
+      const projectButton = await observerPage.waitForFunction(() => [...document.querySelectorAll('button')].find(el => el.querySelector('small')?.textContent === 'Abrir obra' && !el.disabled));
+      try { await projectButton.asElement().click(); } finally { await projectButton.dispose(); }
+      await observerPage.waitForSelector('[data-workspace-screen="inicio"]:not([hidden])');
+      const nav = 'nav[aria-label="Navegación de la obra"]';
+      const schedule = nav + ' a[href="#schedule-title"]';
+      await observerPage.waitForSelector(schedule);
+      if (await observerPage.$eval(schedule, el => el.closest('details')?.open === false)) await observerPage.click(nav + ' details > summary');
+      await observerPage.locator(schedule).click();
+      await observerPage.waitForSelector('[data-workspace-screen="cronograma"]:not([hidden])');
       const before = await ganttReading(observerPage, task, 0);
       assert.deepEqual(before.dates, [originalSchedule.startsOn, originalSchedule.endsOn]);
       assert.equal(before.greenWidth, '0%');
@@ -189,17 +199,32 @@ export default function Page(){
       assert.equal(browserPosts, 0);
       assert.ok(reads.length > 0 && reads.every(value => value === 0));
       const pendingReads = reads.length;
+      let observerNavigations = 0;
+      observerPage.on('framenavigated', frame => { if (frame === observerPage.mainFrame()) observerNavigations++; });
+      const observerTimeOrigin = await observerPage.evaluate(() => {
+        window.workdayInputs = 0;
+        for (const kind of ['click', 'keydown']) document.addEventListener(kind, event => { if (event.isTrusted) window.workdayInputs++; }, true);
+        return performance.timeOrigin;
+      });
       await click(page, 'Guardar con recibo', form);
       await click(page, 'Recibo de la operación');
       assert.ok((await page.$eval('section[aria-labelledby="field-title"] details[open] code', el => el.innerText)) === response.receiptId);
-      await observerPage.reload({waitUntil: 'domcontentloaded'});
       const after = await ganttReading(observerPage, task, 25);
+      const approvalToVisibleMs = Math.round(performance.now() - approvedAt);
+      assert.equal(observerNavigations, 0);
+      assert.equal(await observerPage.evaluate(() => performance.timeOrigin), observerTimeOrigin);
+      assert.equal(await observerPage.evaluate(() => window.workdayInputs), 0);
       assert.deepEqual(after, {...before, progress: 25, greenWidth: '25%'});
-      assert.ok(reads.length > pendingReads && reads.slice(pendingReads).every(value => value === 25));
+      // A scheduled GET can still finish with the old value while the decision POST is in flight.
+      const firstApprovedRead = reads.indexOf(25);
+      assert.ok(firstApprovedRead >= pendingReads);
+      assert.ok(reads.slice(0, firstApprovedRead).every(value => value === 0));
+      assert.ok(reads.slice(firstApprovedRead).every(value => value === 25));
       assert.deepEqual(errors, []);
       return {command, response, proof: {taskId: task, proposalId: decisionPayload.proposalId, proposalReceiptId,
         decisionReceiptId: response.receiptId, browserPosts, reviewer: 'DIRECTOR', observer: 'ADMIN',
-        refresh: 'reload', independentBrowserProcesses, pendingWorkspaceReads: pendingReads, approvedWorkspaceReads: reads.length - pendingReads,
+        refresh: 'automatic', observerUi: 'AccountWorkspace', approvalToVisibleMs, observerNavigations, observerInputs: 0,
+        independentBrowserProcesses, pendingWorkspaceReads: firstApprovedRead, approvedWorkspaceReads: reads.length - firstApprovedRead,
         before, after}};
     }
     await click(page, 'Abrir inventario');

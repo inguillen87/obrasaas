@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { isIPv4 } from 'node:net';
 import { Client, Pool } from 'pg';
 import { trackDisposablePool, closeDisposablePool } from './disposable-postgres-cleanup.mjs';
+import { COMPANY_CHANNEL_SCHEMA_SQL } from '../../src/lib/company-channel-schema.mjs';
 import { COMPANY_CHANNEL_DISPOSABLE_FIXTURE_SQL } from './company-channel-disposable-fixture.mjs';
 import { createCanonicalParticipantKycFixture } from '../fixtures/canonical-participant-kyc.mjs';
 import { createControlledLifecycleBlob, lifecycleDisposableUrl, lifecycleEnvironment } from '../fixtures/meta-signup-field-lifecycle-fixture.mjs';
@@ -359,6 +360,13 @@ async function exercise({
     assert.equal(db.host, databaseHost);
     assert.equal((await query("SELECT to_regclass('public.\"Project\"') AS existing")).rows[0].existing, null);
     await query(COMPANY_CHANNEL_DISPOSABLE_FIXTURE_SQL);
+    // The full observer workspace also reads the account subscription and project preparation.
+    if (approveProgress) {
+      await query(COMPANY_CHANNEL_SCHEMA_SQL);
+      await query(`ALTER TABLE "Organization" ADD COLUMN "subscriptionPlan" text NOT NULL DEFAULT 'TRIAL',
+        ADD COLUMN "subscriptionStatus" text NOT NULL DEFAULT 'TRIALING';
+        ALTER TABLE "Project" ADD COLUMN address text`);
+    }
     await query(`INSERT INTO "PlatformUser"(id,"clerkUserId","primaryEmail") VALUES('director','user_Director','director@example.invalid');
  INSERT INTO "TenantMembership"(id,"userId","organizationId","tenantRole","clerkRole",status) VALUES('director-m','director','org-a','DIRECTOR','org:member','ACTIVE');
  INSERT INTO "ProjectMembership"(id,"projectId","tenantMembershipId",status) VALUES('owner-pm','project-a','owner-m','ACTIVE'),('director-pm','project-a','director-m','ACTIVE')`);
@@ -580,7 +588,7 @@ async function exercise({
       reason: 'Verificada la evidencia sintética asociada al avance declarado.'
     };
     const browserProgress = approveProgress && await approveProgress({
-      web, director, scope: context(director), observer: owner, observerScope: context(owner), task,
+      web, workspace, connect, director, scope: context(director), observer: owner, observerScope: context(owner), task,
       decisionPayload: progressPayload, proposalReceiptId: proposed.result.receiptId, originalSchedule
     });
     const approvalCmd = approveProgress ? browserProgress.command : payload(progressReviewer, 'DECIDE_PROGRESS', progressPayload);
