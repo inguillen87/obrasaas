@@ -1,0 +1,45 @@
+{
+  "version": "7.3",
+  "screens": [
+    {
+      "id": "MI_IDENTIDAD",
+      "title": "Mi identidad",
+      "terminal": true,
+      "success": true,
+      "data": {},
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Presentá o consultá tu identidad"
+          },
+          {
+            "type": "TextBody",
+            "text": "Abrí tu cuenta de ObraSaaS y elegí tu obra. Allí podés tomar las fotos, corregir una captura o ver si tu presentación ya llegó a revisión."
+          },
+          {
+            "type": "EmbeddedLink",
+            "text": "Ir a mi identidad",
+            "on-click-action": {
+              "name": "open_url",
+              "url": "https://obrasaas.com/cuenta?seccion=identidad#participant-title"
+            }
+          },
+          {
+            "type": "TextCaption",
+            "text": "Las fotos se presentan en tu cuenta privada. Un responsable de la empresa revisa tu presentación."
+          },
+          {
+            "type": "Footer",
+            "label": "Volver al chat",
+            "on-click-action": {
+              "name": "complete",
+              "payload": {}
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

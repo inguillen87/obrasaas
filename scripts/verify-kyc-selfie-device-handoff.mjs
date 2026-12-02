@@ -120,7 +120,12 @@ async function prove({db,dir}){
   }
   const launch={headless:true,...(process.platform==='win32'?{channel:'chrome'}:{}),args:['--no-sandbox','--disable-setuid-sandbox']};
   browser=await puppeteer.launch(launch);
-  phoneBrowser=await puppeteer.launch(launch);
+  const mobileExecutable=process.env.SELFIE_LAB_MOBILE_EXECUTABLE;
+  if(mobileExecutable)assert.ok(path.isAbsolute(mobileExecutable),'Choose an absolute path for the second browser');
+  phoneBrowser=await puppeteer.launch(mobileExecutable?{...launch,channel:undefined,executablePath:mobileExecutable}:launch);
+  const browserProfile=instance=>instance.process().spawnargs.find(arg=>arg.startsWith('--user-data-dir='));
+  assert.ok(browserProfile(browser)&&browserProfile(phoneBrowser)&&browserProfile(browser)!==browserProfile(phoneBrowser),'The two devices need independent browser profiles');
+  if(mobileExecutable)assert.equal(path.resolve(phoneBrowser.process().spawnfile),path.resolve(mobileExecutable));
   pc=await browser.newPage();phone=await phoneBrowser.newPage();
   for(const page of [pc,phone]){
    await page.setRequestInterception(true);
@@ -181,7 +186,8 @@ async function prove({db,dir}){
   assert.ok(persistedEncrypted&&deletedAfterAck);
   for(const secret of address.hash.split('.').slice(-2))assert.ok(paths.every(p=>!p.includes(secret)));
   assert.deepEqual(errors,[]);assert.deepEqual(networkViolations,[]);
-  return {database:'disposable PostgreSQL',devices:'2 independent Chromium processes',clerk:'synthetic sessions',camera:'synthetic live MediaStream',qrScanned:true,bothDocumentFacesRetained:true,capturedSelfieReused:true,acknowledged:true,submittedKyc:false,actions:events};
+  const version=async instance=>({executable:path.basename(instance.process().spawnfile),version:await instance.version()});
+  return {database:'disposable PostgreSQL',devices:'2 independent Chromium processes',desktopBrowser:await version(browser),mobileBrowser:await version(phoneBrowser),clerk:'synthetic sessions',camera:'synthetic live MediaStream',qrScanned:true,bothDocumentFacesRetained:true,capturedSelfieReused:true,acknowledged:true,submittedKyc:false,actions:events};
  }catch(error){
   console.error('Endpoint observations:',events,'Browser/server diagnostics:',errors.map(x=>x.slice(0,250)));
   if(pc&&!pc.isClosed())console.error('Desktop status:',await pc.$$eval('[role=status]',nodes=>nodes.filter(n=>n.getClientRects().length).map(n=>n.innerText)).catch(()=>[]));

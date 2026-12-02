@@ -41,6 +41,14 @@ Pruebas: `production-customer-whatsapp-view.test.mjs` compone transporte y diari
 
 ## Primer saludo, antes de elegir participación
 
+### Borrador de Meta para abrir Identidad
+
+El 2 de diciembre de 2026 se guardó «ObraSaaS · Mi identidad» en la cuenta de WhatsApp Business de ObraSaaS. El editor de Meta indicó cero errores de JSON y mostró la pantalla `MI_IDENTIDAD`. La [definición guardada](whatsapp-flows/mi-identidad.json) abre el área autenticada de la obra. El botón «Volver al chat» cierra la guía con un resultado vacío. La aplicación debe obtener el estado de la presentación del recibo de identidad.
+
+Para habilitar el Flow en el piloto, falta comprobar el botón desde WhatsApp en un teléfono, publicar el activo en esa cuenta y conectar el envío del bot al identificador publicado. El enlace directo a Identidad permite acceder también desde WhatsApp Web. El borrador y el número del piloto se consultan en el [Administrador de WhatsApp](https://business.facebook.com/latest/whatsapp_manager/flow_edit/?business_id=1877452050306771&asset_id=2431365500935464&id=1196030980042170).
+
+### Menú del bot
+
 En una conversación nueva del canal empresarial habilitado, «HOLA» ofrece tres opciones. «Crear mi empresa» abre el alta web, donde la persona inicia sesión y verifica su correo; el enlace no crea una empresa, conecta Meta ni concede roles desde el teléfono. «Sumarme a una obra» continúa con nombre, oficio y correo, y conserva la confirmación del aviso y la admisión independiente del responsable. «Ya tengo cuenta» abre Mi cuenta: allí se consultan los roles y accesos reales, incluidas las cuentas de oficina que no tienen ficha de campo.
 
 Las conversaciones anteriores de solicitud de ingreso y las participaciones admitidas conservan su paso actual. Un vínculo de campo verificado, los comandos IDENTIDAD/VINCULAR y los borradores activos conservan sus resolutores originales; el saludo inicial no sustituye su autorización. Las elecciones requieren la respuesta al mensaje entregado vigente. La recepción del saludo se mantiene sujeta al canal activo y su política de ingreso; no habilita el aprovisionamiento general de cuentas WhatsApp de otras empresas.
