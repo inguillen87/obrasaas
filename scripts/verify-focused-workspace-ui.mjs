@@ -7,6 +7,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parse} from '@babel/parser';
 import puppeteer from 'puppeteer';
+import {takeSyntheticSelfie} from './lib/synthetic-selfie-camera.mjs';
 import {captureOwnedFixture,removeOwnedFixture} from './lib/owned-fixture-cleanup.mjs';
 import {PARTICIPANT_NOTICE_VERSION,PARTICIPANT_NOTICE,PARTICIPANT_DOCUMENT_BACK_NOTICE_VERSION,PARTICIPANT_DOCUMENT_BACK_NOTICE,PARTICIPANT_DOCUMENT_BACK_NOTICE_SHA256} from '../src/lib/participant-kyc-image-set.mjs';
 
@@ -94,7 +95,7 @@ export function focusedCompanyBootstrapUiSourceClosure(readSource){
  visit('src/app/(identity)/cuenta/company-bootstrap-panel.js');return{files:[...files].sort(),externalImports:[...external].sort()};
 }
 export function focusedWorkspaceUiSourceFiles(readSource){
- return [...new Set([...focusedWorkspaceUiSourceClosure(readSource).files,...focusedCompanyBootstrapUiSourceClosure(readSource).files,...integrationFiles,'src/lib/participant-kyc-image-set.mjs','src/lib/participant-policy.mjs','src/lib/participant-analysis-consent.mjs','src/lib/workspace-policy.mjs','package.json','package-lock.json','scripts/verify-focused-workspace-ui.mjs','scripts/lib/owned-fixture-cleanup.mjs','tests/production-focused-workspace-task-pagination.test.mjs'])].sort();
+ return [...new Set([...focusedWorkspaceUiSourceClosure(readSource).files,...focusedCompanyBootstrapUiSourceClosure(readSource).files,...integrationFiles,'src/lib/participant-kyc-image-set.mjs','src/lib/participant-policy.mjs','src/lib/participant-analysis-consent.mjs','src/lib/workspace-policy.mjs','package.json','package-lock.json','scripts/verify-focused-workspace-ui.mjs','scripts/lib/owned-fixture-cleanup.mjs','scripts/lib/synthetic-selfie-camera.mjs','tests/production-focused-workspace-task-pagination.test.mjs'])].sort();
 }
 const timeout=async(promise,label,ms)=>{let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label)),ms);})]);}finally{clearTimeout(timer);}};
 async function freePort(){const server=createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
@@ -201,8 +202,13 @@ export async function verifyFocusedWorkspaceUi(args=process.argv.slice(2)){
   const handle=await page.evaluateHandle(({text,selector})=>[...document.querySelectorAll(selector)].find(node=>node.textContent.trim()===text&&node.getClientRects().length&&!node.disabled),{text,selector});assert.ok(handle.asElement(),text);await handle.asElement().click();await handle.dispose();
  }
  async function syntheticPhoto(item,label,index){
-  const encoded=await item.page.evaluate(index=>{const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;const ctx=canvas.getContext('2d');ctx.fillStyle=['#165d85','#824d20','#266c42'][index];ctx.fillRect(0,0,640,480);ctx.fillStyle='#f8d05a';ctx.fillRect(30+index*60,40,150,100);return canvas.toDataURL('image/png').split(',')[1];},index);
-  const filename=path.join(fixture,'synthetic-geometric-'+item.width+'-'+index+'.png');writeFileSync(filename,Buffer.from(encoded,'base64'));const selector='fieldset[aria-label="'+label+'"]';const input=await item.page.$(selector+' input[type=file]');assert.ok(input);await input.uploadFile(filename);await item.page.waitForSelector(selector+' img');await item.page.click(selector+' input[type=checkbox]');await clickText(item.page,index===2?'Usar fotografía revisada':'Usar documento revisado',selector+' button');await item.page.waitForFunction(selector=>document.querySelector(selector).innerText.includes('Foto preparada. El encuadre y la calidad se comprobarán al enviar.'),{},selector);
+  const selector='fieldset[aria-label="'+label+'"]';
+  if(index===2)await takeSyntheticSelfie(item.page,clickText);
+  else{
+   const encoded=await item.page.evaluate(index=>{const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;const ctx=canvas.getContext('2d');ctx.fillStyle=['#165d85','#824d20'][index];ctx.fillRect(0,0,640,480);ctx.fillStyle='#f8d05a';ctx.fillRect(30+index*60,40,150,100);return canvas.toDataURL('image/png').split(',')[1];},index);
+   const filename=path.join(fixture,'synthetic-geometric-'+item.width+'-'+index+'.png');writeFileSync(filename,Buffer.from(encoded,'base64'));const input=await item.page.$(selector+' input[type=file]');assert.ok(input);await input.uploadFile(filename);
+  }
+  await item.page.waitForSelector(selector+' img');await item.page.click(selector+' input[type=checkbox]');await clickText(item.page,index===2?'Usar fotografía revisada':'Usar documento revisado',selector+' button');await item.page.waitForFunction(selector=>document.querySelector(selector).innerText.includes('Foto preparada. El encuadre y la calidad se comprobarán al enviar.'),{},selector);
  }
  async function check(name,fn){await fn();checks.push(name);}
  try{

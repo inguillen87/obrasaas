@@ -5,6 +5,7 @@ import path from 'node:path';
 import {createServer} from 'node:net';
 import {spawn,execFileSync} from 'node:child_process';
 import puppeteer from 'puppeteer';
+import {takeSyntheticSelfie,assertCapturedSelfie} from './lib/synthetic-selfie-camera.mjs';
 import {PARTICIPANT_NOTICE,PARTICIPANT_NOTICE_VERSION} from '../src/lib/participant-policy.mjs';
 import {PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE,PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE_VERSION} from '../src/lib/participant-analysis-consent.mjs';
 import {respondClosedCompanySubscription} from './lib/company-subscription-ui-fixture.mjs';
@@ -12,8 +13,9 @@ import {respondClosedCompanySubscription} from './lib/company-subscription-ui-fi
 // Actual account/private identity components, isolated synthetic session/API.
 // This proves UI restrictions and receipt behavior, never a customer login.
 assert.ok(!process.env.VERCEL&&!process.env.VERCEL_ENV);
-const root=process.cwd(),evidence=path.resolve(root,'.vercel/workspace-identity-only-evidence');
-const args=process.argv.slice(2);assert.ok(args.length===0||args.length===2&&args[0]==='--expected-head','Unsupported identity UI arguments');
+const args=process.argv.slice(2),notificationsOnly=args.length===1&&args[0]==='--notifications-only';
+const root=process.cwd(),evidence=path.resolve(root,notificationsOnly?'.vercel/workspace-identity-notifications-evidence':'.vercel/workspace-identity-only-evidence');
+assert.ok(notificationsOnly||args.length===0||args.length===2&&args[0]==='--expected-head','Unsupported identity UI arguments');
 const expectedHead=args[1]||process.env.GITHUB_SHA||null;
 function sourceIdentity(){
  const sourceRevision=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();assert.match(sourceRevision,/^[a-f0-9]{40}$/);
@@ -50,6 +52,7 @@ function pinFixtureGraph(relative){
  }
 }
 pinFixtureGraph('scripts/lib/company-subscription-ui-fixture.mjs');pinFixtureGraph('src/lib/participant-analysis-consent.mjs');
+pinFixtureGraph('scripts/lib/synthetic-selfie-camera.mjs');
 function copyGraph(relative){
  relative=relative.split(/[\\/]/).join('/');
  if(copied.has(relative))return;assert.ok(relative.startsWith('src'+path.sep)||relative.startsWith('src/'));
@@ -81,9 +84,8 @@ export default function Page(){
 }`);
 const picturePath=path.join(fixture,'synthetic.png');
 // Geometric synthetic pixels only; the real local quality gate remains active.
-const selfiePicturePath=path.join(fixture,'synthetic-selfie.png'),tinyPicturePath=path.join(fixture,'synthetic-too-small.png');
+const tinyPicturePath=path.join(fixture,'synthetic-too-small.png');
 writeFileSync(picturePath,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAoAAAAHgCAIAAAC6s0uzAAAGsElEQVR42u3VwQkAIAwEwVRhcULKsT/L8WkPPgKRgang4NgYuQCAYmECABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAQYAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYABBgABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAQYAAQYAAQYACgdYDPnrTmHgACjAADCLAACzAAAowAAwiwAAswAAKMAAMIMAIMgAAjwAACjAADCLAAI8AAAowAAwiwAAswAAKMAAMIsAALMAACjAADCDACDIAAI8AAAowAAwiwACPAAAKMAAMIsAALMAACjAADCLAACzAAAowAAwgwAgyAACPAAAKMAAMIsAAjwAACjAADCLAACzAAAowAAwiwAAswAAKMAAMIMAIMgAAjwAACjAADCLAAI8AAAowAAwiwAAswAAKMAAMIsAALMAACjAADCDACDIAAI8AAAowAAwiwACPAAAKMAAMIsAALMAACjAADCLAACzAAAowAAwgwAgyAACPAAAKMAAMIsAAjwAACjAADCLAACzAAAowAAwiwAAswAAKMAAMIsIAJMAACjAADCDACDCDAAowAAwgwAgwgwAIswAAIMAIMIMACLMAACDACDCDAAizAAAgwAgwgwAgwgAALMAIMIMAIMIAAC7AAAyDACDCAAAuwAAMgwAgwgAALsAADIMAIMIAAI8AACDACDCDACDCAAAuwAHsIgAAjwAACLMACDIAAI8AAAizAAgyAACPAAAKMAAMgwAgwgAAjwAACLMAIMIAAI8AAAizAAgyAACPAAAIswAIMgAAjwAACjAADIMAIMMCfAQYABBgABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYAATYBAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAAIMAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwACDAACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAgwAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAAIMAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwACDAACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAgwAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAAIMAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwACDAACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAgwAAgwAAgwFYAAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAQABBgABBgABBgAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYAAQYABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAQABBgABBgABBgAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYAAQYABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAQABBgABBgABBgAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYAAQYABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAG2AgAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACLAJAECAAUCAAQABBgABBgAEGAAEGAAQYAAQYABAgAFAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAQIABQIABQIABAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAUCAAQABBgABBgAEGAAEGAAQYAAQYABAgAFAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAQIABQIABQIABAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAUCAAQABBgABBgAEGAAEGAAQYAAQYABAgAFAgAFAgAEAAQYAAQYABBgABBgAeHABYBn9Aw4cORsAAAAASUVORK5CYII=','base64'));
-writeFileSync(selfiePicturePath,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAoAAAAHgCAIAAAC6s0uzAAAHAElEQVR42u3VQQkAMAwEwaiJkMqohoqNnD4job9CYGAUHAcbeRYA8FmYAAAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYAAQYABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgABBgAEGCebm1G82EQYAQYAQYEGAEWYECAEWAEGBBgBFiAAQFGgBFgQIAFGAEGBBgBRoABARZgBBgQYAQYAQYBRoARYECAEWABBgQYAUaAAQFGgAUYEGAEGAEGBFiAEWBAgBFgBBgQYAFGgAEBRoARYBBgBBgBBgQYARZgQIARYAQYEGAEWIABAUaAEWBAgAUYAQYEGAFGgAEBFmAEGBBgBBgBBgG2ggAjwIAAI8ACDAgwAowAAwKMAAswIMAIMAIMCLAAI8CAACPACDAgwAKMAAMCjAAjwIAACzACDAgwAizAgAAjwAgwIMAIsAADAowAI8CAAAswAgwIMAKMAAMCLMAIMCDACDACDAiwACPAgAAjwAIMCDACjAADAowACzAgwAgwAgwIsAAjwIAAI8AIMCDAAowAAwKMACPAgAALMAIMCDACLMCAACPACDAgwAiwAAMCjAAjwIAAI2ACDAgwAowAAwIswAgwIMAIMAIMCLAAI8CAACPAAgwIMAKMAAMCjAALMCDACDACDAgwAizAgAAjwAgwIMACjAADAowAI8CAAAswAgwIMAIswIAAI8AIMCDACLAAAwKMACPAgAAjwAIMCDACjAADAizACDAgwAgwAgwIsAAjwIAAI8AC7MYgwAgwAgwIMAIswIAAI8AIMCDACLAAAwKMACPAgAALMAIMCDACjAADAizACDAgwAgwAgwCjAAjwIAAI8ACDAgwAowAAwKMAAswIMAIMAIMCLAAI8CAACPACDAgwAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAAIMAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwACDAACDAACDAJgAAAQYAAQYABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAQABBgABBgABBgAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYAAQYABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAQABBgABBgABBgAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYAAQYABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAQABBgABBgABBgAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYAAbYCAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwAAiwFQBAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAQIABQIABQIABAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAUCAAQABBgABBgAEGAAEGAAQYAAQYABAgAFAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAQIABQIABQIABAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAUCAAQABBgABBgAEGAAEGAAQYAAQYABAgAFAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAQIABQIABQIABAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAUCAAQABBgABBgAEGAAEGAAQYAAQYABAgAFAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAQIABQIABQIBNAAACDAACDAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwAAgwACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAIMAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAACDAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwAAgwACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAIMAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAACDAAIMAAIMAAgwAAgwACAAAPAAA2+9XEDlQLA1AAAAABJRU5ErkJggg==','base64'));
 writeFileSync(tinyPicturePath,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==','base64'));
 const port=Number(process.env.WORKSPACE_IDENTITY_UI_PORT||3174);assert.ok(Number.isInteger(port)&&port>=3000&&port<=65535);
 await new Promise((resolve,reject)=>{const probe=createServer();probe.once('error',reject);probe.listen(port,'127.0.0.1',()=>probe.close(error=>error?reject(error):resolve()));});
@@ -194,7 +196,8 @@ async function createPage(width,current,sharedContext=null,{initialPath=''}={}){
     if(projectId==='p-a2'){assert.equal(request.method(),'GET');assert.equal(url.searchParams.has('operationId'),false);return answer(request,200,{scope,projectId,canManage:false,canInvite:false,canManageOfficeRoles:false,existingAccounts:[],records:[{...current.row,id:'worker-second',name:'Perfil propio de segunda obra',kyc:current.secondKycApproved?current.row.kyc:{status:'NOT_SUBMITTED',submissionId:null,images:[]}}],nextCursor:null,privacyNotice:{version:PARTICIPANT_NOTICE_VERSION,text:PARTICIPANT_NOTICE},privateBiometricNotice:{version:PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE_VERSION,text:PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE}});}
     if(current.mode==='revoked-own')return answer(request,403,{code:'PARTICIPANT_ACCESS_REQUIRED'});
     if(request.method()==='POST'){
-     assert.equal(payload.action,undefined);assert.equal(payload.scope,scopeA);assert.equal(payload.workerId,'worker-fixture');assert.equal(payload.consent,true);assert.equal(payload.noticeVersion,PARTICIPANT_NOTICE_VERSION);assert.equal(payload.biometricNoticeVersion,PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE_VERSION);assert.equal(payload.biometricMode,'MANUAL');assert.equal(payload.biometricConsent,false);assert.notEqual(payload.ocrConsent,true);assert.match(payload.front,/^data:image\/png;base64,/);assert.match(payload.selfie,/^data:image\/png;base64,/);
+     assert.equal(payload.action,undefined);assert.equal(payload.scope,scopeA);assert.equal(payload.workerId,'worker-fixture');assert.equal(payload.consent,true);assert.equal(payload.noticeVersion,PARTICIPANT_NOTICE_VERSION);assert.equal(payload.biometricNoticeVersion,PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE_VERSION);assert.equal(payload.biometricMode,'MANUAL');assert.equal(payload.biometricConsent,false);assert.notEqual(payload.ocrConsent,true);assert.match(payload.front,/^data:image\/png;base64,/);assertCapturedSelfie(page,payload.selfie);
+     if(current.rejectFrontOnce){current.rejectFrontOnce=false;current.rejectedFrontId=payload.operationId;return answer(request,422,{code:'PARTICIPANT_CAPTURE_DOCUMENT_FRONT_DOCUMENT_FRAME_UNCONFIRMED',saved:false,identityCertified:false});}
      current.posts.push(payload);current.row={...current.row,kyc:{...current.row.kyc,status:'PENDING_REVIEW',submissionId:'kyc-fixture',submittedAt:'2026-10-07T12:00:00Z'}};
      current.receipts.set(payload.operationId,{scope,projectId,state:'RECORDED',saved:true,replayed:true,receiptId:'participant_'+payload.operationId,participant:current.row});
      return answer(request,503,{code:'PARTICIPANT_OPERATION_UNCONFIRMED'});
@@ -229,7 +232,9 @@ async function prepareOwn(page,{consult=true,current}={}){
    await page.waitForFunction(selector=>document.querySelector(selector)?.innerText.includes('La imagen es demasiado pequeña.'),{},selector);
    assert.equal(await page.$(selector+' img'),null,'A too-small source must not create a preparation preview');assert.equal(current.posts.length,beforePosts,'Rejected local photo quality never submits an identity');
   }
-  await (await page.$(selector+' input[type=file]')).uploadFile(title==='Frente del documento'?picturePath:selfiePicturePath);await page.waitForSelector(selector+' img');await page.$eval(selector+' input[type=checkbox]',input=>input.click());await click(page,label);
+  if(title==='Fotografía del rostro')await takeSyntheticSelfie(page,click);
+  else await (await page.$(selector+' input[type=file]')).uploadFile(picturePath);
+  await page.waitForSelector(selector+' img');await page.$eval(selector+' input[type=checkbox]',input=>input.click());await click(page,label);
   await page.waitForFunction(title=>[...document.querySelectorAll('fieldset')].find(field=>field.getAttribute('aria-label')===title)?.textContent.includes('Foto preparada. El encuadre y la calidad se comprobarán al enviar.'),{},title);
   if(title==='Frente del documento'){await click(page,'Continuar al dorso');await click(page,'Continuar sin dorso');}
  }
@@ -241,17 +246,47 @@ async function prepareOwn(page,{consult=true,current}={}){
 }
 async function presentOwn(page,current){await prepareOwn(page,{current});await click(page,'Solicitar revisión sin comparación facial');await waitText(page,'El resultado quedó sin confirmar');
 }
+const bellSelector='button[aria-controls="workspace-identity-notices"]';
+async function readIdentityBell(page,label){
+ const button=await page.waitForSelector(bellSelector,{visible:true});await visibleElementClick(page,button);
+ await page.waitForFunction(label=>{const panel=document.getElementById('workspace-identity-notices');return panel&&!panel.hidden&&panel.innerText.includes(label);},{timeout:15000},label);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ assert.equal(await page.$eval('#workspace-identity-notices',element=>element.innerText.includes('Persona de ensayo')),false);
+}
+async function notificationRetake(page,current){
+ current.rejectFrontOnce=true;await prepareOwn(page,{current});await click(page,'Solicitar revisión sin comparación facial');
+ await waitText(page,'La presentación todavía no se guardó.');assert.equal(current.posts.length,0);
+ const selector='fieldset[aria-label="Frente del documento"]',selfieSelector='fieldset[aria-label="Fotografía del rostro"] img';
+ const before=await page.$eval(selfieSelector,img=>img.src);
+ await chooseWorkspaceView(page,'worker-channel-title');
+ await readIdentityBell(page,'Volvé a fotografiar el frente del documento.');
+ await visibleElementClick(page,await page.$('#workspace-identity-notices a[href="#participant-title"]'));
+ await page.waitForFunction(()=>document.getElementById('participant-title')===document.activeElement&&document.getElementById('workspace-identity-notices').hidden);
+ await (await page.$(selector+' input[type=file]')).uploadFile(picturePath);
+ await page.waitForSelector(selector+' img');await page.$eval(selector+' input[type=checkbox]',input=>input.click());await click(page,'Usar documento revisado');
+ await click(page,'Revisar presentación');assert.equal(await page.$eval(selfieSelector,img=>img.src),before);
+ assert.equal(await page.$eval(bellSelector,node=>node.getAttribute('aria-label')),'Notificaciones de identidad');
+ await click(page,'Solicitar revisión sin comparación facial');await waitText(page,'El resultado quedó sin confirmar');
+ assert.equal(current.posts.length,1);assert.notEqual(current.posts[0].operationId,current.rejectedFrontId);
+}
 async function privateFlow(width,{reload=false,director=false}={}){
  const current=newState(director?'director':'pending'),{context,page}=await createPage(width,current);
  await click(page,'Obra A');await identityOnly(page);
  const privateScreenshot=path.join(evidence,'identity-private-'+width+(reload?'-reload':director?'-director':'')+'.png');await page.screenshot({path:privateScreenshot,fullPage:true});screenshots.push(path.relative(root,privateScreenshot).split(path.sep).join('/'));
  assert.deepEqual(current.requests.map(row=>row.path),['/api/identity/workspace','/api/identity/workspace','/api/identity/participants']);
  assert.deepEqual(current.requests.at(-1),{path:'/api/identity/participants',method:'GET',actor:'A',projectId:'p-a',operationId:null});
- await presentOwn(page,current);await identityOnly(page);safeReferences(await references(page),1);assert.equal(current.posts.length,1);
+ const verifyBell=width===390&&!reload&&!director;
+ if(verifyBell)await notificationRetake(page,current);else await presentOwn(page,current);
+ await identityOnly(page);safeReferences(await references(page),1);assert.equal(current.posts.length,1);
  assert.ok(!current.requests.some(row=>!['/api/identity/workspace','/api/identity/participants'].includes(row.path)));
  if(reload){await page.reload({waitUntil:'networkidle0'});assert.equal(current.acceptedReloadWarning,true);await waitText(page,'Empresa de ensayo A');await click(page,'Obra A');await identityOnly(page);await waitText(page,'Comprobar el mismo intento');assert.equal(current.receiptQueries.length,0);safeReferences(await references(page),1);}
- await click(page,'Comprobar el mismo intento');await waitText(page,reload?'Recibo confirmado':'Operación guardada con recibo');assert.equal(current.posts.length,1);assert.deepEqual(current.receiptQueries,[current.posts[0].operationId]);safeReferences(await references(page),0);
+ await click(page,'Comprobar el mismo intento');await waitText(page,reload?'Recibo confirmado':'Recibimos tu presentación.');assert.equal(current.posts.length,1);assert.deepEqual(current.receiptQueries,[current.posts[0].operationId]);safeReferences(await references(page),0);
  await click(page,'Consultar mi identidad');await waitText(page,'Pendiente de revisión humana');await identityOnly(page);
+ if(verifyBell){
+  await chooseWorkspaceView(page,'worker-channel-title');await readIdentityBell(page,'Tu presentación está pendiente de revisión.');
+  await page.keyboard.press('Escape');await page.waitForFunction(selector=>document.activeElement===document.querySelector(selector)&&document.getElementById('workspace-identity-notices').hidden,{},bellSelector);
+  assert.equal(current.posts.length,1);
+ }
  current.row={...current.row,kyc:{...current.row.kyc,status:'APPROVED',review:{decision:'APPROVED',reason:'Controlled human acceptance',reviewedAt:'2026-10-07T12:05:00Z'}}};
  await click(page,'Consultar mi identidad');await waitText(page,'Aprobado por un responsable');await identityOnly(page);
  const operativeBefore=current.requests.filter(row=>row.path==='/api/identity/workspace'&&row.projectId).length;
@@ -261,7 +296,7 @@ async function privateFlow(width,{reload=false,director=false}={}){
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  const screenshot=path.join(evidence,'identity-approved-'+width+(reload?'-reload':director?'-director':'')+'.png');await page.screenshot({path:screenshot,fullPage:true});screenshots.push(path.relative(root,screenshot).split(path.sep).join('/'));
  await click(page,'Obra A2');await identityOnly(page);await click(page,'Consultar mi identidad');await waitText(page,'Perfil propio de segunda obra');assert.ok(!(await page.evaluate(()=>document.body.innerText)).includes('Persona de ensayo'));await identityOnly(page);
- checks.push({name:'private-identity-submission-uncertain-receipt-and-explicit-approval-refresh',width,reload,director,posts:current.posts.length,receiptGets:current.receiptQueries.length});await context.close();
+ checks.push({name:'private-identity-submission-uncertain-receipt-and-explicit-approval-refresh',width,reload,director,posts:current.posts.length,receiptGets:current.receiptQueries.length,...(verifyBell?{notificationRetakeFront:true,notificationPending:true,retainedSelfie:true,notificationNavigationFocus:true}:{})});await context.close();
 }
 async function administratorBootstrap(){
  const current=newState('bootstrap');current.approved=true;current.row=null;const {context,page}=await createPage(390,current);
@@ -541,6 +576,7 @@ async function destinationRevokedAccess(width){
 try{
  let ready=false;for(let attempt=0;attempt<120;attempt++){if(server.exitCode!==null)throw Error('Fixture exited: '+serverLog);let response;try{response=await fetch(origin);}catch{}await response?.body?.cancel();if(response?.ok){ready=true;break;}if(response?.status>=500)throw Error('Fixture compilation failed: '+serverLog);await pause(500);}assert.ok(ready,'Fixture unavailable: '+serverLog);
  browser=await puppeteer.launch({headless:true,protocolTimeout:30000,...(process.platform==='win32'?{channel:'chrome'}:{}),args:['--no-sandbox','--disable-setuid-sandbox']});
+ if(notificationsOnly){await privateFlow(390);}else{
  for(const width of [320,390,768,1280]){
   await privateFlow(width);await denial(width);await denial(width,{type:'text/html'});await revocation(width);await lateResponse(width,false);await lateResponse(width,true);await tokenHeld(width);
   for(const status of ['PENDING_REVIEW','REJECTED'])for(const action of ['REVOKE_TEMPLATE_MESSAGES','UNLINK'])await privacyWithdrawal(width,status,action);
@@ -555,11 +591,12 @@ try{
  assert.equal(checks.length,103,'Historical identity UI ledger must stay103');
  for(const width of [320,390,768,1280]){await destinationDelayedMount(width);await destinationGuideHistory(width);await destinationContextChange(width);await destinationRevokedAccess(width);}
  assert.equal(destinationChecks.length,16);assert.deepEqual(destinationChecks.map(row=>[row.width,row.name]),[320,390,768,1280].flatMap(width=>destinationNames.map(name=>[width,name])));
+ }
  assert.deepEqual(pageErrors,[]);assert.deepEqual(requestErrors,[]);
  assert.equal(sha256(sourceBytes('scripts/verify-workspace-identity-only-ui.mjs')),harnessSha256,'Harness changed during validation');
  for(const file of sourceManifest)assert.equal(sha256(sourceBytes(file.path)),file.sha256,'Copied UI source changed during validation: '+file.path);
  assert.deepEqual(sourceIdentity(),identityBefore,'Identity UI source context changed during validation');
- resultProof={status:'PASS',environment:'isolated-browser-real-components-with-controlled-session-and-http',...identityBefore,widths:[320,390,768,1280],totalCheckCount:checks.length,checks,sourceManifest,harnessSha256,pageErrors,requestErrors,screenshots,actualPageReloadTested:true,nativeIndexedDbReceiptReferencesTested:true,automaticRecoveryPostCount:0,postgresExecuted:false,realClerkLogin:false,realEmailDelivery:false,productionDataWritten:false,realProviderCalls:0,physicalWhatsAppVerified:false,destinationNavigation:{version:1,widths:[320,390,768,1280],totalCheckCount:destinationChecks.length,checks:destinationChecks,limits:{syntheticSession:true,controlledHttp:true,realProviderCalls:0,productionDataWritten:false,realIdentityApproved:false}},combinedTotalCheckCount:checks.length+destinationChecks.length};
+ resultProof={status:'PASS',environment:'isolated-browser-real-components-with-controlled-session-and-http',...identityBefore,fullSuite:!notificationsOnly,widths:notificationsOnly?[390]:[320,390,768,1280],totalCheckCount:checks.length,checks,sourceManifest,harnessSha256,pageErrors,requestErrors,screenshots,actualPageReloadTested:true,nativeIndexedDbReceiptReferencesTested:true,automaticRecoveryPostCount:0,postgresExecuted:false,realClerkLogin:false,realEmailDelivery:false,productionDataWritten:false,realProviderCalls:0,physicalWhatsAppVerified:false,destinationNavigation:{version:1,widths:notificationsOnly?[]:[320,390,768,1280],totalCheckCount:destinationChecks.length,checks:destinationChecks,limits:{syntheticSession:true,controlledHttp:true,realProviderCalls:0,productionDataWritten:false,realIdentityApproved:false}},combinedTotalCheckCount:checks.length+destinationChecks.length};
 }catch(error){
  let dom;try{dom=await active?.page?.evaluate(()=>document.body.innerText);await active?.page?.screenshot({path:path.join(evidence,'failed.png'),fullPage:true});}catch{}
  writeFileSync(path.join(evidence,'browser-failure.json'),JSON.stringify({status:'FAILED',message:error.message,checks,pageErrors,requestErrors,serverLog,destinationChecks,active:active?{width:active.width,mode:active.current.mode,destinationAppendObservation:active.current.destinationAppendObservation||null,destinationGeometryObservation:active.current.destinationGeometryObservation||null,requests:active.current.requests,posts:active.current.posts.map(row=>({operationId:row.operationId,scope:row.scope,projectId:row.projectId})),dom}:null},null,2));throw error;

@@ -21,7 +21,7 @@ const messages=Object.freeze({
 });
 export function captureQualityFeedback(code){
  if(typeof code!=='string')return null;
- for(const [kind,label] of Object.entries(kinds)){const prefix='PARTICIPANT_CAPTURE_'+kind+'_';if(code.startsWith(prefix)){const reason=code.slice(prefix.length);if(reason==='DOCUMENT_PORTRAIT_UNCONFIRMED'&&kind!=='DOCUMENT_FRONT')return null;return Object.hasOwn(messages,reason)?{kind,reason,message:'Revisá '+label+'. '+messages[reason]+' La presentación todavía no se guardó.'}:null;}}
+ for(const [kind,label] of Object.entries(kinds)){const prefix='PARTICIPANT_CAPTURE_'+kind+'_';if(code.startsWith(prefix)){const reason=code.slice(prefix.length);if(reason==='DOCUMENT_PORTRAIT_UNCONFIRMED'&&kind!=='DOCUMENT_FRONT')return null;if((reason==='NO_FACE_DETECTED'||reason==='MULTIPLE_FACES_DETECTED')&&kind!=='SELFIE')return null;return Object.hasOwn(messages,reason)?{kind,reason,message:'Revisá '+label+'. '+messages[reason]+' La presentación todavía no se guardó.'}:null;}}
  return null;
 }
 export function captureQualityRejection(value,status){

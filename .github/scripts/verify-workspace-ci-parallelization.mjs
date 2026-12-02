@@ -1205,7 +1205,10 @@ export function currentProducerSourceFiles(spec,root){
   const seeds=[...text.matchAll(/\bcopyGraph\('([^']+)'\)/g)].map(match=>match[1]);const destination=previousSpec.producerSha256===IDENTITY_DESTINATION_UX_CURRENT_REVISION.browser.producerDelta.currentProducerSha256;equal(seeds,['src/app/(identity)/cuenta/workspace-client.js','src/app/(identity)/cuenta/workspace-recovery-journal.mjs','src/lib/participant-policy.mjs',...(destination?IDENTITY_DESTINATION_UX_CURRENT_REVISION.browser.copyGraphAdditions:[])],'PROOF_IDENTITY_SOURCE_ROOTS');
   assert.equal(text.split("import {respondClosedCompanySubscription} from './lib/company-subscription-ui-fixture.mjs';").length,2,'One explicit closed subscription fixture import');
   assert.equal(text.split("pinFixtureGraph('scripts/lib/company-subscription-ui-fixture.mjs');").length,2,'One exact closed subscription fixture dependency graph');
-  const files=walk([...seeds,COMPANY_SUBSCRIPTION_UI_FIXTURE]);
+  const cameraFixture = 'scripts/lib/synthetic-selfie-camera.mjs';
+  assert.equal(text.split("from './lib/synthetic-selfie-camera.mjs';").length, 2, 'One synthetic camera helper import');
+  assert.equal(text.split("pinFixtureGraph('scripts/lib/synthetic-selfie-camera.mjs');").length, 2, 'One synthetic camera source graph');
+  const files=walk([...seeds,COMPANY_SUBSCRIPTION_UI_FIXTURE,cameraFixture]);
   identityProducerPredecessorSpec(spec,readCurrent);
   if(readCurrent(spec.producer).toString('utf8')!==text)deny('PROOF_IDENTITY_CURRENT_SOURCE');
   return files;

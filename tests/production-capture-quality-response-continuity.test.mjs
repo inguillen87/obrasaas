@@ -71,6 +71,27 @@ test('real consumer retains RAM and durable recovery for MIME size kind or envel
  }
 });
 
+test('face count rejection releases only a matching selfie and retains a document attempt',async()=>{
+ for(const reason of ['NO_FACE_DETECTED','MULTIPLE_FACES_DETECTED']){
+  for(const kind of ['SELFIE','DOCUMENT_FRONT','DOCUMENT_BACK']){
+   const code='PARTICIPANT_CAPTURE_'+kind+'_'+reason;
+   const h=harness({fetchImpl:async()=>response(code,422)}),command=options();
+   try{
+    const error=await requestError(h,command);
+    if(kind==='SELFIE'){
+     assert.equal(error.code,code);
+     assert.match(error.message,reason==='NO_FACE_DETECTED'?/detectar tu rostro/:/más de un rostro/);
+     assert.equal(await wasCaptureQualityRejected(error,endpoint,command),true);
+     assert.equal((await h.journal.list(scope)).length,0);
+    }else{
+     assert.equal(captureQualityFeedback(code),null);
+     await retained(h,error,command);
+    }
+   }finally{h.runtime.abort();}
+  }
+ }
+});
+
 test('an observed rejection cannot release a changed command or claim cleanup when durable removal fails',async()=>{
  for(const mode of ['operation-id','image-bytes','consent','remove-failed']){
   const h=harness({afterObservation:async args=>{
@@ -104,7 +125,7 @@ function panelHandlerHarness({manual=false,fetchImpl}={}){
  for(const key of ['operationId','projectId','scope'])delete payload[key];
  const original={operationId,projectId:'quality-project',scope,...payload},status={scope,projectId:'quality-project',operationId,state:'FACIAL_PRECOMMIT',saved:false,definitive:false,facial:{phase:'MODEL_UNKNOWN',canContinueManual:true,privateObjectsMayExist:false}};
  const state={draft:{action:'SUBMIT_KYC',captureRetakes:{front:2,back:3,selfie:4},payload:structuredClone(payload)},attempt:manual?original:null,step:2,posts:[],closedReferences:0,successes:0,busy:false};
- const ports={busy:false,accountRequest:{current:{controller:null}},attempt:state.attempt,durableReference:null,recoveryReady:true,draft:state.draft,revisionReview:null,accessBlocked:false,hasBankPending:false,intakePending:null,projectId:'quality-project',scope,endpoint,captureStep:2,captureSubmitting:{current:manual},data:{documentBackNotice:backNotice,privacyNotice:{version:PARTICIPANT_NOTICE_VERSION,text:PARTICIPANT_NOTICE},privateBiometricNotice:{version:PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE_VERSION,text:PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE}},alive:{current:true},sequence:{current:1},facialRecovery:status,PARTICIPANT_OFFICE_ASSIGN_ACTION,participantOfficePrecommitRejected,captureQualityFeedback,participantDocumentBackNotice,...uiHelpers,crypto:{randomUUID:()=>nextOperationId},setAttempt:value=>{state.attempt=value;},setRetryAllowed:()=>{},setBusy:value=>{state.busy=value;},setNotice:value=>{state.notice=value;},setReceipt:()=>{},setFacialRecovery:()=>{},setDraft:update=>{state.draft=typeof update==='function'?update(state.draft):update;},setCaptureStep:value=>{state.step=value;},hideDenied:()=>false,changedContext:()=>Error('Unexpected context change'),closeFacialManualReference:async()=>{state.closedReferences++;return true;},acceptResult:async()=>{state.successes++;throw Error('A rejected capture cannot succeed');},operationResult:()=>{throw Error('A rejected response cannot be a receipt');},scoped:value=>value,recovered:value=>value,
+ const ports={focusOutcome:{current:false},busy:false,accountRequest:{current:{controller:null}},attempt:state.attempt,durableReference:null,recoveryReady:true,draft:state.draft,revisionReview:null,accessBlocked:false,hasBankPending:false,intakePending:null,projectId:'quality-project',scope,endpoint,captureStep:2,captureSubmitting:{current:manual},data:{documentBackNotice:backNotice,privacyNotice:{version:PARTICIPANT_NOTICE_VERSION,text:PARTICIPANT_NOTICE},privateBiometricNotice:{version:PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE_VERSION,text:PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE}},alive:{current:true},sequence:{current:1},facialRecovery:status,PARTICIPANT_OFFICE_ASSIGN_ACTION,participantOfficePrecommitRejected,captureQualityFeedback,participantDocumentBackNotice,...uiHelpers,crypto:{randomUUID:()=>nextOperationId},setAttempt:value=>{state.attempt=value;},setRetryAllowed:()=>{},setBusy:value=>{state.busy=value;},setNotice:value=>{state.notice=value;},setReceipt:()=>{},setFacialRecovery:()=>{},setDraft:update=>{state.draft=typeof update==='function'?update(state.draft):update;},setCaptureStep:value=>{state.step=value;},hideDenied:()=>false,changedContext:()=>Error('Unexpected context change'),closeFacialManualReference:async()=>{state.closedReferences++;return true;},acceptResult:async()=>{state.successes++;throw Error('A rejected capture cannot succeed');},operationResult:()=>{throw Error('A rejected response cannot be a receipt');},scoped:value=>value,recovered:value=>value,
   api:async(context,request,...rest)=>{if(request?.method==='POST'){state.posts.push(JSON.parse(request.body));return transport.api(context,request,...rest);}return context?.operationId?status:{records:[{id:payload.workerId,revision:payload.revision}]};}};
  const bodies=['retakeCapture','save','continueFacialManual'].map(name=>realDeclaration('src/app/(identity)/cuenta/participant-panel.js',name)).join('\n');
  const handlers=new Function(...Object.keys(ports),bodies+'\nreturn {save,continueFacialManual};')(...Object.values(ports));

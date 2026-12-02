@@ -5,6 +5,7 @@ import {createServer} from 'node:net';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import puppeteer from 'puppeteer';
+import {takeSyntheticSelfie,assertCapturedSelfie} from './lib/synthetic-selfie-camera.mjs';
 import {PARTICIPANT_NOTICE,PARTICIPANT_NOTICE_VERSION,PARTICIPANT_DOCUMENT_BACK_NOTICE,PARTICIPANT_DOCUMENT_BACK_NOTICE_VERSION,PARTICIPANT_DOCUMENT_BACK_NOTICE_SHA256,participantKycInput} from '../src/lib/participant-policy.mjs';
 import {PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE,PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE_VERSION} from '../src/lib/participant-analysis-consent.mjs';
 import {copyPlanDocumentCurveFixture} from './lib/plan-document-curve-fixture-copy.mjs';
@@ -20,6 +21,8 @@ for(const file of sources)copyFileSync(path.join(root,'src/app/(identity)/cuenta
 const sha256=value=>createHash('sha256').update(value).digest('hex'),hashes=Object.fromEntries(sources.map(file=>[file,sha256(readFileSync(path.join(app,file)))])),sourceManifest=[...sources.map(file=>({path:'src/app/(identity)/cuenta/'+file,sha256:hashes[file]})),...['participant-policy.mjs','participant-analysis-consent.mjs','participant-kyc-image-set.mjs','workspace-policy.mjs','private-image-upload.mjs'].map(file=>({path:'src/lib/'+file,sha256:sha256(readFileSync(path.join(root,'src/lib',file)))}))];
 
 // Original-source manifest and generated fixture bytes remain distinct.
+const cameraFixturePath='scripts/lib/synthetic-selfie-camera.mjs';
+sourceManifest.push({path:cameraFixturePath,sha256:sha256(readFileSync(path.join(root,cameraFixturePath)))});
 const qualitySource='src/lib/capture-quality-policy.mjs',qualityTarget=path.join(app,'capture-quality-policy.mjs'),qualityBytes=readFileSync(path.join(root,qualitySource)),kycFixtureTransforms=[];
 const kycFixtureRoot=realpathSync(fixture),kycInside=file=>{const relative=path.relative(kycFixtureRoot,file);return relative!==''&&!path.isAbsolute(relative)&&relative!=='..'&&!relative.startsWith('..'+path.sep);};
 assert.ok(kycInside(qualityTarget)&&kycInside(realpathSync(app)));copyFileSync(path.join(root,qualitySource),qualityTarget);assert.deepEqual(readFileSync(qualityTarget),qualityBytes,'Exact original capture-policy copy');assert.equal(sourceManifest.some(row=>row.path===qualitySource),false);sourceManifest.push({path:qualitySource,sha256:sha256(qualityBytes)});
@@ -163,13 +166,13 @@ async function openRotationImageDetails(page,width,mode,posts){
 }
 async function assertControlledCameraIntent(page,selector,facingMode,posts){
  const before=await page.evaluate(()=>window.__kycTest.cameraRequests.length);
- assert.equal(await page.$$eval(selector+' input[type=file]',inputs=>inputs.length),1,'The own device gallery has exactly one file input');
- assert.equal(await page.$eval(selector+' input[type=file]',input=>input.getAttribute('capture')),null,'Gallery remains a file choice rather than the camera entry point');
+ assert.equal(await page.$$eval(selector+' input[type=file]',inputs=>inputs.length),selector===selfie?0:1,'Only document photos accept a file');
+ if(selector!==selfie)assert.equal(await page.$eval(selector+' input[type=file]',input=>input.getAttribute('capture')),null,'Gallery remains a file choice rather than the camera entry point');
  assert.equal(await page.$eval(selector,node=>node.checkVisibility()),true,'Only the exposed own photo step can request its camera');
  const handle=await page.evaluateHandle(selector=>[...document.querySelector(selector).querySelectorAll('button')].find(button=>button.textContent==='Usar cámara'&&!button.disabled),selector);assert.ok(handle.asElement(),'The visible own camera button is enabled');await handle.asElement().click();await handle.dispose();
  await page.waitForFunction(({selector,before})=>window.__kycTest.cameraRequests.length===before+1&&document.querySelector(selector).innerText.includes('No se habilitó la cámara.'),{timeout:15000},{selector,before});
  const request=await page.evaluate(index=>window.__kycTest.cameraRequests[index],before);assert.equal(request.audio,false);assert.equal(request.video.facingMode.ideal,facingMode,'The camera adapter receives the requested device orientation');
- assert.equal(await page.$eval(selector+' input[type=file]',input=>input.disabled),false,'Camera denial leaves the own gallery available');
+ if(selector!==selfie)assert.equal(await page.$eval(selector+' input[type=file]',input=>input.disabled),false,'Camera denial leaves the own gallery available');
  assert.equal(posts.length,0,'A camera request or denial never submits identity');
 }
 async function continueCaptureToSelfie(page,posts,repeat,{withBack=false,backFile=null}={}){
@@ -191,8 +194,7 @@ async function scenario(width,mode,largePath){
  await page.evaluateOnNewDocument(()=>{
   window.__kycTest={urls:[],revoked:[],decodes:0,closed:0,hold:false,waiting:[],cameraRequests:[],bitmaps:[],closedBitmapIds:[]};const test=window.__kycTest,create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL),bitmap=createImageBitmap.bind(window);
   URL.createObjectURL=blob=>{const url=create(blob);test.urls.push(url);return url;};URL.revokeObjectURL=url=>{test.revoked.push(url);return revoke(url);};
-  // Device permission is never requested by this fixture. The real camera
-  // controller receives exact constraints and follows its ordinary denial path.
+  // The fixture denies the initial requests before the explicit synthetic camera retry.
   Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async constraints=>{test.cameraRequests.push(JSON.parse(JSON.stringify(constraints)));throw new DOMException('Controlled synthetic permission denial','NotAllowedError');}}});
   const bitmapSourceIds=new WeakMap();let bitmapSourceId=0;window.createImageBitmap=async(...args)=>{const id=++test.decodes,stack=String(new Error('Synthetic bitmap identity trace').stack||'');if(!bitmapSourceIds.has(args[0]))bitmapSourceIds.set(args[0],++bitmapSourceId);const image=await bitmap(...args),close=image.close.bind(image),record={id,sourceId:bitmapSourceIds.get(args[0]),sourceName:args[0]?.name||null,origin:stack.includes('kyc-image-quality')?'capture-quality':stack.includes('field-media-preparation')?'image-preparation':'UNKNOWN',width:image.width,height:image.height,closeCalls:0};test.bitmaps.push(record);image.close=()=>{record.closeCalls++;test.closedBitmapIds.push(id);test.closed++;close();};if(test.hold)await new Promise(resolve=>test.waiting.push(resolve));return image;};
  });
@@ -215,11 +217,11 @@ async function scenario(width,mode,largePath){
  });
  await page.goto(origin+(mode==='inactive-guard'?'?inactive=1':''),{waitUntil:'networkidle0'});await click(page,'Consultar participantes');await wait(page,'Persona sintética');await click(page,'Presentar mi identidad');await assertCaptureStep(page,1);
  if(mode==='inactive-guard'){
-  assert.equal(await page.$eval(front+' input[type=file]',input=>input.disabled),true,'Inactive presentation keeps the gallery disabled');assert.equal(await page.$eval(selfie+' input[type=file]',input=>input.disabled),true,'Inactive presentation also keeps the hidden selfie gallery disabled');
+  assert.equal(await page.$eval(front+' input[type=file]',input=>input.disabled),true,'Inactive presentation keeps the gallery disabled');assert.equal(await page.$(selfie+' input[type=file]'),null,'An inactive selfie step has no file chooser');
   const camera=await page.evaluateHandle(selector=>[...document.querySelector(selector).querySelectorAll('button')].find(button=>button.textContent==='Usar cámara'),front);assert.equal(await camera.evaluate(button=>button.disabled),true,'Inactive camera remains disabled');await camera.asElement().click();await camera.dispose();await upload(page,front,smallPath);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(await page.evaluate(()=>window.__kycTest.cameraRequests.length),0,'Inactive controls never invoke getUserMedia');assert.equal(await page.evaluate(()=>window.__kycTest.decodes),0,'A late file change cannot bypass the inactive preparation guard');assert.equal(await page.$(front+' img'),null);assert.equal(posts.length,0);await click(page,'Cancelar');await allRevoked(page);checks.push({id:mode,width,cameraRequests:0,automaticPosts:0,decodes:0,active:false});await context.close();return;
  }
- assert.equal(await page.$eval(front+' input[type=file]',input=>input.getAttribute('capture')),null,'The front gallery is independent from direct camera capture');assert.equal(await page.$eval(selfie+' input[type=file]',input=>input.getAttribute('capture')),null,'The selfie gallery is independent from direct camera capture');await assertControlledCameraIntent(page,front,'environment',posts);assert.equal(posts.length,0);
+ assert.equal(await page.$eval(front+' input[type=file]',input=>input.getAttribute('capture')),null,'The front gallery is independent from direct camera capture');assert.equal(await page.$(selfie+' input[type=file]'),null,'The selfie must be captured in this session');await assertControlledCameraIntent(page,front,'environment',posts);assert.equal(posts.length,0);
 
  if(readModes.includes(mode)){
   await upload(page,front,smallPath);await page.waitForSelector(front+' img');await page.click(front+' input[type=checkbox]');const preview=await page.$eval(front+' img',image=>image.src),allocated=await page.evaluate(()=>window.__kycTest.urls.length);
@@ -275,7 +277,7 @@ async function scenario(width,mode,largePath){
  const originalHash=await page.$eval(front+' a[download]',async anchor=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await (await fetch(anchor.href)).arrayBuffer()))).map(byte=>byte.toString(16).padStart(2,'0')).join(''));assert.equal(originalHash,createHash('sha256').update(readFileSync(file)).digest('hex'));
  if(mode==='normal'){const rotate=await page.evaluateHandle(selector=>[...document.querySelector(selector).querySelectorAll('button')].find(button=>button.textContent==='Girar 90°'),front);await rotate.asElement().click();await rotate.dispose();await openRotationImageDetails(page,width,mode,posts);await wait(page,'1400 × 1800 px');await page.waitForFunction(selector=>document.querySelector(selector+' img').naturalWidth===1400&&document.querySelector(selector+' img').naturalHeight===1800,{},front);}
  if(mode==='orientation'){await page.waitForFunction(selector=>document.querySelector(selector+' img').naturalWidth===480&&document.querySelector(selector+' img').naturalHeight===960,{},front);const rotate=await page.evaluateHandle(selector=>[...document.querySelector(selector).querySelectorAll('button')].find(button=>button.textContent==='Girar 90°'),front);await rotate.asElement().click();await rotate.dispose();await openRotationImageDetails(page,width,mode,posts);await wait(page,'960 × 480 px');await page.waitForFunction(selector=>document.querySelector(selector+' img').naturalWidth===960&&document.querySelector(selector+' img').naturalHeight===480,{},front);}
- await review(page,front,'Usar documento revisado');await continueCaptureToSelfie(page,posts,mode==='normal',{withBack:mode==='three-images',backFile:path.join(fixture,'synthetic-oriented.jpg')});await assertControlledCameraIntent(page,selfie,'user',posts);await upload(page,selfie,mode==='three-images'?largePath:file);await review(page,selfie,'Usar fotografía revisada');await assertCompactCaptureChoices(page,posts);assert.equal(posts.length,0,'Prepared photos wait for one explicit final choice');
+ await review(page,front,'Usar documento revisado');await continueCaptureToSelfie(page,posts,mode==='normal',{withBack:mode==='three-images',backFile:path.join(fixture,'synthetic-oriented.jpg')});await assertControlledCameraIntent(page,selfie,'user',posts);await takeSyntheticSelfie(page,click);await review(page,selfie,'Usar fotografía revisada');await assertCompactCaptureChoices(page,posts);assert.equal(posts.length,0,'Prepared photos wait for one explicit final choice');
  if(mode==='normal'){await click(page,'Volver al dorso');await assertCaptureStep(page,2);assert.equal(posts.length,0);await click(page,'Continuar sin dorso');await assertCaptureStep(page,3);await assertCompactCaptureChoices(page,posts);assert.equal(posts.length,0,'Returning between steps never selects a final action');checks.push({id:'three-step-front-back-selfie-navigation-and-return-preserves-review-without-post-or-consent',width,automaticPosts:0});}
  if(mode==='three-images'){
   await click(page,'Volver al dorso');await assertCaptureStep(page,2);const consent=captureRoot+'[data-kyc-capture-step="2"] > div:not([hidden]) > label input[type=checkbox]';assert.equal(await page.$eval(consent,input=>input.checked),true,'Returning preserves only the independently selected back authorization');assert.equal(await disabled(page,'Continuar a la selfie'),false,'The reviewed back remains prepared');assert.equal(posts.length,0);await click(page,'Continuar a la selfie');await assertCaptureStep(page,3);await assertCompactCaptureChoices(page,posts);assert.equal(posts.length,0,'Back authorization does not send or authorize facial comparison');
@@ -287,7 +289,7 @@ async function scenario(width,mode,largePath){
  else{
   if(mode==='lost-response'){await wait(page,'El resultado quedó sin confirmar');assert.equal(posts.length,1);await click(page,'Comprobar el mismo intento');}
   await wait(page,'Recibo:');await wait(page,'Pendiente de revisión humana');assert.equal(posts.length,1);assert.equal(row.kyc.status,'PENDING_REVIEW');assert.equal(row.identityCertified,false);await allRevoked(page);
-  if(mode==='small-original'){assert.deepEqual(Buffer.from(posts[0].front.split(',')[1],'base64'),small);assert.deepEqual(Buffer.from(posts[0].selfie.split(',')[1],'base64'),small);}
+  if(mode==='small-original'){assert.deepEqual(Buffer.from(posts[0].front.split(',')[1],'base64'),small);assertCapturedSelfie(page,posts[0].selfie);}
   else if(mode==='three-images'){assert.deepEqual(Buffer.from(posts[0].front.split(',')[1],'base64'),small);assert.equal(posts[0].backConsent,true);assert.ok(posts[0].back.startsWith('data:image/jpeg;base64,'));assert.ok(posts[0].selfie.startsWith('data:image/jpeg;base64,'));assert.equal(row.identityCertified,false);assert.equal(row.whatsAppAccessGranted,false);assert.deepEqual(row.permissions,{attendance:true,report:false});}else assert.ok(posts[0].front.startsWith('data:image/jpeg;base64,'));
   checks.push({id:mode,width,cameraConstraints:await page.evaluate(()=>window.__kycTest.cameraRequests),physicalCameraOpened:false,canonicalServerInputAccepted:true,originalPreserved:true,explicitVisualReviewAndConsent:true,identityAccepted:false,posts:1});
  }
