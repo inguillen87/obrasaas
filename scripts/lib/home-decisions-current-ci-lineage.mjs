@@ -4461,7 +4461,12 @@ function companyNativeSourceFrame(manifest,readSource,run){
     const originalText=restorePilotCompletionPreviousSourceText(contract,file,currentText);
     r(row?.status==='ADDED'&&row.previousSha256===null&&row.previousBytes===0&&row.currentSha256===companyNativeSha(originalText),'MATERIAL_SOURCE_AUTHORITY');
    }
-   if(kyc)for(const file of kycPaths){const row=own.sourceChanges.find(row=>row.path===file),bytes=checkedRead(file);r(row?.status==='ADDED'&&row.previousSha256===null&&row.previousBytes===0&&row.currentSha256===companyNativeSha(bytes.toString('utf8').replaceAll('\r\n','\n')),'MATERIAL_SOURCE_AUTHORITY');}
+   if(kyc)for(const file of kycPaths){
+    const row=own.sourceChanges.find(row=>row.path===file);
+    const canonical=checkedRead(file).toString('utf8').replaceAll('\r\n','\n');
+    const predecessor=restorePilotCompletionPreviousSourceText(contract,file,canonical);
+    r(row?.status==='ADDED'&&row.previousSha256===null&&row.previousBytes===0&&row.currentSha256===companyNativeSha(predecessor),'MATERIAL_SOURCE_AUTHORITY');
+   }
   }catch(error){ownerFailure(error);}};
   verifyOwners();
   for(const ref of manifest)r(companyNativeSha(checkedRead(ref.path))===ref.sha256,'SOURCE_HASH');
