@@ -24,12 +24,12 @@ for(const ref of documentCurveSourceManifest){const existing=sourceManifest.find
 writeFileSync(path.join(fixture,'package.json'),JSON.stringify({private:true,name:'controlled-own-company-templates-ui'}));
 writeFileSync(path.join(fixture,'next.config.mjs'),`export default {agentRules:false,devIndicators:false,turbopack:{root:${JSON.stringify(root)}}};`);
 writeFileSync(path.join(app,'layout.js'),`export default function Layout({children}){return <html lang="es"><body style={{margin:0,padding:12,background:'#081c2d',color:'#edf4fa',fontFamily:'Arial,sans-serif'}}>{children}</body></html>}`);
-const scope='a'.repeat(64),blueprintKey='open_attendance_reminder',legacyUUID='22222222-2222-4222-8222-222222222222';
+const scope='a'.repeat(64),legacyUUID='22222222-2222-4222-8222-222222222222';
 writeFileSync(path.join(app,'page.js'),`'use client';import {useCallback,useEffect,useState} from 'react';import {OwnCompanyTemplatesPanel} from './(identity)/cuenta/own-company-templates-panel';import {OwnCompanyNumberPanel} from './(identity)/cuenta/own-company-number-panel';import {CompanyChannelPanel} from './(identity)/cuenta/company-channel-panel';import {browserRecoveryJournal} from './(identity)/cuenta/workspace-recovery-journal.mjs';const scope='${scope}';export default function Page(){const [pending,setPending]=useState({});const token=useCallback(async()=>'controlled-template-admin',[]),templates=useCallback(value=>setPending(old=>({...old,templates:value})),[]),number=useCallback(value=>setPending(old=>({...old,number:value})),[]),company=useCallback(value=>setPending(old=>({...old,company:value})),[]);useEffect(()=>{window.__references=()=>browserRecoveryJournal.list(scope);window.__seedLegacy=()=>browserRecoveryJournal.prepare('/api/identity/company-channel',{method:'POST',body:JSON.stringify({scope,projectId:'project-a',operationId:'${legacyUUID}',action:'PREPARE',payload:{connectionId:'legacy-channel',revision:1,targetProjectId:null}})});},[]);return <main style={{maxWidth:1000,margin:'auto'}}><h2>Ensayo sintético de plantillas de empresa</h2><button data-context style={{minHeight:48}} disabled={Object.values(pending).some(Boolean)}>Cambiar obra</button><OwnCompanyTemplatesPanel projectId="project-a" scope={scope} getSessionToken={token} onPending={templates} locked={Boolean(pending.number||pending.company)}/><OwnCompanyNumberPanel projectId="project-a" scope={scope} getSessionToken={token} onPending={number} locked={Boolean(pending.templates||pending.company)}/><CompanyChannelPanel projectId="project-a" scope={scope} getSessionToken={token} onPending={company} locked={Boolean(pending.templates||pending.number)}/></main>}`);
 const port=3243,origin='http://127.0.0.1:'+port,server=spawn(process.execPath,[path.join(root,'node_modules/next/dist/bin/next'),'dev',fixture,'--webpack','--hostname','127.0.0.1','--port',String(port)],{cwd:root,env:{...process.env,NEXT_TELEMETRY_DISABLED:'1'},windowsHide:true,stdio:['ignore','pipe','pipe'],detached:process.platform!=='win32'});
 let log='',browser,active;const errors=[],checks=[];for(const stream of [server.stdout,server.stderr])stream.on('data',chunk=>{log=(log+chunk).slice(-14000);});
-const widths=process.env.OWN_COMPANY_TEMPLATES_UI_WIDTHS?.split(',').map(Number)||[390,1280],modes=process.env.OWN_COMPANY_TEMPLATES_UI_MODES?.split(',')||['lost-ack-recovery','definite-rejection','cross-tab','discovery-guidance'],area='[data-own-company-templates]';
-assert.ok(widths.length&&widths.every(width=>[390,1280].includes(width)));assert.ok(modes.length&&modes.every(mode=>['lost-ack-recovery','definite-rejection','cross-tab','discovery-guidance'].includes(mode)));
+const widths=process.env.OWN_COMPANY_TEMPLATES_UI_WIDTHS?.split(',').map(Number)||[390,1280],modes=process.env.OWN_COMPANY_TEMPLATES_UI_MODES?.split(',')||['lost-ack-recovery','definite-rejection','phone-unknown-direct','phone-unknown-recovered','cross-tab','discovery-guidance'],area='[data-own-company-templates]';
+assert.ok(widths.length&&widths.every(width=>[390,1280].includes(width)));assert.ok(modes.length&&modes.every(mode=>['lost-ack-recovery','definite-rejection','phone-unknown-direct','phone-unknown-recovered','cross-tab','discovery-guidance'].includes(mode)));
 const idle=page=>page.waitForFunction(()=>document.querySelector('[data-own-company-templates]')?.getAttribute('aria-busy')==='false',{timeout:20000});
 const text=(page,value)=>page.waitForFunction(expected=>document.body.innerText.includes(expected),{timeout:20000},value);
 async function click(page,label){await page.waitForFunction((value,selector)=>[...document.querySelectorAll(selector+' button')].some(button=>button.textContent.trim()===value&&!button.disabled),{timeout:20000},label,area);const handle=await page.evaluateHandle((value,selector)=>[...document.querySelectorAll(selector+' button')].find(button=>button.textContent.trim()===value),label,area);if(await page.evaluate(()=>matchMedia('(pointer:coarse)').matches))await handle.asElement().tap();else await handle.asElement().click();await handle.dispose();}
@@ -37,13 +37,38 @@ async function references(page){const entries=await page.evaluate(()=>window.__r
 async function geometry(page,width){const measured=await page.evaluate(selector=>{const visible=element=>element.getClientRects().length;return {overflow:document.documentElement.scrollWidth>innerWidth,small:[...document.querySelectorAll(selector+' button,'+selector+' label:has(input)')].filter(visible).filter(element=>element.getBoundingClientRect().height<44).map(element=>element.textContent),motion:[...document.querySelectorAll(selector+' *')].some(element=>getComputedStyle(element).animationName!=='none'||getComputedStyle(element).transitionDuration.split(',').some(value=>parseFloat(value)!==0))};},area);assert.equal(measured.overflow,false,'Horizontal overflow at '+width);assert.deepEqual(measured.small,[]);assert.equal(measured.motion,false);}
 async function scenario(width,mode){
  active={width,mode};const context=await browser.createBrowserContext(),page=await context.newPage();await page.setViewport({width,height:1000,isMobile:width===390,hasTouch:width===390});await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);page.on('pageerror',error=>errors.push({width,mode,message:error.message}));
- const identity={organization:{id:'org_Test',name:'Empresa de ensayo'},actor:{id:'user_Admin',role:'ADMIN'}},connection={id:'own-channel',whatsappBusinessId:'230000001'},definition=buildCustomerTemplate(connection,blueprintKey),grantDigest='b'.repeat(64),receipts=new Map(),posts=[],queries=[];let draft=null,discoveryReads=0,syntheticCreates=0,discoveryError=null;
+ const unknownPhone=mode==='phone-unknown-direct'||mode==='phone-unknown-recovered';
+ const blueprintKey=unknownPhone?'participant_invitation':'open_attendance_reminder';
+ const identity={organization:{id:'org_Test',name:'Empresa de ensayo'},actor:{id:'user_Admin',role:'ADMIN'}},connection={id:'own-channel',whatsappBusinessId:'230000001'},definition=buildCustomerTemplate(connection,blueprintKey),grantDigest='b'.repeat(64),receipts=new Map(),posts=[],queries=[];let draft=null,discoveryReads=0,syntheticCreates=0,discoveryError=null,losePhoneAck=false;
  const snapshot=()=>({...identity,scope,projectId:'project-a',connectionId:connection.id,ownerRevision:3,grantDigest,validUntil:new Date(Date.now()+3600000).toISOString(),canManage:true,sendingAccepted:false,workbench:publicCustomerTemplateWorkbench({...connection,metadata:{customerTemplateDrafts:draft?{[blueprintKey]:draft}:{}}})});
  const receipt=(command,state)=>({...identity,scope,projectId:'project-a',operationId:command.operationId,action:command.action,connectionId:connection.id,ownerRevision:3,grantDigest,blueprintKey,state,saved:state==='RECORDED',definitive:state!=='PROVIDER_STARTED',receiptId:'company_own_template_'+sha(command.operationId),submissionState:state==='REJECTED'?null:draft.state,providerConfirmed:state==='RECORDED'&&draft?.state==='SUBMITTED',providerStatus:draft?.providerStatus||null,sendingAccepted:false,code:state==='REJECTED'?'META_OWN_TEMPLATE_CONTEXT_CHANGED':null});
  const handlers=createCompanyChannelHandlers({verify:async headers=>{assert.equal(headers.get('authorization'),'Bearer controlled-template-admin');return {authenticated:true,verification:'clerk-production-jwt',userId:'user_Controlled',organizationId:'org_Controlled',organizationRole:'org:admin'};},store:{read:async(_session,input)=>{assert.equal(input.scope,scope);assert.equal(input.projectId,'project-a');if(input.operationId){queries.push(input.operationId);assert.ok(receipts.has(input.operationId),'Exact original UUID must be observed');return receipts.get(input.operationId);}if(input.discovery==='OWN_TEMPLATES'){discoveryReads++;if(discoveryError)throw new WorkspaceError(discoveryError.code,discoveryError.status);return snapshot();}return {...identity,scope,projectId:'project-a',schemaReady:true,canManage:true,channels:[],projects:[{id:'project-a',name:'Obra de ensayo'}],capabilities:{attendance:false,kyc:false,media:false,flows:false,templates:false},accepted:false,truncated:false};},command:async(_session,raw)=>{
   const command=normalizeOwnTemplateCommand(raw);posts.push(command);assert.equal(command.payload.connectionId,connection.id);assert.equal(command.payload.ownerRevision,3);assert.equal(command.payload.grantDigest,grantDigest);
-  if(command.action==='PREPARE_OWN_TEMPLATE'){assert.equal(command.payload.blueprintKey,blueprintKey);if(mode==='definite-rejection'){const result=receipt(command,'REJECTED');receipts.set(command.operationId,result);throw new Error('Controlled lost rejection ACK');}draft={definition,state:'DRAFT',updatedAt:new Date().toISOString()};const result=receipt(command,'RECORDED');receipts.set(command.operationId,result);return result;}
-  if(command.action==='SUBMIT_OWN_TEMPLATE'){assert.deepEqual(command.payload.review,{blueprintKey,expectedName:definition.name,contentSha256:definition.contentSha256,confirmed:true});draft={...draft,state:'SUBMISSION_STARTED'};syntheticCreates++;receipts.set(command.operationId,receipt(command,'PROVIDER_STARTED'));throw new Error('Controlled lost provider/create ACK');}
+  if(command.action==='PREPARE_OWN_TEMPLATE'){assert.equal(command.payload.blueprintKey,blueprintKey);if(mode==='definite-rejection'&&posts.length===1){const result=receipt(command,'REJECTED');receipts.set(command.operationId,result);throw new Error('Controlled lost rejection ACK');}draft={definition,state:'DRAFT',updatedAt:new Date().toISOString()};const result=receipt(command,'RECORDED');receipts.set(command.operationId,result);return result;}
+  if(command.action==='SUBMIT_OWN_TEMPLATE'){assert.deepEqual(command.payload.review,{blueprintKey,expectedName:definition.name,contentSha256:definition.contentSha256,confirmed:true});
+   if(unknownPhone){
+    draft={...draft,state:'SUBMISSION_UNKNOWN',lastCode:'META_OWN_COMPANY_PHONE_REJECTED'};
+    const result={...receipt(command,'RECORDED'),code:draft.lastCode};
+    assert.equal(result.providerConfirmed,false);
+    receipts.set(command.operationId,result);
+    if(mode==='phone-unknown-recovered')throw new Error('Controlled lost uncertain submission ACK');
+    return result;
+   }
+   if(mode==='definite-rejection'){
+    const result={...receipt(command,'REJECTED'),code:'META_OWN_COMPANY_PHONE_REJECTED'};
+    receipts.set(command.operationId,result);
+    if(losePhoneAck)throw new Error('Controlled lost phone-verification receipt');
+    return result;
+   }
+   draft={...draft,state:'SUBMISSION_STARTED'};syntheticCreates++;receipts.set(command.operationId,receipt(command,'PROVIDER_STARTED'));throw new Error('Controlled lost provider/create ACK');}
+  if(unknownPhone){
+   assert.equal(command.action,'RECOVER_OWN_TEMPLATE');
+   assert.equal(command.payload.recoveryOf,null);
+   assert.equal(command.payload.blueprintKey,blueprintKey);
+   assert.equal(draft.state,'SUBMISSION_UNKNOWN');
+   draft={...draft,state:'SUBMITTED',lastCode:null,providerStatus:'PENDING'};
+   const result=receipt(command,'RECORDED');receipts.set(command.operationId,result);return result;
+  }
   assert.equal(command.action,'RECOVER_OWN_TEMPLATE');assert.equal(command.operationId,posts[1].operationId);assert.equal(command.payload.recoveryOf,'SUBMIT_OWN_TEMPLATE');assert.equal(command.payload.blueprintKey,blueprintKey);assert.equal(syntheticCreates,1,'Recovery cannot create a second template');draft={...draft,state:'SUBMITTED',providerStatus:'PENDING'};receipts.set(command.operationId,receipt({...command,action:'SUBMIT_OWN_TEMPLATE'},'RECORDED'));throw new Error('Controlled lost recovery COMMIT ACK');
  }}});
  const intercept=async target=>{await target.setRequestInterception(true);target.on('request',async request=>{try{const url=new URL(request.url());if(url.origin!==origin){assert.ok(['data:','blob:'].includes(url.protocol),'External network is forbidden');return request.continue();}if(!url.pathname.startsWith('/api/'))return request.continue();assert.equal(url.pathname,'/api/identity/company-channel');const headers=new Headers(request.headers());if(request.method()==='POST'){assert.equal(headers.get('origin'),origin);headers.set('origin','https://obrasaas.com');}const canonical=new Request('https://obrasaas.com'+url.pathname+url.search,{method:request.method(),headers,...(request.method()==='POST'?{body:request.postData()}: {})}),response=await handlers[request.method()](canonical);assert.match(response.headers.get('cache-control'),/private, no-store/);await request.respond({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});}catch(error){errors.push({width,mode,message:error.message});if(!request.isInterceptResolutionHandled())await request.abort();}});};
@@ -65,11 +90,85 @@ async function scenario(width,mode){
     assert.equal(await page.$$eval(area+' article',articles=>articles.length),0);assert.equal(await page.$eval(area,element=>element.innerText.includes('Empresa:')),false,'The prior company snapshot stays hidden');assert.equal(posts.length,0);assert.equal(syntheticCreates,0);assert.deepEqual(await references(page),original,'A discovery denial preserves the exact existing recovery reference');
    }
    assert.equal(discoveryReads,8);assert.deepEqual(queries,[]);
+  }else if(unknownPhone){
+   await click(page,'Preparar '+definition.title.toLowerCase());
+   await text(page,'Borrador guardado');
+   await page.click(area+' article input[type=checkbox]');
+   await click(page,'Solicitar aprobación');
+   await idle(page);
+   if(mode==='phone-unknown-recovered'){
+    const [entry]=await references(page);
+    assert.equal(entry.operationId,posts[1].operationId);
+    await page.reload({waitUntil:'domcontentloaded'});
+    await text(page,entry.operationId);
+    discoveryError={status:403,code:'META_OWN_TEMPLATE_RUNTIME_REQUIRED'};
+    await click(page,'Comprobar resultado de plantilla');
+    await idle(page);
+    assert.deepEqual(queries,[entry.operationId]);
+    assert.equal(await page.$$eval(area+' article',articles=>articles.length),0);
+    discoveryError=null;
+   }
+   const assertGuidance=async selector=>{
+    const message=await page.$eval(selector,element=>element.innerText);
+    for(const fragment of ['Meta no pudo confirmar el número','Administrador de WhatsApp','esté verificado','plantilla sigue guardada','«Comprobar solicitud en Meta»'])assert.ok(message.includes(fragment),fragment);
+   };
+   await assertGuidance(area+(mode==='phone-unknown-direct'?' article':' [role=status]'));
+   assert.deepEqual(await references(page),[]);
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>typeof window.__references==='function');
+   await click(page,'Consultar plantillas');
+   await text(page,'Solicitud pendiente de comprobar');
+   await idle(page);
+   await assertGuidance(area+' article');
+   assert.equal(await page.$eval(area+' article h4',element=>element.innerText),definition.title);
+   assert.ok((await page.$eval(area+' article',element=>element.innerText)).includes(definition.bodyText));
+   assert.equal(await page.$$eval(area+' article button',buttons=>buttons.some(button=>button.textContent==='Solicitar aprobación')),false);
+   assert.equal(posts.length,2);
+   await page.click(area+' article input[type=checkbox]');
+   await click(page,'Comprobar solicitud en Meta');
+   await idle(page);
+   await text(page,'Estado comprobado en Meta: PENDING');
+   assert.deepEqual(posts.map(row=>row.action),['PREPARE_OWN_TEMPLATE','SUBMIT_OWN_TEMPLATE','RECOVER_OWN_TEMPLATE']);
+   assert.deepEqual(draft.definition,definition);
+   assert.equal(syntheticCreates,0);
+   assert.equal(await page.$eval(area,element=>element.innerText.includes('Meta no pudo confirmar el número')),false);
   }else if(mode==='cross-tab'){
    const other=await context.newPage();await intercept(other);await other.goto(origin,{waitUntil:'domcontentloaded'});await other.waitForFunction(()=>typeof window.__references==='function');await other.evaluate(()=>window.__seedLegacy());await page.bringToFront();await text(page,legacyUUID);await click(page,'Consultar plantillas');await idle(page);assert.equal(await page.$$eval('[data-own-company-templates] button',buttons=>buttons.some(button=>button.textContent.startsWith('Preparar ')&&!button.disabled)),false);assert.equal(posts.length,0);await other.close();
   }else{
    await click(page,'Preparar recordatorio de jornada abierta');await idle(page);
-   if(mode==='definite-rejection'){const [entry]=await references(page);assert.ok(entry);await page.reload({waitUntil:'domcontentloaded'});await text(page,entry.operationId);await click(page,'Comprobar resultado de plantilla');await idle(page);await text(page,'El rechazo quedó registrado');assert.deepEqual(await references(page),[]);assert.equal(posts.length,1);assert.equal(syntheticCreates,0);}
+   if(mode==='definite-rejection'){const [entry]=await references(page);assert.ok(entry);await page.reload({waitUntil:'domcontentloaded'});await text(page,entry.operationId);await click(page,'Comprobar resultado de plantilla');await idle(page);await text(page,'El rechazo quedó registrado');assert.deepEqual(await references(page),[]);assert.equal(posts.length,1);assert.equal(syntheticCreates,0);
+    await click(page,'Preparar recordatorio de jornada abierta');
+    await text(page,'Borrador guardado');
+    const savedDraft=structuredClone(draft);
+    for(const loseResponse of [false,true]){
+     losePhoneAck=loseResponse;
+     await page.click(area+' article input[type=checkbox]');
+     const before=posts.length;
+     await click(page,'Solicitar aprobación');
+     await idle(page);
+     if(loseResponse){
+      const [original]=await references(page);
+      assert.equal(original.operationId,posts[before].operationId);
+      await page.reload({waitUntil:'domcontentloaded'});
+      await text(page,original.operationId);
+      discoveryError={status:403,code:'META_OWN_TEMPLATE_RUNTIME_REQUIRED'};
+      await click(page,'Comprobar resultado de plantilla');
+      await idle(page);
+      assert.equal(queries.at(-1),original.operationId);
+      assert.equal(await page.$$eval(area+' article',rows=>rows.length),0);
+      discoveryError=null;
+     }
+     const notice=await page.$eval(area+' [role=status]',element=>element.textContent);
+     for(const fragment of ['Meta no pudo confirmar el número','Administrador de WhatsApp','esté verificado','Consultar plantillas','plantillas guardadas se conservan'])assert.ok(notice.includes(fragment),fragment);
+     assert.deepEqual(await references(page),[]);
+     await click(page,'Consultar plantillas');
+     await idle(page);
+     await text(page,'Borrador para revisar');
+     assert.deepEqual(draft,savedDraft);
+     assert.equal(posts.length,before+1);
+     assert.equal(syntheticCreates,0);
+    }
+   }
    else{
     await text(page,'Borrador guardado');assert.deepEqual(await references(page),[]);assert.equal(await page.$eval(area+' article button',button=>button.disabled),true);await page.click(area+' article input[type=checkbox]');await click(page,'Solicitar aprobación');await idle(page);await text(page,'UUID original');const [original]=await references(page);assert.equal(original.operationId,posts[1].operationId);assert.equal(original.action,'SUBMIT_OWN_TEMPLATE');assert.ok(Number.isSafeInteger(original.createdAt));assert.equal(posts.length,2);await page.reload({waitUntil:'domcontentloaded'});await text(page,original.operationId);assert.deepEqual(await references(page),[original]);await click(page,'Consultar plantillas');await idle(page);assert.equal(await page.$$eval('[data-own-company-templates] button',buttons=>buttons.some(button=>button.textContent.startsWith('Preparar ')&&!button.disabled)),false);await click(page,'Comprobar resultado de plantilla');await idle(page);await text(page,'La solicitud original sigue pendiente');assert.deepEqual(await references(page),[original]);assert.equal(await page.$eval(area+' article input[type=checkbox]',input=>input.checked),false);await page.click(area+' article input[type=checkbox]');await geometry(page,width);await click(page,'Comprobar solicitud en Meta');await idle(page);await text(page,'UUID original');assert.deepEqual(await references(page),[original]);assert.equal(posts.length,3);assert.equal(posts[2].operationId,original.operationId);await page.reload({waitUntil:'domcontentloaded'});await text(page,original.operationId);assert.deepEqual(await references(page),[original]);await click(page,'Comprobar resultado de plantilla');await idle(page);await text(page,'Estado comprobado en Meta: PENDING');assert.deepEqual(await references(page),[]);assert.equal(syntheticCreates,1);assert.equal(posts.length,3);assert.equal(await page.$$eval('[data-own-company-templates] button',buttons=>buttons.some(button=>/^Enviar/.test(button.textContent))),false);assert.ok(queries.every(uuid=>uuid===original.operationId));
    }
