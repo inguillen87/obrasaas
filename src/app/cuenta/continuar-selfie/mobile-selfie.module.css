@@ -1,0 +1,9 @@
+.page{min-height:100svh;display:grid;place-items:start center;background:#edf2f5;color:#162e42;padding:clamp(12px,4vw,48px);font-family:var(--font-inter),sans-serif}
+.card{width:min(100%,600px);min-width:0;padding:clamp(18px,4vw,32px);border:1px solid #ccd7df;border-radius:16px;background:#fff;box-shadow:0 8px 28px #182f4610}
+.card h1{font-size:clamp(25px,5vw,32px);line-height:1.15;margin:0 0 20px;color:#122e46}
+.card p{line-height:1.5;margin:12px 0}
+.card button,.card a,.card select{font:inherit;min-height:44px}
+.card>button,.card>a{display:inline-flex;align-items:center;border:1px solid #234763;border-radius:8px;color:#fff;background:#173d5c;padding:10px 15px;margin:8px 8px 8px 0;font-weight:650}
+.card>label{display:grid;gap:5px;font-weight:600;margin-bottom:16px}
+.card select{width:100%;padding:8px;border-radius:8px;background:white;color:#123147;border:1px solid #8194a1}
+.card button:disabled{opacity:.6}

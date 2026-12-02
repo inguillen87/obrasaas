@@ -25,3 +25,34 @@ Los archivos y las imágenes codificadas del borrador permanecen en memoria del 
 Las unidades y el navegador local usan imágenes e identidades sintéticas. El navegador prueba los componentes reales, canvas nativo, encabezados y orientación EXIF, copia grande, revisión y consentimiento explícitos, cancelación, cambio de contexto, errores 401/403 y consulta del mismo recibo. Las respuestas HTTP de esos recorridos son controladas y se validan con la función canónica `participantKycInput`; no equivalen a aceptación de Clerk, almacenamiento de un documento real o aprobación humana.
 
 Quedan por aceptar en teléfonos físicos la captura trasera/frontal, la orientación y memoria en Safari/Chrome, la legibilidad de documentos reales, los permisos del sistema y la revisión por un responsable autorizado.
+
+## Instalación del traspaso de selfie entre dispositivos
+
+La adopción es manual. Desde la raíz de la revisión a publicar, usá una conexión `psql` con TLS al destino de ObraSaaS. Verificá que el endpoint de Neon y el nombre de base coincidan con el enlace de base de datos del proyecto Vercel de **obrasaas.com** y el ambiente elegido. Los comandos usan el perfil de conexión ya seleccionado en `PGSERVICE`. La cuenta de migración necesita crear tablas en `public` y referenciar `Project` y `Worker`.
+
+1. Confirmá que las dos tablas de origen existen. La columna `handoff` sale vacía en la primera instalación.
+
+   ```sql
+   SELECT current_database(), to_regclass('public."Project"') AS project,
+          to_regclass('public."Worker"') AS worker,
+          to_regclass('public."SelfieHandoff"') AS handoff;
+   ```
+
+2. Si `handoff` está vacía, aplicá la migración en una sola transacción.
+
+   ```powershell
+   psql -X --set ON_ERROR_STOP=1 --single-transaction --file scripts/lib/selfie-handoff-adoption.sql
+   ```
+
+3. En una conexión nueva, usá `\d+ public."SelfieHandoff"` y compará las columnas, restricciones e índices con el SQL versionado. Deben aparecer la unicidad por empresa/cuenta, las dos referencias con borrado en cascada, los límites del cifrado y de vigencia y el índice `selfie_handoff_expiry`. Si la tabla ya existía o se perdió la conexión al aplicar, hacé esta lectura antes de decidir si queda algo por instalar. Una definición distinta requiere una migración específica.
+
+4. Con el rol que usa la aplicación, comprobá que las cuatro columnas de este resultado sean verdaderas. Si la organización utiliza un rol de migración distinto, su administrador concede estos cuatro privilegios sobre esta tabla al rol de la aplicación.
+
+   ```sql
+   SELECT has_table_privilege('public."SelfieHandoff"', 'SELECT') AS lectura,
+          has_table_privilege('public."SelfieHandoff"', 'INSERT') AS alta,
+          has_table_privilege('public."SelfieHandoff"', 'UPDATE') AS entrega,
+          has_table_privilege('public."SelfieHandoff"', 'DELETE') AS limpieza;
+   ```
+
+Durante un despliegue mixto, el cron existente continúa procesando WhatsApp y el preanálisis. Si la tabla todavía falta, la etapa `SELFIE_HANDOFF_CLEANUP` informa `SCHEMA_PENDING` y el alta de traspasos devuelve HTTP 503. Una vez aplicada la migración se habilitan los traspasos. El ACK de la computadora y la cancelación eliminan el registro. Cada intento caduca a los cinco minutos y el cron recoge hasta 1.000 vencidos por ejecución. Al revertir sólo la aplicación, conservá la limpieza hasta retirar los intentos vencidos.

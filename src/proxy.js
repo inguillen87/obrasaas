@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { authorizeLegacyService, legacyBoundaryKind, privateLegacyHeaders, unauthorizedLegacyResponse } from './lib/legacy-access-boundary.js';
-import { identityRoute, IDENTITY_ORIGIN } from './lib/production-identity-config.mjs';
+import { identityRoute, selfieHandoffRoute, IDENTITY_ORIGIN } from './lib/production-identity-config.mjs';
 import {companySubscriptionRoute} from './lib/company-subscription-routing.mjs';
 const companyBillingRoute=(path,method)=>path==='/api/identity/company-billing'&&['GET','POST'].includes(method);
 const companyUsageRoute=(path,method)=>path==='/api/identity/company-usage'&&method==='GET';
@@ -14,6 +14,21 @@ const verifiedWorkspaceRoutes=new Set(['/api/identity/workspace','/api/identity/
 
 export async function proxy(request) {
   const path = request.nextUrl.pathname;
+  if (selfieHandoffRoute(path, request.method)) {
+    const headers = {
+      ...privateLegacyHeaders(),
+      'X-Frame-Options': 'DENY',
+      'Content-Security-Policy': "frame-ancestors 'none'",
+      'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
+    };
+    // Aliases must not forward a handoff body or carry a QR fragment into a redirect.
+    if (process.env.VERCEL_ENV === 'production' && request.nextUrl.origin !== IDENTITY_ORIGIN) {
+      return new Response(null, {status: 404, headers});
+    }
+    const response = NextResponse.next();
+    for (const [key, value] of Object.entries(headers)) response.headers.set(key, value);
+    return response;
+  }
   const workspaceRoute=companyNumberTransferRoute(path,request.method)||companySubscriptionRoute(path,request.method)||companyBillingRoute(path,request.method)||companyUsageRoute(path,request.method)||consumptionEvidenceRoute(path,request.method)||planBaselineRoute(path,request.method)||planMeasurementRoute(path,request.method)||officeReviewRoute(path,request.method)||officeChatRoute(path,request.method)||(verifiedWorkspaceRoutes.has(path)&&(!['/api/identity/plan-import','/api/identity/project-preparation'].includes(path)||['GET','POST'].includes(request.method)));
   if (identityRoute(path) || workspaceRoute) {
     if (process.env.VERCEL_ENV === 'production' && request.nextUrl.origin !== IDENTITY_ORIGIN) {

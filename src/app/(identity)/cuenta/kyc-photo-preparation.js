@@ -79,12 +79,12 @@ function KycPhotoPreparationInner({kind,disabled,active=true,onChange}){
  useEffect(()=>{
   if(cameraState.phase!=='LIVE'||disabled||!active)return;
   const monitor=createKycQualityMonitor({kind,getVideo:()=>video.current,isAllowed:()=>alive.current&&cameraContext.current.active&&!cameraContext.current.disabled&&Boolean(video.current?.srcObject),onResult:value=>setLiveQuality(prior=>prior?.code===value.code?prior:{ok:value.ok,code:value.code,message:value.message}),onStable:()=>void takePhoto.current?.()});
-  liveMonitor.current=monitor;setAutomatic(false);
+  liveMonitor.current=monitor;
   monitor.start();return()=>{monitor.dispose();liveMonitor.current=null;};
  },[cameraState.phase,disabled,active,kind]);
  useEffect(()=>{const stop=()=>{cameraFocus.current++;pendingCameraFocus.current=null;camera.current?.close();},visibility=()=>{if(document.hidden)camera.current?.onHidden();};window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',visibility);return()=>{window.removeEventListener('pagehide',stop);document.removeEventListener('visibilitychange',visibility);};},[]);
  function reset(){cameraFocus.current++;pendingCameraFocus.current=null;camera.current?.close();generation.current++;acceptance.current?.abort();acceptance.current=null;controller.current?.abort();revoke();original.current=null;setPhoto(null);setReviewed(false);setPhase('EMPTY');setNotice('');onChange(null);}
- function openCamera(deviceId){if(disabled||!active||phase==='USING'||phase==='PREPARING')return;cameraFocus.current++;pendingCameraFocus.current=null;setLiveQuality(null);setNotice('');if(deviceId)camera.current?.close();void camera.current?.open(kind,deviceId);}
+ function openCamera(deviceId){if(disabled||!active||phase==='USING'||phase==='PREPARING')return;cameraFocus.current++;pendingCameraFocus.current=null;setAutomatic(false);setLiveQuality(null);setNotice('');if(deviceId)camera.current?.close();void camera.current?.open(kind,deviceId);}
  function closeCamera(){pendingCameraFocus.current={ticket:++cameraFocus.current,generation:generation.current,review:false};camera.current?.close();}
  async function captureCamera(){
   liveMonitor.current?.setAutomatic(false);setAutomatic(false);

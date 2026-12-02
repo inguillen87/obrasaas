@@ -11,7 +11,8 @@ const ast=parse(source,{sourceType:'module',plugins:['jsx']});
 const body=ast.program.body.filter(node=>node.type!=='ImportDeclaration').map(node=>source.slice((node.type==='ExportNamedDeclaration'?node.declaration:node).start,node.end)).join('\n');
 const compiled=babel.core().transformSync(body,{configFile:false,babelrc:false,presets:[[babel.presetReact(),{runtime:'classic'}]]}).code;
 const Photo=()=>null;
-const {ParticipantKycCapture,participantCaptureRetakeView}=Function('React','KycPhotoPreparation','CAPTURE_QUALITY_NOTICE','styles',compiled+'\nreturn {ParticipantKycCapture,participantCaptureRetakeView};')(React,Photo,'Aviso sintético de calidad',new Proxy({},{get:(_target,key)=>String(key)}));
+const {renderToStaticMarkup}=require('react-dom/server');
+const {ParticipantKycCapture,participantCaptureRetakeView}=Function('React','createContext','useContext','KycPhotoPreparation','CAPTURE_QUALITY_NOTICE','styles',compiled+'\nreturn {ParticipantKycCapture,participantCaptureRetakeView};')(React,React.createContext,React.useContext,Photo,'Aviso sintético de calidad',new Proxy({},{get:(_target,key)=>String(key)}));
 const fields=['front','back','selfie'],all={front:'synthetic-front',back:'synthetic-back',selfie:'synthetic-selfie',backConsent:true,consent:true,biometricNoticeVersion:'participant-private-biometric-v3',biometricMode:'ASSISTED',biometricConsent:true,ocrConsent:true};
 function nodes(tree,predicate,visible=true,result=[]){
  for(const node of React.Children.toArray(tree)){
@@ -25,7 +26,10 @@ function nodes(tree,predicate,visible=true,result=[]){
 const text=tree=>React.Children.toArray(tree).map(node=>React.isValidElement(node)?text(node.props.children):String(node)).join('');
 function fixture({step=0,value=all,retakes={},locked=false}={}){
  const calls=[],props={step,value,locked,captureRetakes:retakes,notices:{privacyNotice:{text:'Aviso sintético'},documentBackNotice:{text:'Dorso sintético'},privateBiometricNotice:{version:'participant-private-biometric-v3',text:'Comparación sintética'}},backAvailable:true,onStep:n=>calls.push(['step',n]),onFile:(...args)=>calls.push(['file',...args]),onBackConsent:n=>calls.push(['back-consent',n]),onBiometricMode:n=>calls.push(['biometric-mode',n]),onEdit:(...args)=>calls.push(['edit',...args])};
- return {tree:ParticipantKycCapture(props),calls,props};
+ let tree;
+ function CaptureTree(){tree=ParticipantKycCapture(props);return null;}
+ renderToStaticMarkup(React.createElement(CaptureTree));
+ return {tree,calls,props};
 }
 function button(f,label){const found=nodes(f.tree,(node,shown)=>shown&&node.type==='button'&&text(node.props.children)===label);assert.equal(found.length,1,label);return found[0];}
 

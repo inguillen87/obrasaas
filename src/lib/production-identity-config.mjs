@@ -1,6 +1,10 @@
 export const IDENTITY_ORIGIN = 'https://obrasaas.com';
 export const IDENTITY_INSTANCE = 'ins_3JyUDcOoJ4VPW8D75Dkzzyc6J0m';
 export const IDENTITY_PUBLIC_KEY = 'pk_live_Y2xlcmsub2JyYXNhYXMuY29tJA';
+export function selfieHandoffRoute(pathname, method) {
+  return (pathname === '/cuenta/continuar-selfie' && ['GET', 'HEAD'].includes(method))
+    || (pathname === '/api/identity/selfie-handoff' && method === 'POST');
+}
 export function identityRoute(pathname) {
   return /^\/(sign-in|sign-up)(\/.*)?$/.test(pathname) || pathname === '/cuenta' || pathname === '/cuenta/' || pathname === '/api/identity/session';
 }

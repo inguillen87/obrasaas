@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ObraSaasLogo } from '@/app/brand/brand-logo';
 import { sessionIdentityConfig } from '../../../lib/production-identity-config.mjs';
 import { WorkspaceIdentityPanel } from './workspace-identity';
+import { SelfieHandoffProvider } from './selfie-handoff-desktop';
 import { SessionRecovery } from './session-recovery';
 import { InvitationEntry } from './invitation-entry';
 import { identityAccountReturnPath, identityHasPendingInvitation, identitySignInPath } from '../../../lib/identity-return-path.mjs';
@@ -26,7 +27,7 @@ export default async function AccountPage({ searchParams } = {}) {
   return <section className={`${styles.card} ${workspaceStyles.shell}`}>
     <header className={styles.header}><Link href="/" className={styles.brand}><ObraSaasLogo markSize={36} variant="inverse" /></Link><UserButton /></header>
     <h1 className={workspaceStyles.accountTitle}>Mi cuenta</h1>
-    <WorkspaceIdentityPanel />
+    <SelfieHandoffProvider><WorkspaceIdentityPanel /></SelfieHandoffProvider>
     <footer className={workspaceStyles.footer}><Link href="/manual" className={styles.home}>Manual de inicio y WhatsApp</Link><Link href="/demo" className={styles.home}>Ver demo ilustrativa</Link><Link href="/" className={styles.home}>Volver a la portada</Link></footer>
   </section>;
 }

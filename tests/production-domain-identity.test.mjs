@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { identityConfig, identityRoute, accountAccess, IDENTITY_ORIGIN, IDENTITY_PUBLIC_KEY, IDENTITY_INSTANCE } from '../src/lib/production-identity-config.mjs';
+import { identityConfig, identityRoute, selfieHandoffRoute, accountAccess, IDENTITY_ORIGIN, IDENTITY_PUBLIC_KEY, IDENTITY_INSTANCE } from '../src/lib/production-identity-config.mjs';
 import { authorizeLegacyService } from '../src/lib/legacy-access-boundary.js';
 import { PUBLIC_SITE_ORIGIN, publicPageMetadata } from '../src/app/public-site-metadata.mjs';
 const configured=()=>({NEXT_PUBLIC_APP_URL:IDENTITY_ORIGIN,NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:IDENTITY_PUBLIC_KEY,
   CLERK_SECRET_KEY:'sk_live_unit_only_synthetic_value_12345',CLERK_EXPECTED_INSTANCE_ID:IDENTITY_INSTANCE,
   CLERK_AUTHORIZED_PARTIES:IDENTITY_ORIGIN});
+test('the mobile capture page and private transfer API accept only their exact routes and methods',()=>{
+  const page='/cuenta/continuar-selfie',api='/api/identity/selfie-handoff';
+  for(const method of ['GET','HEAD','POST','PUT','DELETE']){
+    assert.equal(selfieHandoffRoute(page,method),method==='GET'||method==='HEAD');
+    assert.equal(selfieHandoffRoute(api,method),method==='POST');
+    assert.equal(selfieHandoffRoute(page+'/extra',method),false);
+    assert.equal(selfieHandoffRoute(api+'/extra',method),false);
+  }
+});
 test('identity config is pinned to the owned ObraSaaS domain and instance',()=>{
   const config=identityConfig(configured());assert.equal(config.configured,true);assert.equal(config.businessAccessEnabled,false);
   assert.deepEqual(config.authorizedParties,['https://obrasaas.com']);assert.ok(!JSON.stringify(config).includes('synthetic_value'));
