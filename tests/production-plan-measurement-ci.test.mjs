@@ -36,6 +36,7 @@ const publishedWorksiteNativeCount=(fixture,proof)=>{
   'src/lib/company-number-transfer-history.mjs',
   'src/lib/identity-return-path.mjs',
   'src/lib/meta-greeting.mjs',
+  'src/lib/meta-pilot-identity-guide.mjs',
   'src/lib/plan-budget-csv-source.mjs',
  ];
  assert.deepEqual(files,[...publishedFiles,...currentNativeAdditions].sort());

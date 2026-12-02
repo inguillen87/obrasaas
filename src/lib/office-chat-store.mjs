@@ -24,7 +24,7 @@ export const OFFICE_CHAT_SQL={
  discover:`SELECT id,"organizationId","actorId",action,"entityType","entityId",metadata FROM public."AuditLog" WHERE "organizationId"=$1 AND action='office.chat.continuity' AND metadata->>'connectionId'=$2 AND metadata->>'sender'=$3 AND ($4::text IS NULL OR metadata->'pending'->>'hash'=$4 OR metadata->'binding'->>'sourceEventId'=$5) ORDER BY id LIMIT 3`,
  insert:`INSERT INTO public."AuditLog"(id,"organizationId","actorId",action,"entityType","entityId",metadata) VALUES($1,$2,$3,$4,'Project',$5,$6::jsonb)`,
  update:`UPDATE public."AuditLog" SET metadata=$4::jsonb,"entityId"=$5 WHERE id=$1 AND "organizationId"=$2 AND "actorId"=$3 AND action='office.chat.continuity'`,
- event:`SELECT * FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 AND provider='meta-customer-v1'`,
+ event:`SELECT id,"projectId",provider,"externalId","eventType",status::text AS status,payload,outcome,"leaseToken","leaseExpiresAt"::timestamptz AS "leaseExpiresAt","createdAt" FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 AND provider='meta-customer-v1'`,
  channel:`SELECT c.*,p."organizationId" FROM public."WhatsAppConnection" c JOIN public."Project" p ON p.id=c."projectId" WHERE c.id=$1 AND c."projectId"=$2`,
  outbound:`SELECT id,payload,outcome FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 AND provider='meta-customer-outbound-v1'`
 };

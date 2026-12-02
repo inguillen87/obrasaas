@@ -5,9 +5,13 @@ import {browserRecoveryJournal,RECOVERY_EVENT,recoveryResult} from './workspace-
 import {OWN_TEMPLATE_ACTIONS,ownTemplatesSnapshot,ownTemplatesOutcome,ownTemplateCommand} from './own-company-templates-view.mjs';
 import styles from './company-channel-panel.module.css';
 const endpoint='/api/identity/company-channel';
-const phoneVerification='Meta no pudo confirmar el número de WhatsApp de la empresa. En el Administrador de WhatsApp, revisá que el número sea el correcto y esté verificado.';
+const phoneVerification='Meta no pudo confirmar el número de WhatsApp de la empresa. En el Administrador de WhatsApp, revisá que el número sea el correcto y esté verificado con el código oficial por SMS o llamada (no es el PIN de dos pasos) junto a quien recibe esa línea; evitá desvincular el número en uso.';
 const savedTemplateGuidance=phoneVerification+' La plantilla sigue guardada. Después elegí «Comprobar solicitud en Meta».';
+const draftPhoneGuidance=phoneVerification+' El borrador sigue guardado sin enviarse a Meta. Cuando la verificación oficial esté vigente, elegí «Solicitar aprobación».';
+const draftPreSendReadFailureGuidance='No se pudo completar la comprobación previa en Meta antes de enviar la solicitud. El borrador sigue guardado sin enviarse; revisá el estado del canal y volvé a elegir «Solicitar aprobación».';
 const needsPhoneCheck=(state,code)=>state==='SUBMISSION_UNKNOWN'&&code==='META_OWN_COMPANY_PHONE_REJECTED';
+const draftNeedsPhoneVerification=(state,code)=>state==='DRAFT'&&code==='META_OWN_COMPANY_PHONE_REJECTED';
+const draftNeedsRetryAfterReadFailure=(state,code)=>state==='DRAFT'&&typeof code==='string'&&code.length>0&&code!=='META_OWN_COMPANY_PHONE_REJECTED';
 const templateReadErrors={
  META_OWN_TEMPLATE_CHANNEL_REQUIRED:'No pudimos confirmar el canal propio de esta obra. Consultá Número propio de la empresa y Canal y obras de la empresa antes de preparar plantillas.',
  META_OWN_TEMPLATE_RUNTIME_REQUIRED:'No se confirmó una autorización operativa vigente para gestionar las plantillas. Consultá Número propio de la empresa con el administrador que autorizó el canal.',
@@ -103,6 +107,8 @@ function Templates({scope,projectId,getSessionToken,onPending,locked=false}){
    <div className={styles.actions}>{data.workbench.options.filter(option=>!data.workbench.drafts.some(draft=>draft.blueprintKey===option.key)).map(option=><button type="button" key={option.key} disabled={disabled||!fresh} onClick={()=>command('PREPARE_OWN_TEMPLATE',option.key)}>Preparar {option.title.toLowerCase()}</button>)}</div>
    {data.workbench.drafts.map(draft=><article className={styles.channel} key={draft.name}><h4>{draft.title}</h4><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{draft.bodyText}</p><p>{draft.state==='DRAFT'?'Borrador para revisar':draft.state==='SUBMITTED'?`Estado comprobado en Meta: ${draft.providerStatus}`:'Solicitud pendiente de comprobar'}. Envío a participantes cerrado.</p>
     {needsPhoneCheck(draft.state,draft.lastCode)&&<p>{savedTemplateGuidance}</p>}
+    {draftNeedsPhoneVerification(draft.state,draft.lastCode)&&<p>{draftPhoneGuidance}</p>}
+    {draftNeedsRetryAfterReadFailure(draft.state,draft.lastCode)&&<p>{draftPreSendReadFailureGuidance}</p>}
     {(!pending||recovery?.blueprintKey===draft.blueprintKey)&&<><label className={styles.checkbox}><input type="checkbox" disabled={busy||locked||!fresh} checked={confirm===draft.blueprintKey} onChange={event=>setConfirm(event.target.checked?draft.blueprintKey:'')}/><span>{draft.canSubmit?'Revisé este texto y autorizo solicitar su aprobación para la cuenta de esta empresa.':'Autorizo consultar en Meta esta solicitud sin volver a crear la plantilla.'}</span></label><div className={styles.actions}>{draft.canSubmit&&<button type="button" disabled={disabled||!fresh||confirm!==draft.blueprintKey} onClick={()=>command('SUBMIT_OWN_TEMPLATE',draft.blueprintKey)}>Solicitar aprobación</button>}{draft.canRecover&&<button type="button" disabled={busy||locked||!ready||!fresh||confirm!==draft.blueprintKey||Boolean(pending)&&!recovery} onClick={()=>command('RECOVER_OWN_TEMPLATE',draft.blueprintKey)}>Comprobar solicitud en Meta</button>}<button type="button" disabled={busy} onClick={()=>setConfirm('')}>Cancelar revisión</button></div></>}
    </article>)}
   </>}

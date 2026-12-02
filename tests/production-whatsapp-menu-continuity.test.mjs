@@ -76,13 +76,13 @@ for(const [name,options]of [['report only',{report:true}],['attendance only',{at
  const facts=menuFacts(options),plan=body=>planMetaFieldConversation({message:{type:'text',text:{body}},facts,eventId:'synthetic-menu-source'}),baseline=plan('MENU');assert.equal(metaFieldConversationAction('  menú  '),'MENU');assert.deepEqual(plan('  menú  '),baseline);assert.deepEqual(plan('MENÚ'),baseline);
  const titles=baseline.reply.sections.flatMap(section=>section.rows).map(row=>row.title);if(!options.attendance)assert.ok(!titles.includes('Entrada'));if(!options.report)for(const title of ['Enviar evidencia','Proponer consumo','Proponer avance'])assert.ok(!titles.includes(title));if(options.attendanceOnly)assert.ok(!titles.includes('Cronograma y tareas'));assert.ok(!titles.some(title=>/aprobar|administrar|roles|identidad|banco/i.test(title)));if(['ADMIN','DIRECTOR'].includes(options.role))assert.ok(titles.includes('Importar cronograma'));else assert.ok(!titles.includes('Importar cronograma'));
 });
-for(const body of ['MENU','MENÚ','  menú  '])test('company selector accepts '+body+' as the same current menu before the FIELD boundary',async()=>{
+for(const body of ['MENU','MENÚ','  menú  ','¡Hola!','Buen día','Buenas tardes'])test('company selector accepts '+body+' as the same current menu before the FIELD boundary',async()=>{
  const f=routingFixture({type:'text',text:{body}},{fieldPurpose:'MENU'}),before=structuredClone(f.worker);await assert.rejects(()=>f.bridge.execute(f.context),{code:'CONTROLLED_FIELD_DELEGATION'});assert.equal(f.projection().kind,'FIELD');assert.deepEqual(f.worker,before);assert.equal(f.io(),0);
 });
-for(const body of ['MENU','MENÚ'])test('company '+body+' never erases an existing media draft without explicit cancellation',async()=>{
+for(const body of ['MENU','MENÚ','¡Buen día!'])test('company '+body+' never erases an existing media draft without explicit cancellation',async()=>{
  const f=routingFixture({type:'text',text:{body}}),before=structuredClone(f.worker),result=await f.bridge.execute(f.context);assert.equal(result.kind,'WORKSITE_DRAFT_PENDING');assert.match(result.reply.body,/Conservamos el borrador/);assert.deepEqual(f.worker,before);assert.equal(f.io(),0);
 });
-for(const body of ['MENU','MENÚ'])test('company '+body+' does not revive an expired worksite selection',async()=>{
+for(const body of ['MENU','MENÚ','¡Hola!'])test('company '+body+' does not revive an expired worksite selection',async()=>{
  const f=routingFixture({type:'text',text:{body}},{fieldPurpose:'MENU',routeExpiresIn:-1000}),before=structuredClone(f.worker),result=await f.bridge.execute(f.context);assert.equal(result.kind,'WORKSITE_SELECTION_REQUIRED');assert.deepEqual(f.worker,before);assert.equal(f.io(),0);
 });
 for(const options of [{membership:false},{assigned:false}])test('accented menu keeps revoked '+Object.keys(options)[0]+' closed before dispatch',async()=>{

@@ -15,7 +15,7 @@ export function metaKycRejectionAuthorityDigest(value){if(!authorities.has(value
 // It is never participant, capture, FIELD, binding or identity authority.
 export async function inspectMetaKycRejectionSource(client,context,{environment=process.env,replyWindow=true}={}){
  if(!/^customer_webhook_[a-f0-9]{64}$/.test(context?.eventId||'')||!workspaceId(context.projectId)||!workspaceId(context.channelId)||!operationId(context.leaseToken)||!/^[a-f0-9]{64}$/.test(context.payloadDigest||''))fail();
- const initial=(await client.query(`SELECT id,"projectId",provider,"eventType",status::text AS status,payload,"leaseToken","leaseExpiresAt" FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2`,[context.eventId,context.projectId])).rows;
+ const initial=(await client.query(`SELECT id,"projectId",provider,"eventType",status::text AS status,payload,"leaseToken","leaseExpiresAt"::timestamptz AS "leaseExpiresAt" FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2`,[context.eventId,context.projectId])).rows;
  if(initial.length!==1||initial[0].provider!=='meta-customer-v1'||initial[0].eventType!=='message'||initial[0].payload?.channelId!==context.channelId||initial[0].payload?.payloadDigest!==context.payloadDigest)fail();
  const discovered=(await client.query(`SELECT c.*,p."organizationId" FROM public."WhatsAppConnection" c JOIN public."Project" p ON p.id=c."projectId" WHERE c.id=$1 AND c."projectId"=$2 AND p.status='ACTIVE'`,[context.channelId,context.projectId])).rows;
  if(discovered.length!==1)fail();const raw=discovered[0];
@@ -52,7 +52,7 @@ export async function resolveMetaKycRejectionAuthority(client,context,{environme
  if(proof.companyRouting||raw.metadata?.companyRoutingVersion===1||owner&&['COMPANY','SUSPENDED'].includes(owner.mode)){
   if(owner?.mode!=='COMPANY'||owner.anchorProjectId!==raw.projectId||proof.companyRouting?.mode!=='COMPANY'||proof.companyRouting.contract!==COMPANY_CHANNEL_SCHEMA_CONTRACT||proof.companyRouting.revision!==owner.revision)fail();
  }else if(owner&&!['PROJECT_ONLY','PREPARED'].includes(owner.mode))fail();
- const events=(await client.query(`SELECT id,"projectId",provider,"eventType",status::text AS status,payload,"leaseToken","leaseExpiresAt" FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 FOR UPDATE`,[context.eventId,context.projectId])).rows;
+ const events=(await client.query(`SELECT id,"projectId",provider,"eventType",status::text AS status,payload,"leaseToken","leaseExpiresAt"::timestamptz AS "leaseExpiresAt" FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 FOR UPDATE`,[context.eventId,context.projectId])).rows;
  const now=(await client.query('SELECT clock_timestamp() AS now')).rows[0]?.now,event=events[0];
  if(!(now instanceof Date)||!Number.isFinite(now.getTime())||events.length!==1||event.provider!=='meta-customer-v1'||event.eventType!=='message'||event.status!=='PENDING'||event.leaseToken!==context.leaseToken||!Number.isFinite(Date.parse(event.leaseExpiresAt))||Date.parse(event.leaseExpiresAt)<=now.getTime()||event.payload?.channelId!==context.channelId||event.payload.payloadDigest!==context.payloadDigest)throw new WorkspaceError('META_CUSTOMER_INBOX_LEASE_CHANGED',409);
  if(!customerChannelActive(connection,now.getTime(),{environment}))fail();

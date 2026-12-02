@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {ownCompanyRuntimeFixture} from './fixtures/own-company-runtime.mjs';
-import {createOwnCompanyTemplates,normalizeOwnTemplateCommand} from '../src/lib/meta-own-company-templates.mjs';
+import {ownParticipantOnboardingFixture} from './fixtures/own-participant-onboarding-memory.mjs';
+import {createOwnCompanyTemplates,normalizeOwnTemplateCommand,ownCompanyTemplateTransferPending} from '../src/lib/meta-own-company-templates.mjs';
+import {createParticipantOnboardingDelivery} from '../src/lib/participant-onboarding-delivery.mjs';
 import {createMetaCustomerProvider,metaCustomerTransportReady} from '../src/lib/meta-customer-provider.mjs';
 import {buildCustomerTemplate} from '../src/lib/meta-customer-templates.mjs';
 import {COMPANY_CHANNEL_SCHEMA_CONTRACT} from '../src/lib/company-channel-schema.mjs';
@@ -14,7 +16,8 @@ import {createCompanyChannelStore} from '../src/lib/company-channel-store.mjs';
 
 const scope='a'.repeat(64),blueprintKey='open_attendance_reminder';
 async function fixture(options={}){
- const f=await ownCompanyRuntimeFixture(),audits=new Map(),sql=[],owner={revision:3,mode:'COMPANY'},state={remote:null,postLost:false,afterLookup:null,commitLost:false,writes:0,commits:0};
+ const key=options.blueprintKey||blueprintKey;
+ const f=await ownCompanyRuntimeFixture(),audits=new Map(),sql=[],owner={revision:3,mode:'COMPANY'},state={remote:null,remoteList:null,postLost:false,invalidPostId:false,lookupFail:null,failGraph:null,afterLookup:null,commitLost:false,writes:0,commits:0};
  const originalQuery=f.client.query.bind(f.client),rows=value=>({rows:value,rowCount:value.length});
  f.client.query=async(sqlText,args=[])=>{
   sql.push({sql:sqlText,args});
@@ -40,23 +43,24 @@ async function fixture(options={}){
   const previous=tail;let release;tail=new Promise(resolve=>{release=resolve;});await previous;
   const saved={metadata:structuredClone(f.connection.metadata),audits:structuredClone(audits)};
   try{if(context.scope!==scope||context.projectId!==f.context.project.id)throw new WorkspaceError('WORKSPACE_CONTEXT_CHANGED',409);const result=await run(f.client,f.context.member,scope,f.context.project);state.commits++;if(state.commitLost){state.commitLost=false;throw Object.assign(new Error('Synthetic lost COMMIT acknowledgement'),{committed:true});}return result;}
-  catch(error){if(!error.committed){f.connection.metadata=saved.metadata;audits.clear();for(const [key,value] of saved.audits)audits.set(key,value);}throw error;}
+  catch(error){if(!error.committed){f.connection.metadata=saved.metadata;audits.clear();for(const [k,value] of saved.audits)audits.set(k,value);}throw error;}
   finally{release();}
  }};
  const fetchImpl=async(url,request={})=>{
   const parsed=new URL(url),path=parsed.pathname.slice('/v25.0/'.length),method=request.method||'GET';
   if(path.endsWith('/message_templates')){
    f.calls.push({path,method});assert.equal(path,f.policy.wabaId+'/message_templates');
-   if(method==='POST'){const body=JSON.parse(request.body),definition=buildCustomerTemplate(f.connection,blueprintKey);assert.deepEqual(body,{name:definition.name,language:definition.language,category:definition.category,components:definition.components});state.remote={id:'280000001',...body,status:'PENDING'};if(state.postLost)throw new Error('Synthetic lost provider acknowledgement');return Response.json({id:state.remote.id,status:'PENDING'});}
-   assert.equal(parsed.searchParams.get('name'),buildCustomerTemplate(f.connection,blueprintKey).name);if(state.afterLookup)await state.afterLookup();return Response.json({data:state.remote?[structuredClone(state.remote)]:[]});
+   if(method==='POST'){const body=JSON.parse(request.body),definition=buildCustomerTemplate(f.connection,key);assert.deepEqual(body,{name:definition.name,language:definition.language,category:definition.category,components:definition.components});state.remote={id:'280000001',...body,status:'PENDING'};if(state.postLost)throw new Error('Synthetic lost provider acknowledgement');return Response.json({id:state.invalidPostId?'not-an-id':state.remote.id,status:'PENDING'});}
+   assert.equal(parsed.searchParams.get('name'),buildCustomerTemplate(f.connection,key).name);if(state.afterLookup)await state.afterLookup();if(state.lookupFail){const override=await state.lookupFail();if(override!==undefined)return override;}return Response.json({data:state.remoteList?structuredClone(state.remoteList):state.remote?[structuredClone(state.remote)]:[]});
   }
+  if(method==='GET'&&state.failGraph?.path===path){f.calls.push({path,method});return state.failGraph.run();}
   return f.fetchImpl(url,request);
  };
  const provider=createMetaCustomerProvider({environment:f.environment,fetchImpl,now:()=>f.time});
  const service=createOwnCompanyTemplates({workspace,provider,environment:f.environment,now:()=>f.time,...options});
- const body=(action,operationId=randomUUID(),recoveryOf=null)=>({scope,projectId:f.context.project.id,action,operationId,payload:{connectionId:f.connection.id,ownerRevision:owner.revision,grantDigest:f.runtimeGrant.grantDigest,...(action==='SUBMIT_OWN_TEMPLATE'?{review:{blueprintKey,expectedName:buildCustomerTemplate(f.connection,blueprintKey).name,contentSha256:buildCustomerTemplate(f.connection,blueprintKey).contentSha256,confirmed:true}}:{blueprintKey}),...(action==='RECOVER_OWN_TEMPLATE'?{recoveryOf}:{})}});
- const send=input=>service.command(f.context.session,input),postCount=()=>f.calls.filter(c=>c.method==='POST').length;
- f.calls.length=0;return Object.assign(f,{audits,sql,owner,graphState:f.state,state,workspace,provider,service,body,send,postCount});
+ const body=(action,operationId=randomUUID(),recoveryOf=null)=>({scope,projectId:f.context.project.id,action,operationId,payload:{connectionId:f.connection.id,ownerRevision:owner.revision,grantDigest:f.runtimeGrant.grantDigest,...(action==='SUBMIT_OWN_TEMPLATE'?{review:{blueprintKey:key,expectedName:buildCustomerTemplate(f.connection,key).name,contentSha256:buildCustomerTemplate(f.connection,key).contentSha256,confirmed:true}}:{blueprintKey:key}),...(action==='RECOVER_OWN_TEMPLATE'?{recoveryOf}:{})}});
+ const send=input=>service.command(f.context.session,input),postCount=()=>f.calls.filter(c=>c.method==='POST').length,recordedReceipts=()=>[...audits.values()].filter(row=>!row.id.startsWith('company_own_template_observation_'));
+ f.calls.length=0;return Object.assign(f,{audits,recordedReceipts,sql,owner,graphState:f.state,state,workspace,provider,service,body,send,postCount});
 }
 
 test('OWN management reads only local canonical state, while customer transport, OAuth, templates send and COMPANY capabilities stay closed',async()=>{
@@ -93,8 +97,236 @@ test('lost provider ACK is recorded honestly and subsequent recovery is GET-only
 test('an expired ownership code cannot authorize submission of a new template',async()=>{
  const f=await fixture();await f.send(f.body('PREPARE_OWN_TEMPLATE'));f.phone.code_verification_status='EXPIRED';
  const result=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+ assert.equal(result.state,'REJECTED');assert.equal(result.submissionState,null);
  assert.equal(result.code,'META_OWN_COMPANY_PHONE_REJECTED');assert.equal(result.providerConfirmed,false);
  assert.equal(f.postCount(),0);assert.equal(f.calls.some(call=>call.path.endsWith('/message_templates')),false);
+});
+
+test('pre-create expired phone denial preserves DRAFT for participant_onboarding_v1 and submits cleanly once official verification returns',async()=>{
+ const key='participant_onboarding_v1',f=await fixture({blueprintKey:key});
+ await f.send(f.body('PREPARE_OWN_TEMPLATE'));f.phone.code_verification_status='EXPIRED';
+ const first=f.body('SUBMIT_OWN_TEMPLATE'),denied=await f.send(first);
+ assert.equal(denied.state,'REJECTED');assert.equal(denied.saved,false);assert.equal(denied.definitive,true);
+ assert.equal(denied.submissionState,null);assert.equal(denied.providerConfirmed,false);assert.equal(denied.code,'META_OWN_COMPANY_PHONE_REJECTED');
+ ownTemplatesOutcome(denied,{...first,connectionId:f.connection.id});
+ assert.equal(f.postCount(),0);assert.equal(f.calls.some(call=>call.path.endsWith('/message_templates')),false);
+ const snap=await f.service.read(f.context.session,{scope,projectId:f.connection.projectId});
+ ownTemplatesSnapshot(snap,{scope,projectId:f.connection.projectId});
+ assert.equal(snap.workbench.drafts[0].state,'DRAFT');assert.equal(snap.workbench.drafts[0].canSubmit,true);assert.equal(snap.workbench.drafts[0].canRecover,false);
+ assert.equal(snap.workbench.drafts[0].lastCode,'META_OWN_COMPANY_PHONE_REJECTED');
+ assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),false);
+ const writesBeforeReplay=f.state.writes,callsBeforeReplay=f.calls.length;
+ assert.deepEqual(await f.send(first),denied);assert.equal(f.state.writes,writesBeforeReplay);assert.equal(f.calls.length,callsBeforeReplay);
+ const recoverDraft=await f.send(f.body('RECOVER_OWN_TEMPLATE'));
+ assert.equal(recoverDraft.state,'REJECTED');assert.equal(recoverDraft.code,'META_CUSTOMER_TEMPLATE_RECOVERY_UNAVAILABLE');
+ f.phone.code_verification_status='VERIFIED';
+ const second=f.body('SUBMIT_OWN_TEMPLATE'),submitted=await f.send(second);
+ assert.equal(submitted.state,'RECORDED');assert.equal(submitted.submissionState,'SUBMITTED');assert.equal(submitted.providerConfirmed,true);assert.equal(submitted.providerStatus,'PENDING');assert.equal(submitted.code,null);
+ assert.equal(f.postCount(),1);
+ const after=await f.service.read(f.context.session,{scope,projectId:f.connection.projectId});
+ assert.equal(after.workbench.drafts[0].state,'SUBMITTED');assert.equal(after.workbench.drafts[0].lastCode,null);
+ assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),false);
+});
+
+test('active participant_invitation at revision 6 SUBMISSION_UNKNOWN reconciles GET-only under an expired code without duplicating',async()=>{
+ const key='participant_invitation',f=await fixture({blueprintKey:key});
+ const definition=buildCustomerTemplate(f.connection,key);
+ f.connection.metadata.ownCompanyTemplateDrafts={[key]:{definition,state:'SUBMISSION_UNKNOWN',createdAt:new Date(f.time-3600000).toISOString(),preparedBy:f.context.member.actorId,grantDigest:f.runtimeGrant.grantDigest,submissionOperationId:randomUUID(),observationOperationId:randomUUID(),observationRevision:6,lastConfirmedObservation:null,providerId:null,providerStatus:null,providerCategory:null,lastCode:'META_OWN_COMPANY_PHONE_REJECTED'}};
+ f.state.remote={id:'280000001',name:definition.name,language:'es_AR',category:'UTILITY',status:'APPROVED',components:[{type:'BODY',text:definition.bodyText}]};
+ f.phone.code_verification_status='EXPIRED';f.calls.length=0;
+ const recovered=await f.send(f.body('RECOVER_OWN_TEMPLATE'));
+ assert.equal(recovered.state,'RECORDED');assert.equal(recovered.submissionState,'SUBMITTED');assert.equal(recovered.providerConfirmed,true);assert.equal(recovered.providerStatus,'APPROVED');assert.equal(recovered.sendingAccepted,false);assert.equal(recovered.code,null);
+ assert.equal(f.postCount(),0);assert.ok(f.calls.every(call=>call.method==='GET'));
+ assert.equal(f.calls.filter(call=>call.path.endsWith('/message_templates')).length,1);
+ const saved=f.connection.metadata.ownCompanyTemplateDrafts[key];
+ assert.equal(saved.state,'SUBMITTED');assert.equal(saved.observationRevision,7);assert.equal(saved.providerStatus,'APPROVED');assert.equal(saved.providerCategory,'UTILITY');assert.equal(saved.lastCode,null);
+ assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),false);
+});
+
+test('pre-POST GET failures across administration and initial findTemplate preserve DRAFT and re-verify every authorization on retry',async()=>{
+ for(const [label,breakRead,expectedCode,restore] of [
+  ['GET /phone_numbers HTTP 503',f=>{f.state.failGraph={path:f.policy.wabaId+'/phone_numbers',run:()=>Response.json({error:{message:'Synthetic 503'}},{status:503})};},'META_CUSTOMER_PROVIDER_UNCONFIRMED',f=>{f.state.failGraph=null;}],
+  ['GET /owned_whatsapp_business_accounts network error',f=>{f.state.failGraph={path:f.policy.businessId+'/owned_whatsapp_business_accounts',run:()=>{throw Object.assign(new Error('Synthetic ECONNRESET'),{code:'ECONNRESET'});}};},'META_OWN_COMPANY_OWNER_UNCONFIRMED',f=>{f.state.failGraph=null;}],
+  ['GET /owned_apps permission failure',f=>{f.graphState.failRead=f.policy.businessId+'/owned_apps';},'META_OWN_COMPANY_OWNER_UNCONFIRMED',f=>{f.graphState.failRead=null;}],
+  ['GET /subscribed_apps timeout',f=>{f.state.failGraph={path:f.policy.wabaId+'/subscribed_apps',run:()=>{throw new Error('Synthetic subscribed_apps timeout');}};},'META_CUSTOMER_PROVIDER_UNCONFIRMED',f=>{f.state.failGraph=null;}],
+  ['GET /subscribed_apps missing subscription',f=>{f.graphState.subscribed=false;},'META_OWN_COMPANY_OWNER_UNVERIFIED',f=>{f.graphState.subscribed=true;}],
+  ['initial findTemplate HTTP 503',f=>{f.state.lookupFail=()=>Response.json({error:{message:'Synthetic catalog 503'}},{status:503});},'META_CUSTOMER_PROVIDER_UNCONFIRMED',f=>{f.state.lookupFail=null;}],
+  ['initial findTemplate network timeout',f=>{f.state.lookupFail=()=>{throw new Error('Synthetic transient lookup timeout');};},'META_CUSTOMER_PROVIDER_UNCONFIRMED',f=>{f.state.lookupFail=null;}],
+ ]){
+  const key='participant_onboarding_v1',f=await fixture({blueprintKey:key});
+  await f.send(f.body('PREPARE_OWN_TEMPLATE'));breakRead(f);f.calls.length=0;
+  const first=f.body('SUBMIT_OWN_TEMPLATE'),denied=await f.send(first);
+  assert.equal(denied.state,'REJECTED',label);assert.equal(denied.submissionState,null,label);assert.equal(denied.providerConfirmed,false,label);assert.equal(denied.code,expectedCode,label);
+  assert.equal(f.postCount(),0,label);
+  assert.equal(f.connection.metadata.ownCompanyTemplateDrafts[key].state,'DRAFT',label);
+  assert.equal(f.connection.metadata.ownCompanyTemplateDrafts[key].lastCode,expectedCode,label);
+  assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),false,label);
+  const replayWrites=f.state.writes,replayCalls=f.calls.length;
+  assert.deepEqual(await f.send(first),denied,label);assert.equal(f.state.writes,replayWrites,label);assert.equal(f.calls.length,replayCalls,label);
+  restore(f);
+  // Retry must re-check display phone, issuer authority and ownerRevision before creating anything.
+  f.phone.display_phone_number='+5491100000001';
+  const wrongPhone=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+  assert.equal(wrongPhone.state,'REJECTED',label);assert.equal(wrongPhone.code,'META_OWN_COMPANY_PHONE_REJECTED',label);assert.equal(f.postCount(),0,label);
+  assert.equal(f.connection.metadata.ownCompanyTemplateDrafts[key].state,'DRAFT',label);
+  f.phone.display_phone_number=f.policy.expectedPhoneE164;
+  f.controls.issuerActive=false;f.calls.length=0;
+  const revokedRetry=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+  assert.equal(revokedRetry.state,'REJECTED',label);assert.equal(revokedRetry.code,'META_OWN_COMPANY_UNAVAILABLE',label);assert.equal(f.calls.length,0,label);assert.equal(f.postCount(),0,label);
+  f.controls.issuerActive=true;
+  const stale=f.body('SUBMIT_OWN_TEMPLATE');stale.payload.ownerRevision=f.owner.revision-1;f.calls.length=0;
+  const staleRetry=await f.send(stale);
+  assert.equal(staleRetry.state,'REJECTED',label);assert.equal(staleRetry.code,'META_OWN_TEMPLATE_CONTEXT_CHANGED',label);assert.equal(f.calls.length,0,label);assert.equal(f.postCount(),0,label);
+  const submitted=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+  assert.equal(submitted.state,'RECORDED',label);assert.equal(submitted.submissionState,'SUBMITTED',label);assert.equal(submitted.providerConfirmed,true,label);assert.equal(submitted.code,null,label);assert.equal(f.postCount(),1,label);
+  assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),false,label);
+ }
+});
+
+test('remote ownership and duplicate identity conflicts stay SUBMISSION_UNKNOWN with transferPending until resolved GET-only',async()=>{
+ // Case A: Ownership conflict observed on initial GET requires explicit resolution even with zero local POST.
+ {
+  const f=await fixture(),def=buildCustomerTemplate(f.connection,blueprintKey);
+  await f.send(f.body('PREPARE_OWN_TEMPLATE'));
+  f.state.remote={id:'280000777',name:def.name,language:'es_AR',category:'UTILITY',status:'APPROVED',components:[{type:'BODY',text:'Texto extranjero conflictivo'}]};
+  f.calls.length=0;
+  const conflict=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+  assert.equal(conflict.state,'RECORDED');assert.equal(conflict.submissionState,'SUBMISSION_UNKNOWN');assert.equal(conflict.providerConfirmed,false);assert.equal(conflict.code,'META_CUSTOMER_TEMPLATE_OWNERSHIP_CONFLICT');
+  assert.equal(f.postCount(),0);assert.equal(f.connection.metadata.ownCompanyTemplateDrafts[blueprintKey].state,'SUBMISSION_UNKNOWN');
+  assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),true);
+  assert.equal((await f.send(f.body('SUBMIT_OWN_TEMPLATE'))).code,'META_OWN_TEMPLATE_RECOVERY_REQUIRED');assert.equal(f.postCount(),0);
+  const stillConflicted=await f.send(f.body('RECOVER_OWN_TEMPLATE'));
+  assert.equal(stillConflicted.state,'RECORDED');assert.equal(stillConflicted.submissionState,'SUBMISSION_UNKNOWN');assert.equal(stillConflicted.code,'META_CUSTOMER_TEMPLATE_OWNERSHIP_CONFLICT');
+  assert.equal(f.postCount(),0);assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),true);
+ }
+ // Case B: Two exact-name templates in Meta Graph (META_CUSTOMER_TEMPLATE_IDENTITY_CONFLICT) stay SUBMISSION_UNKNOWN until deduplicated and reconciled GET-only.
+ {
+  const f=await fixture(),def=buildCustomerTemplate(f.connection,blueprintKey);
+  await f.send(f.body('PREPARE_OWN_TEMPLATE'));
+  const valid={id:'280000101',name:def.name,language:def.language,category:def.category,status:'APPROVED',components:def.components};
+  const duplicate={id:'280000102',name:def.name,language:def.language,category:def.category,status:'PENDING',components:def.components};
+  f.state.remoteList=[valid,duplicate];
+  f.calls.length=0;
+  const conflict=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+  assert.equal(conflict.state,'RECORDED');assert.equal(conflict.submissionState,'SUBMISSION_UNKNOWN');assert.equal(conflict.providerConfirmed,false);assert.equal(conflict.code,'META_CUSTOMER_TEMPLATE_IDENTITY_CONFLICT');
+  assert.equal(f.postCount(),0);assert.equal(f.connection.metadata.ownCompanyTemplateDrafts[blueprintKey].state,'SUBMISSION_UNKNOWN');
+  assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),true);
+  const blockedSubmit=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+  assert.equal(blockedSubmit.state,'REJECTED');assert.equal(blockedSubmit.code,'META_OWN_TEMPLATE_RECOVERY_REQUIRED');assert.equal(f.postCount(),0);
+  const callsBeforeRecover=f.calls.length;
+  const unresolvedRecover=await f.send(f.body('RECOVER_OWN_TEMPLATE'));
+  assert.equal(unresolvedRecover.state,'RECORDED');assert.equal(unresolvedRecover.submissionState,'SUBMISSION_UNKNOWN');assert.equal(unresolvedRecover.code,'META_CUSTOMER_TEMPLATE_IDENTITY_CONFLICT');
+  assert.equal(f.postCount(),0);assert.ok(f.calls.slice(callsBeforeRecover).every(call=>call.method==='GET'));
+  assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),true);
+  f.state.remoteList=[valid];
+  const callsBeforeResolved=f.calls.length;
+  const resolved=await f.send(f.body('RECOVER_OWN_TEMPLATE'));
+  assert.equal(resolved.state,'RECORDED');assert.equal(resolved.submissionState,'SUBMITTED');assert.equal(resolved.providerConfirmed,true);assert.equal(resolved.providerStatus,'APPROVED');assert.equal(resolved.code,null);
+  assert.equal(f.postCount(),0);assert.ok(f.calls.slice(callsBeforeResolved).every(call=>call.method==='GET'));
+  assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),false);
+ }
+});
+
+test('any failure at or after createTemplate POST stays SUBMISSION_UNKNOWN and reconciles GET-only without duplicating POST',async()=>{
+ for(const mode of ['post-ack-lost','post-invalid-id','post-readback-503','post-readback-lost']){
+  const f=await fixture();await f.send(f.body('PREPARE_OWN_TEMPLATE'));
+  if(mode==='post-ack-lost')f.state.postLost=true;
+  else if(mode==='post-invalid-id')f.state.invalidPostId=true;
+  else if(mode==='post-readback-503'){let lookups=0;f.state.lookupFail=()=>++lookups===2?Response.json({error:{message:'Synthetic readback 503'}},{status:503}):undefined;}
+  else{let lookups=0;f.state.lookupFail=()=>{if(++lookups===2)throw new Error('Synthetic lost post-create readback');};}
+  const uncertain=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+  assert.equal(uncertain.state,'RECORDED',mode);assert.equal(uncertain.submissionState,'SUBMISSION_UNKNOWN',mode);assert.equal(uncertain.providerConfirmed,false,mode);
+  assert.equal(f.postCount(),1,mode);assert.equal(f.connection.metadata.ownCompanyTemplateDrafts[blueprintKey].state,'SUBMISSION_UNKNOWN',mode);
+  assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),true,mode);
+  assert.equal((await f.send(f.body('SUBMIT_OWN_TEMPLATE'))).code,'META_OWN_TEMPLATE_RECOVERY_REQUIRED',mode);assert.equal(f.postCount(),1,mode);
+  f.state.postLost=false;f.state.invalidPostId=false;f.state.lookupFail=null;f.state.remote.status='APPROVED';
+  const callsBeforeRecover=f.calls.length;
+  const reconciled=await f.send(f.body('RECOVER_OWN_TEMPLATE'));
+  assert.equal(reconciled.state,'RECORDED',mode);assert.equal(reconciled.submissionState,'SUBMITTED',mode);assert.equal(reconciled.providerConfirmed,true,mode);assert.equal(reconciled.providerStatus,'APPROVED',mode);assert.equal(f.postCount(),1,mode);
+  assert.ok(f.calls.slice(callsBeforeRecover).every(call=>call.method==='GET'),mode);
+  assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),false,mode);
+ }
+ // Failed recovery never reverts an already-submitted template back to DRAFT.
+ {
+  const f=await fixture();await f.send(f.body('PREPARE_OWN_TEMPLATE'));await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+  f.phone.code_verification_status='NOT_VERIFIED';
+  const failedRecovery=await f.send(f.body('RECOVER_OWN_TEMPLATE'));
+  assert.equal(failedRecovery.state,'RECORDED');assert.equal(failedRecovery.submissionState,'SUBMISSION_UNKNOWN');assert.equal(failedRecovery.code,'META_OWN_COMPANY_PHONE_REJECTED');
+  assert.equal(f.connection.metadata.ownCompanyTemplateDrafts[blueprintKey].state,'SUBMISSION_UNKNOWN');
+ }
+});
+
+test('chained pre-create EXPIRED denial, verified lost POST ACK and EXPIRED GET-only recovery finish at observationRevision 3 with one POST',async()=>{
+ const key='participant_onboarding_v1',f=await fixture({blueprintKey:key});
+ await f.send(f.body('PREPARE_OWN_TEMPLATE'));
+ f.phone.code_verification_status='EXPIRED';
+ const first=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+ assert.equal(first.state,'REJECTED');assert.equal(first.submissionState,null);assert.equal(first.code,'META_OWN_COMPANY_PHONE_REJECTED');
+ assert.equal(f.postCount(),0);assert.equal(f.connection.metadata.ownCompanyTemplateDrafts[key].state,'DRAFT');
+ assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),false);
+ f.phone.code_verification_status='VERIFIED';f.state.postLost=true;
+ const second=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+ assert.equal(second.state,'RECORDED');assert.equal(second.submissionState,'SUBMISSION_UNKNOWN');assert.equal(second.providerConfirmed,false);
+ assert.equal(f.postCount(),1);assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),true);
+ f.state.postLost=false;f.phone.code_verification_status='EXPIRED';f.state.remote.status='APPROVED';
+ const callsBeforeRecover=f.calls.length;
+ const third=await f.send(f.body('RECOVER_OWN_TEMPLATE'));
+ assert.equal(third.state,'RECORDED');assert.equal(third.submissionState,'SUBMITTED');assert.equal(third.providerConfirmed,true);assert.equal(third.providerStatus,'APPROVED');
+ assert.equal(f.postCount(),1);assert.ok(f.calls.slice(callsBeforeRecover).every(call=>call.method==='GET'));
+ assert.equal(f.connection.metadata.ownCompanyTemplateDrafts[key].observationRevision,3);
+ assert.equal(ownCompanyTemplateTransferPending(f.connection,f.recordedReceipts()),false);
+});
+
+test('onboarding delivery sends reconciled participant_invitation under an expired code while keeping draft participant_onboarding_v1 and NOT_VERIFIED blocked',async()=>{
+ const ob=await ownParticipantOnboardingFixture(),rt=ob.connection.metadata.ownCompanyRuntime;
+ let phoneCodeStatus='EXPIRED';
+ const fetchImpl=async(url,options={})=>{
+  const parsed=new URL(url),method=options.method||'GET',route=parsed.pathname.replace(/^\/v25\.0\//,'');
+  if(route===ob.connection.whatsappBusinessId+'/message_templates'&&method==='GET'){
+   const name=parsed.searchParams.get('name'),remote=ob.remote.get(name);
+   return Response.json({data:remote?[structuredClone(remote)]:[]});
+  }
+  if(route===ob.connection.phoneNumberId+'/messages'&&method==='POST'){
+   ob.sent.push(JSON.parse(options.body));
+   return Response.json({messages:[{id:'wamid.syntheticownonboardingexpired_'+ob.sent.length}]});
+  }
+  if(route===ob.connection.whatsappBusinessId+'/phone_numbers'&&method==='GET'){
+   return Response.json({data:[{id:ob.connection.phoneNumberId,display_phone_number:ob.connection.displayPhoneNumber,verified_name:'Constructora Sintética',code_verification_status:phoneCodeStatus,status:'CONNECTED',is_on_biz_app:false,platform_type:'CLOUD_API'}]});
+  }
+  if(route==='debug_token'){
+   return Response.json({data:{is_valid:true,app_id:ob.environment.NEXT_PUBLIC_META_APP_ID,type:'SYSTEM_USER',user_id:rt.systemUserId,expires_at:Math.floor(Date.parse(rt.tokenExpiresAt)/1000),data_access_expires_at:rt.dataAccessExpiresAt?Math.floor(Date.parse(rt.dataAccessExpiresAt)/1000):0,scopes:['business_management','whatsapp_business_management','whatsapp_business_messaging'],granular_scopes:[{scope:'business_management',target_ids:[ob.connection.whatsappBusinessId]},{scope:'whatsapp_business_management',target_ids:[ob.connection.whatsappBusinessId]},{scope:'whatsapp_business_messaging',target_ids:[ob.connection.whatsappBusinessId]}]}});
+  }
+  if(route.endsWith('/system_users'))return Response.json({data:[{id:rt.systemUserId}]});
+  if(route.endsWith('/owned_apps'))return Response.json({data:[{id:ob.environment.NEXT_PUBLIC_META_APP_ID}]});
+  if(route.endsWith('/owned_whatsapp_business_accounts'))return Response.json({data:[{id:ob.connection.whatsappBusinessId}]});
+  if(route.endsWith('/subscribed_apps'))return Response.json({data:[{whatsapp_business_api_data:{id:ob.environment.NEXT_PUBLIC_META_APP_ID}}]});
+  throw new Error('Unexpected Graph path: '+route);
+ };
+ const provider=createMetaCustomerProvider({environment:ob.environment,fetchImpl,now:()=>ob.controls.clock.getTime()});
+ const service=createParticipantOnboardingDelivery({connect:ob.connect,provider,environment:ob.environment,prepareChallenge:ob.prepareChallenge});
+ ob.connection.metadata.ownCompanyTemplateDrafts.participant_invitation.state='SUBMISSION_UNKNOWN';
+ ob.connection.metadata.ownCompanyTemplateDrafts.participant_invitation.providerStatus=null;
+ const blockedBeforeRecovery=await service.process(ob.reference);
+ assert.equal(blockedBeforeRecovery.state,'BLOCKED');assert.equal(blockedBeforeRecovery.code,'PARTICIPANT_ONBOARDING_TEMPLATE_APPROVAL_REQUIRED');assert.equal(ob.sent.length,0);
+ ob.connection.metadata.ownCompanyTemplateDrafts.participant_invitation.state='SUBMITTED';
+ ob.connection.metadata.ownCompanyTemplateDrafts.participant_invitation.providerStatus='APPROVED';
+ ob.worker.metadata.participant.onboardingDelivery.nextCheckAt=null;
+ ob.worker.metadata.participant.onboardingDelivery.phases.ACCOUNT_INVITATION.nextCheckAt=null;
+ phoneCodeStatus='NOT_VERIFIED';
+ const blockedNotVerified=await service.process(ob.reference);
+ assert.equal(blockedNotVerified.state,'BLOCKED');assert.equal(ob.sent.length,0);
+ phoneCodeStatus='EXPIRED';
+ ob.worker.metadata.participant.onboardingDelivery.nextCheckAt=null;
+ ob.worker.metadata.participant.onboardingDelivery.phases.ACCOUNT_INVITATION.nextCheckAt=null;
+ const sentInvitation=await service.process(ob.reference);
+ assert.equal(sentInvitation.state,'SENT');assert.equal(sentInvitation.phase,'ACCOUNT_INVITATION');assert.equal(ob.sent.length,1);
+ assert.equal(ob.accept(),true);
+ ob.connection.metadata.ownCompanyTemplateDrafts.participant_onboarding_v1.state='DRAFT';
+ ob.connection.metadata.ownCompanyTemplateDrafts.participant_onboarding_v1.providerStatus=null;
+ const blockedDraftIdentity=await service.process(ob.reference);
+ assert.equal(blockedDraftIdentity.state,'BLOCKED');assert.equal(blockedDraftIdentity.phase,'IDENTITY_START');
+ assert.equal(blockedDraftIdentity.code,'PARTICIPANT_ONBOARDING_TEMPLATE_APPROVAL_REQUIRED');
+ assert.equal(ob.sent.length,1);assert.equal(ob.prepares,0);
 });
 
 test('recovery exposes only a frozen lookup bound to the canonical admin, credential, WABA and blueprint name',async()=>{

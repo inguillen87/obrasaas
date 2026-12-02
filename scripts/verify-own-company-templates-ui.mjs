@@ -39,7 +39,7 @@ async function scenario(width,mode){
  active={width,mode};const context=await browser.createBrowserContext(),page=await context.newPage();await page.setViewport({width,height:1000,isMobile:width===390,hasTouch:width===390});await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);page.on('pageerror',error=>errors.push({width,mode,message:error.message}));
  const unknownPhone=mode==='phone-unknown-direct'||mode==='phone-unknown-recovered';
  const blueprintKey=unknownPhone?'participant_invitation':'open_attendance_reminder';
- const identity={organization:{id:'org_Test',name:'Empresa de ensayo'},actor:{id:'user_Admin',role:'ADMIN'}},connection={id:'own-channel',whatsappBusinessId:'230000001'},definition=buildCustomerTemplate(connection,blueprintKey),grantDigest='b'.repeat(64),receipts=new Map(),posts=[],queries=[];let draft=null,discoveryReads=0,syntheticCreates=0,discoveryError=null,losePhoneAck=false;
+ const identity={organization:{id:'org_Test',name:'Empresa de ensayo'},actor:{id:'user_Admin',role:'ADMIN'}},connection={id:'own-channel',whatsappBusinessId:'230000001'},definition=buildCustomerTemplate(connection,blueprintKey),grantDigest='b'.repeat(64),receipts=new Map(),posts=[],queries=[];let draft=null,discoveryReads=0,syntheticCreates=0,discoveryError=null,losePhoneAck=false,rejectCode='META_OWN_COMPANY_PHONE_REJECTED';
  const snapshot=()=>({...identity,scope,projectId:'project-a',connectionId:connection.id,ownerRevision:3,grantDigest,validUntil:new Date(Date.now()+3600000).toISOString(),canManage:true,sendingAccepted:false,workbench:publicCustomerTemplateWorkbench({...connection,metadata:{customerTemplateDrafts:draft?{[blueprintKey]:draft}:{}}})});
  const receipt=(command,state)=>({...identity,scope,projectId:'project-a',operationId:command.operationId,action:command.action,connectionId:connection.id,ownerRevision:3,grantDigest,blueprintKey,state,saved:state==='RECORDED',definitive:state!=='PROVIDER_STARTED',receiptId:'company_own_template_'+sha(command.operationId),submissionState:state==='REJECTED'?null:draft.state,providerConfirmed:state==='RECORDED'&&draft?.state==='SUBMITTED',providerStatus:draft?.providerStatus||null,sendingAccepted:false,code:state==='REJECTED'?'META_OWN_TEMPLATE_CONTEXT_CHANGED':null});
  const handlers=createCompanyChannelHandlers({verify:async headers=>{assert.equal(headers.get('authorization'),'Bearer controlled-template-admin');return {authenticated:true,verification:'clerk-production-jwt',userId:'user_Controlled',organizationId:'org_Controlled',organizationRole:'org:admin'};},store:{read:async(_session,input)=>{assert.equal(input.scope,scope);assert.equal(input.projectId,'project-a');if(input.operationId){queries.push(input.operationId);assert.ok(receipts.has(input.operationId),'Exact original UUID must be observed');return receipts.get(input.operationId);}if(input.discovery==='OWN_TEMPLATES'){discoveryReads++;if(discoveryError)throw new WorkspaceError(discoveryError.code,discoveryError.status);return snapshot();}return {...identity,scope,projectId:'project-a',schemaReady:true,canManage:true,channels:[],projects:[{id:'project-a',name:'Obra de ensayo'}],capabilities:{attendance:false,kyc:false,media:false,flows:false,templates:false},accepted:false,truncated:false};},command:async(_session,raw)=>{
@@ -55,9 +55,10 @@ async function scenario(width,mode){
     return result;
    }
    if(mode==='definite-rejection'){
-    const result={...receipt(command,'REJECTED'),code:'META_OWN_COMPANY_PHONE_REJECTED'};
+    draft={...draft,lastCode:rejectCode};
+    const result={...receipt(command,'REJECTED'),code:rejectCode};
     receipts.set(command.operationId,result);
-    if(losePhoneAck)throw new Error('Controlled lost phone-verification receipt');
+    if(losePhoneAck)throw new Error('Controlled lost pre-send rejection receipt');
     return result;
    }
    draft={...draft,state:'SUBMISSION_STARTED'};syntheticCreates++;receipts.set(command.operationId,receipt(command,'PROVIDER_STARTED'));throw new Error('Controlled lost provider/create ACK');}
@@ -110,7 +111,7 @@ async function scenario(width,mode){
    }
    const assertGuidance=async selector=>{
     const message=await page.$eval(selector,element=>element.innerText);
-    for(const fragment of ['Meta no pudo confirmar el número','Administrador de WhatsApp','esté verificado','plantilla sigue guardada','«Comprobar solicitud en Meta»'])assert.ok(message.includes(fragment),fragment);
+    for(const fragment of ['Meta no pudo confirmar el número','Administrador de WhatsApp','esté verificado','código oficial por SMS o llamada','no es el PIN de dos pasos','quien recibe esa línea','evitá desvincular el número en uso','plantilla sigue guardada','«Comprobar solicitud en Meta»'])assert.ok(message.includes(fragment),fragment);
    };
    await assertGuidance(area+(mode==='phone-unknown-direct'?' article':' [role=status]'));
    assert.deepEqual(await references(page),[]);
@@ -159,15 +160,30 @@ async function scenario(width,mode){
       discoveryError=null;
      }
      const notice=await page.$eval(area+' [role=status]',element=>element.textContent);
-     for(const fragment of ['Meta no pudo confirmar el número','Administrador de WhatsApp','esté verificado','Consultar plantillas','plantillas guardadas se conservan'])assert.ok(notice.includes(fragment),fragment);
+     for(const fragment of ['Meta no pudo confirmar el número','Administrador de WhatsApp','esté verificado','código oficial por SMS o llamada','no es el PIN de dos pasos','quien recibe esa línea','evitá desvincular el número en uso','Consultar plantillas','plantillas guardadas se conservan'])assert.ok(notice.includes(fragment),fragment);
      assert.deepEqual(await references(page),[]);
      await click(page,'Consultar plantillas');
      await idle(page);
      await text(page,'Borrador para revisar');
-     assert.deepEqual(draft,savedDraft);
+     const cardText=await page.$eval(area+' article',element=>element.innerText);
+     for(const fragment of ['código oficial por SMS o llamada','no es el PIN de dos pasos','evitá desvincular el número en uso','El borrador sigue guardado sin enviarse a Meta','«Solicitar aprobación»'])assert.ok(cardText.includes(fragment),fragment);
+     assert.deepEqual(draft,{...savedDraft,lastCode:'META_OWN_COMPANY_PHONE_REJECTED'});
      assert.equal(posts.length,before+1);
      assert.equal(syntheticCreates,0);
     }
+    rejectCode='META_CUSTOMER_PROVIDER_UNCONFIRMED';losePhoneAck=false;
+    await page.click(area+' article input[type=checkbox]');
+    const beforeTransient=posts.length;
+    await click(page,'Solicitar aprobación');
+    await idle(page);
+    await text(page,'El rechazo quedó registrado');
+    assert.deepEqual(await references(page),[]);
+    const transientCard=await page.$eval(area+' article',element=>element.innerText);
+    for(const fragment of ['No se pudo completar la comprobación previa en Meta','El borrador sigue guardado sin enviarse','«Solicitar aprobación»'])assert.ok(transientCard.includes(fragment),fragment);
+    assert.equal(transientCard.includes('Meta no pudo confirmar el número'),false);
+    assert.deepEqual(draft,{...savedDraft,lastCode:'META_CUSTOMER_PROVIDER_UNCONFIRMED'});
+    assert.equal(posts.length,beforeTransient+1);
+    assert.equal(syntheticCreates,0);
    }
    else{
     await text(page,'Borrador guardado');assert.deepEqual(await references(page),[]);assert.equal(await page.$eval(area+' article button',button=>button.disabled),true);await page.click(area+' article input[type=checkbox]');await click(page,'Solicitar aprobación');await idle(page);await text(page,'UUID original');const [original]=await references(page);assert.equal(original.operationId,posts[1].operationId);assert.equal(original.action,'SUBMIT_OWN_TEMPLATE');assert.ok(Number.isSafeInteger(original.createdAt));assert.equal(posts.length,2);await page.reload({waitUntil:'domcontentloaded'});await text(page,original.operationId);assert.deepEqual(await references(page),[original]);await click(page,'Consultar plantillas');await idle(page);assert.equal(await page.$$eval('[data-own-company-templates] button',buttons=>buttons.some(button=>button.textContent.startsWith('Preparar ')&&!button.disabled)),false);await click(page,'Comprobar resultado de plantilla');await idle(page);await text(page,'La solicitud original sigue pendiente');assert.deepEqual(await references(page),[original]);assert.equal(await page.$eval(area+' article input[type=checkbox]',input=>input.checked),false);await page.click(area+' article input[type=checkbox]');await geometry(page,width);await click(page,'Comprobar solicitud en Meta');await idle(page);await text(page,'UUID original');assert.deepEqual(await references(page),[original]);assert.equal(posts.length,3);assert.equal(posts[2].operationId,original.operationId);await page.reload({waitUntil:'domcontentloaded'});await text(page,original.operationId);assert.deepEqual(await references(page),[original]);await click(page,'Comprobar resultado de plantilla');await idle(page);await text(page,'Estado comprobado en Meta: PENDING');assert.deepEqual(await references(page),[]);assert.equal(syntheticCreates,1);assert.equal(posts.length,3);assert.equal(await page.$$eval('[data-own-company-templates] button',buttons=>buttons.some(button=>/^Enviar/.test(button.textContent))),false);assert.ok(queries.every(uuid=>uuid===original.operationId));
