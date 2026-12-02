@@ -10,7 +10,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {NextRequest,NextResponse} from 'next/server.js';
 import {authorizeLegacyService,legacyBoundaryKind,privateLegacyHeaders,unauthorizedLegacyResponse} from '../src/lib/legacy-access-boundary.js';
-import {identityRoute,IDENTITY_ORIGIN} from '../src/lib/production-identity-config.mjs';
+import {identityRoute,selfieHandoffRoute,IDENTITY_ORIGIN} from '../src/lib/production-identity-config.mjs';
 import {companySubscriptionRoute} from '../src/lib/company-subscription-routing.mjs';
 import {createMetaCustomerOutbound,customerOutboundId} from '../src/lib/meta-customer-outbound.mjs';
 
@@ -78,13 +78,15 @@ test('HTTP session, exact Origin, closed input and no-store boundaries protect e
 });
 test('office links remain ordinary bounded account paths through sign-in, without invitation override',()=>{assert.equal(identitySignInPath(new URLSearchParams({seccion:'canal'})),'/sign-in?seccion=canal');assert.equal(identityAccountReturnPath(new URLSearchParams({seccion:'canal',obra:'project_a'})),'/cuenta?seccion=canal&obra=project_a');assert.equal(identitySignInPath(new URLSearchParams({seccion:'canal',participar:'invalid'})),'/sign-in');assert.equal(identitySignInPath(new URLSearchParams({seccion:'mi-whatsapp'})),'/sign-in?seccion=mi-whatsapp');assert.equal(identitySignInPath(new URLSearchParams({seccion:'mi-whatsapp',oficina:'invalid'})),'/sign-in');assert.match(officeChatReply('event','SETTINGS').body,/https:\/\/obrasaas.com\/cuenta\?seccion=mi-whatsapp/);assert.equal(officeChatReply('event').sections[0].rows.length,5);});
 test('exact Next proxy entry reaches the signed handler while sibling paths and methods retain the legacy boundary',async()=>{
- const source=readFileSync(new URL('../src/proxy.js',import.meta.url),'utf8'),context={URL,NextResponse,authorizeLegacyService:request=>authorizeLegacyService(request,{}),legacyBoundaryKind,privateLegacyHeaders,unauthorizedLegacyResponse,identityRoute,IDENTITY_ORIGIN,companySubscriptionRoute,process:{env:{VERCEL_ENV:'production'}}};
+ const source=readFileSync(new URL('../src/proxy.js',import.meta.url),'utf8'),context={URL,Response,NextResponse,authorizeLegacyService:request=>authorizeLegacyService(request,{}),legacyBoundaryKind,privateLegacyHeaders,unauthorizedLegacyResponse,identityRoute,selfieHandoffRoute,IDENTITY_ORIGIN,companySubscriptionRoute,process:{env:{VERCEL_ENV:'production'}}};
  // Preserve the actual function bodies; supply only their real import bindings.
  vm.runInNewContext(source.replace(/^import[^\n]*\n/gm,'').replace(/\bexport\s+(?=(?:async\s+)?function|const)/g,'')+'\nglobalThis.entry=proxy;',context,{filename:'src/proxy.js'});
  const h=createOfficeChatHandlers({verify:async()=>({authenticated:false}),store:{command(){assert.fail('Anonymous store write');},read(){assert.fail('Anonymous store read');}}});
  for(const method of ['GET','POST']){const request=new NextRequest(IDENTITY_ORIGIN+'/api/identity/office-chat',{method}),gateway=await context.entry(request);assert.equal(gateway.headers.get('x-middleware-next'),'1');assert.equal((await h[method](request)).status,401);}
  for(const [path,method]of [['/api/identity/office-chat-extra','GET'],['/api/identity/office-chat','DELETE']])assert.equal((await context.entry(new NextRequest(IDENTITY_ORIGIN+path,{method}))).status,401);
  const alias=await context.entry(new NextRequest('https://preview.invalid/api/identity/office-chat'));assert.equal(alias.status,307);assert.equal(alias.headers.get('location'),IDENTITY_ORIGIN+'/api/identity/office-chat');
+ const handoffAlias=await context.entry(new NextRequest('https://preview.invalid/api/identity/selfie-handoff',{method:'POST'}));
+ assert.equal(handoffAlias.status,404);assert.equal(handoffAlias.headers.get('location'),null);
 });
 test('production composition routes only office-owned input to office outbound; other messages retain original adapters',async()=>{
  const f=officeChatFixture(),p=await prepared(f),trace=[],noop=async()=>null,send=async()=>{throw new Error('Wrong outbound');},feedback={send,rejection:noop,feedback:noop};
