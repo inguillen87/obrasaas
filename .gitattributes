@@ -15,3 +15,10 @@
 /tests/fixtures/plan-measurement-contract-a203.json text eol=lf
 /tests/fixtures/workspace-continuity-contract-d5d.json text eol=lf
 tests/fixtures/whatsapp-field-continuity-contract-052.json text eol=lf
+/public/kyc/face-guide/*.js text eol=lf
+/public/kyc/face-guide/pico.js whitespace=-blank-at-eol
+/public/kyc/face-guide/*-LICENSE.txt text eol=lf
+/public/kyc/face-guide/*.bin binary
+/tests/fixtures/face-guide-nasa-128.gray.zlib binary
+/scripts/verify-focused-workspace-ui.mjs text eol=lf
+/scripts/lib/focused-workspace-current85-spec.mjs text eol=lf

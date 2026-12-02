@@ -82,6 +82,64 @@ function monitorFixture(overrides={}){
 test('a LIVE lifetime only samples explicitly started visible frames and owns one scheduled callback at a time',()=>{
  const f=monitorFixture();assert.equal(f.scheduled.size,0);assert.equal(f.renderer.canvases.length,0);f.monitor.start();f.monitor.start();assert.equal(f.scheduled.size,1);f.tick();assert.equal(f.results.length,1);assert.equal(f.results[0].ok,true);assert.deepEqual(f.renderer.reads,[{width:640,height:480}]);assert.equal(f.scheduled.size,1);f.monitor.dispose();assert.equal(f.scheduled.size,0);assert.equal(f.cancelled.length,1);f.monitor.start();assert.equal(f.scheduled.size,0);
 });
+test('selfie guide has one inference in flight, gives preference to new exposure issues and discards late detections',()=>{
+ let stopped=0,sent=0,dark=false;
+ const worker={terminate(){stopped++;},postMessage(frame,transfers){sent++;assert.equal(transfers[0],frame.data.buffer);}};
+ const renderer=canvasFixture((w,h)=>dark?pixels(w,h,0):textPixels(w,h));
+ const f=monitorFixture({kind:'selfie',createWorker:()=>worker,createCanvas:renderer.createCanvas});
+ f.monitor.start();worker.onmessage({data:'MODEL_READY'});f.tick();f.tick();assert.equal(sent,1);
+ dark=true;f.tick();worker.onmessage({data:'FACE_READY'});assert.equal(f.results.at(-1).code,'DARK');
+ dark=false;f.tick();worker.onmessage({data:'FACE_CENTER'});assert.equal(f.results.at(-1).code,'FACE_CENTER');
+ const before=f.results.length;f.monitor.dispose();worker.onmessage({data:'FACE_READY'});
+ assert.equal(f.results.length,before);assert.equal(stopped,1);
+});
+test('missing model gives manual framing guidance while document previews do not load the face worker',()=>{
+ let attempts=0;const createWorker=()=>{attempts++;throw new Error('unavailable');};
+ const document=monitorFixture({kind:'front',createWorker});document.monitor.start();document.tick();document.monitor.dispose();assert.equal(attempts,0);
+ const selfie=monitorFixture({kind:'selfie',createWorker});selfie.monitor.start();selfie.tick();selfie.monitor.dispose();
+ assert.equal(attempts,1);assert.equal(selfie.results.at(-1).code,'FACE_UNAVAILABLE');
+});
+function cardFrame(width,height,{dx=0,angle=0,contrast=155}={}){
+ const bg=50,frame=pixels(width,height,bg),halfW=width*.33,halfH=halfW/1.58;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const cx=x-width/2-dx,cy=y-height/2;
+  const u=cx*Math.cos(angle)+cy*Math.sin(angle),v=cy*Math.cos(angle)-cx*Math.sin(angle);
+  if(Math.abs(u)>halfW||Math.abs(v)>halfH)continue;
+  const at=(y*width+x)*4;
+  frame.data[at]=frame.data[at+1]=frame.data[at+2]=bg+contrast;
+ }
+ return frame;
+}
+test('both sides require four visible edges and two stable frames after opt-in; manual remains available with poor contour',()=>{
+ for(const kind of ['front','back']){
+  let captures=0,options={angle:.10};
+  const renderer=canvasFixture((w,h)=>cardFrame(w,h,options));
+  const f=monitorFixture({kind,createCanvas:renderer.createCanvas,onStable:()=>captures++});
+  f.monitor.start();f.tick();f.tick();assert.equal(f.results.at(-1).code,'DOCUMENT_READY');assert.equal(captures,0);
+  f.monitor.setAutomatic(true);f.tick();assert.equal(captures,0);
+  options={dx:150};f.tick();assert.equal(f.results.at(-1).ok,false);assert.equal(captures,0);
+  options={};f.tick();assert.equal(captures,0);
+  options={dx:30};f.tick();assert.equal(f.results.at(-1).code,'DOCUMENT_READY');assert.equal(captures,0);
+  f.monitor.setAutomatic(false);f.tick();assert.equal(captures,0);
+  f.monitor.setAutomatic(true);f.video.currentTime=2;f.tick();f.tick();assert.equal(captures,0);
+  f.video.currentTime=3;f.tick();assert.equal(captures,0);
+  f.video.currentTime=4;f.tick();f.video.currentTime=5;f.tick();assert.equal(captures,1);
+  f.monitor.dispose();assert.equal(f.scheduled.size,0);
+ }
+});
+test('selfie auto-capture waits for fresh worker results, resets for another face or movement, and fires once',()=>{
+ let captures=0,isDark=false;
+ const worker={terminate(){},postMessage(){}};
+ const renderer=canvasFixture((w,h)=>{const frame=textPixels(w,h);if(isDark)for(let at=0;at<frame.data.length;at+=4)frame.data[at]=frame.data[at+1]=frame.data[at+2]=frame.data[at]/2;return frame;});
+ const f=monitorFixture({kind:'selfie',createCanvas:renderer.createCanvas,createWorker:()=>worker,onStable:()=>captures++});
+ const answer=code=>worker.onmessage({data:code});
+ f.monitor.start();answer('MODEL_READY');f.tick();answer('FACE_READY');f.tick();answer('FACE_READY');assert.equal(captures,0);
+ f.monitor.setAutomatic(true);f.tick();answer('FACE_READY');f.tick();f.tick();assert.equal(captures,0);
+ answer('FACE_MULTIPLE');f.tick();answer('FACE_READY');assert.equal(captures,0);
+ isDark=true;f.tick();answer('FACE_READY');assert.equal(captures,0);
+ f.tick();answer('FACE_READY');f.tick();answer('FACE_READY');assert.equal(captures,1);
+ f.monitor.dispose();
+});
 test('cleanup rejects retained stale timer callbacks; disabled context and unavailable video cannot read or emit a frame',()=>{
  const old=monitorFixture();old.monitor.start();const stale=old.scheduled.values().next().value;old.monitor.dispose();stale();assert.equal(old.renderer.canvases.length,0);assert.deepEqual(old.results,[]);assert.equal(old.scheduled.size,0);
  const disabled=monitorFixture();disabled.monitor.start();disabled.setAllowed(false);disabled.tick();assert.equal(disabled.renderer.canvases.length,0);assert.deepEqual(disabled.results,[]);assert.equal(disabled.scheduled.size,0);
@@ -94,21 +152,21 @@ test('effect cleanup/setup replay owns a fresh monitor and disposal during sampl
 
 // Execute the actual component's handlers with controlled hooks and browser
 // ports. This checks async acceptance boundaries without a browser or devices.
-async function componentFixture({quality=async()=>({ok:true,code:'READY',message:'Luz y nitidez adecuadas.'})}={}){
+async function componentFixture({makePixels,capture=async()=>null,quality=async()=>({ok:true,code:'READY',message:'Luz y nitidez adecuadas.'})}={}){
  await loadBindings();
  const source=readFileSync(new URL('../src/app/(identity)/cuenta/kyc-photo-preparation.js',import.meta.url),'utf8')+'\nexport const LocalComponent=KycPhotoPreparationInner;';
  const compiled=await transform(source,{filename:'kyc-photo-preparation.js',jsc:{parser:{syntax:'ecmascript',jsx:true},target:'es2022',transform:{react:{runtime:'automatic'}}},module:{type:'commonjs'}});
- let cursor=0,tree,mounted=false,disposed=false;const hooks=[],effects=[],calls=[],created=[],revoked=[],scheduled=new Map(),cancelled=[],renderer=canvasFixture();let changes=0,nextTimer=0;
+ let cursor=0,tree,mounted=false,disposed=false;const hooks=[],effects=[],calls=[],created=[],revoked=[],scheduled=new Map(),cancelled=[],renderer=canvasFixture(makePixels);let changes=0,nextTimer=0;
  const localVideo={readyState:4,videoWidth:1280,videoHeight:960,srcObject:null};
  const react={useState(initial){const index=cursor++;if(!(index in hooks))hooks[index]=typeof initial==='function'?initial():initial;return[hooks[index],value=>{hooks[index]=typeof value==='function'?value(hooks[index]):value;changes++;}];},useRef(initial){const index=cursor++;if(!(index in hooks))hooks[index]={current:initial};return hooks[index];},useEffect(setup,deps){const index=cursor++,prior=hooks[index];if(!prior||!deps||deps.some((value,at)=>!Object.is(value,prior.deps?.[at])))effects.push(()=>{prior?.cleanup?.();hooks[index]={deps,cleanup:setup()};});}};react.useLayoutEffect=react.useEffect;
  const element=(type,props)=>({type,props:props||{}}),compiledModule={exports:{}},field={verifyPhoto:async()=>({width:320,height:240}),preparePhoto:async file=>({file,width:320,height:240,rotation:0})};
- const require=name=>{if(name==='react')return react;if(name==='react/jsx-runtime')return{jsx:element,jsxs:element,Fragment:'fragment'};if(name==='./field-media-preparation.mjs')return field;if(name==='./kyc-image-quality.mjs')return{inspectKycPhotoQuality:quality,createKycQualityMonitor:options=>createKycQualityMonitor({...options,createCanvas:renderer.createCanvas,schedule:callback=>{scheduled.set(++nextTimer,callback);return nextTimer;},cancel:timer=>{cancelled.push(timer);scheduled.delete(timer);}})};if(name==='./kyc-camera-session.mjs')return{createKycCameraSession:options=>({close(){localVideo.srcObject=null;options.onState({phase:'CLOSED',error:null});},dispose(){localVideo.srcObject=null;},async open(){localVideo.srcObject={synthetic:true};options.onState({phase:'LIVE',error:null});return true;},async capture(){return null;}})};if(name.endsWith('.css'))return new Proxy({},{get:(_target,key)=>key});throw Error('Unexpected component import '+name);};
+ const require=name=>{if(name==='react')return react;if(name==='react/jsx-runtime')return{jsx:element,jsxs:element,Fragment:'fragment'};if(name==='./field-media-preparation.mjs')return field;if(name==='./kyc-image-quality.mjs')return{inspectKycPhotoQuality:quality,createKycQualityMonitor:options=>createKycQualityMonitor({...options,createCanvas:renderer.createCanvas,schedule:callback=>{scheduled.set(++nextTimer,callback);return nextTimer;},cancel:timer=>{cancelled.push(timer);scheduled.delete(timer);}})};if(name==='./kyc-camera-session.mjs')return{createKycCameraSession:options=>({close(){localVideo.srcObject=null;options.onState({phase:'CLOSED',error:null});},dispose(){localVideo.srcObject=null;},async open(){localVideo.srcObject={synthetic:true};options.onState({phase:'LIVE',error:null});return true;},capture})};if(name.endsWith('.css'))return new Proxy({},{get:(_target,key)=>key});throw Error('Unexpected component import '+name);};
  new Function('require','module','exports',compiled.code)(require,compiledModule,compiledModule.exports);
  const render=()=>{cursor=0;tree=compiledModule.exports.LocalComponent({kind:'front',disabled:false,active:true,onChange:(...args)=>{calls.push(args);return true;}});walk(tree,node=>{if(node.type==='video'&&node.props.ref)node.props.ref.current=localVideo;});while(effects.length)effects.shift()();mounted=true;return tree;};
  const walk=(node,visit)=>{if(!node||typeof node!=='object')return;visit(node);for(const child of [node.props?.children].flat(Infinity))walk(child,visit);},find=predicate=>{const found=[];walk(tree,node=>{if(predicate(node))found.push(node);});assert.ok(found.length,'Expected component element');return found[0];};
  const saved={window:globalThis.window,document:globalThis.document,create:URL.createObjectURL,revoke:URL.revokeObjectURL};globalThis.window={addEventListener(){},removeEventListener(){}};globalThis.document={addEventListener(){},removeEventListener(){},hidden:false};URL.createObjectURL=file=>{created.push(file);return 'blob:local-'+created.length;};URL.revokeObjectURL=url=>revoked.push(url);
  const flush=async()=>{for(let step=0;step<8;step++)await Promise.resolve();render();};
- return{render,flush,calls,created,revoked,scheduled,cancelled,renderer,get changes(){return changes;},open(){find(node=>node.type==='button'&&node.props.children==='Usar cámara').props.onClick();},close(){find(node=>node.type==='button'&&node.props.children==='Cerrar cámara').props.onClick();},pick(file){const input=find(node=>node.type==='input'&&node.props.type==='file');input.props.onChange({target:{files:[file],value:'synthetic'}});},review(){find(node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}});render();},use(){return find(node=>node.type==='button'&&node.props.children==='Usar documento revisado').props.onClick();},text(){const values=[];walk(tree,node=>{for(const child of [node.props?.children].flat(Infinity))if(typeof child==='string')values.push(child);});return values.join(' ');},dispose(){if(disposed)return;disposed=true;if(mounted)for(const hook of hooks)hook?.cleanup?.();if(saved.window===undefined)delete globalThis.window;else globalThis.window=saved.window;if(saved.document===undefined)delete globalThis.document;else globalThis.document=saved.document;URL.createObjectURL=saved.create;URL.revokeObjectURL=saved.revoke;}};
+ return{render,flush,find,calls,created,revoked,scheduled,cancelled,renderer,get changes(){return changes;},open(){find(node=>node.type==='button'&&node.props.children==='Usar cámara').props.onClick();},close(){find(node=>node.type==='button'&&node.props.children==='Cerrar cámara').props.onClick();},pick(file){const input=find(node=>node.type==='input'&&node.props.type==='file');input.props.onChange({target:{files:[file],value:'synthetic'}});},review(){find(node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}});render();},use(){return find(node=>node.type==='button'&&node.props.children==='Usar documento revisado').props.onClick();},text(){const values=[];walk(tree,node=>{for(const child of [node.props?.children].flat(Infinity))if(typeof child==='string')values.push(child);});return values.join(' ');},dispose(){if(disposed)return;disposed=true;if(mounted)for(const hook of hooks)hook?.cleanup?.();if(saved.window===undefined)delete globalThis.window;else globalThis.window=saved.window;if(saved.document===undefined)delete globalThis.document;else globalThis.document=saved.document;URL.createObjectURL=saved.create;URL.revokeObjectURL=saved.revoke;}};
 }
 test('the actual component blocks failed local quality before review, preview URL creation or onChange(file)',async()=>{
  const f=await componentFixture({quality:async()=>({ok:false,code:'DARK',message:'La imagen está muy oscura. Buscá luz pareja.'})});try{f.render();const file=new File(['synthetic'],'source.png',{type:'image/png'});f.pick(file);await f.flush();assert.match(f.text(),/muy oscura/);assert.doesNotMatch(f.text(),/Usar documento revisado/);assert.deepEqual(f.created,[]);assert.equal(f.calls.some(([value])=>value instanceof File),false);}finally{f.dispose();}
@@ -131,4 +189,21 @@ test('the actual LIVE effect samples only its visible stream, closes immediately
 });
 test('the local quality module has no transport, persistence, model or telemetry operations',()=>{
  const qualitySource=readFileSync(new URL('../src/app/(identity)/cuenta/kyc-image-quality.mjs',import.meta.url),'utf8');assert.doesNotMatch(qualitySource,/\bfetch\s*\(|XMLHttpRequest|sendBeacon|localStorage|indexedDB|\.toBlob\s*\(|\.toDataURL\s*\(|FaceDetector|https?:\/\//);const component=readFileSync(new URL('../src/app/(identity)/cuenta/kyc-photo-preparation.js',import.meta.url),'utf8');assert.doesNotMatch(component,/data-.*metrics|JSON\.stringify\(.*metrics/);
+});
+test('the camera checkbox defaults off, auto-prepares one preview and still requires review before use',async()=>{
+ const file=new File(['local card'],'card.jpg',{type:'image/jpeg'});
+ let captures=0;
+ const f=await componentFixture({makePixels:cardFrame,capture:async()=>{captures++;return file;}});
+ const tick=()=>{const [id,callback]=f.scheduled.entries().next().value;f.scheduled.delete(id);callback();f.render();};
+ try{
+  f.render();f.open();await f.flush();
+  const choice=f.find(node=>node.type==='input'&&node.props.type==='checkbox');
+  assert.equal(choice.props.checked,false);tick();tick();assert.equal(captures,0);
+  choice.props.onChange({target:{checked:true}});f.render();tick();assert.equal(captures,0);tick();
+  await f.flush();
+  assert.equal(captures,1);assert.equal(f.scheduled.size,0);
+  assert.match(f.text(),/Usar documento revisado/);assert.deepEqual(f.created,[file]);
+  await f.use();assert.equal(f.calls.some(([value])=>value instanceof File),false);
+  f.review();await f.use();assert.equal(f.calls.at(-1)[0],file);
+ }finally{f.dispose();}
 });

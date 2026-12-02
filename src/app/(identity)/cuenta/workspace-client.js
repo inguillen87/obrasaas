@@ -1,6 +1,6 @@
 'use client';
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {Building2,FolderKanban,LoaderCircle,RefreshCw,Check,ArrowUpRight,LockKeyhole} from 'lucide-react';
+import {Bell,Building2,FolderKanban,LoaderCircle,RefreshCw,Check,ArrowUpRight,LockKeyhole} from 'lucide-react';
 import styles from './workspace.module.css';
 import {useWorkspaceRequest} from './workspace-request-lifecycle';
 import {TaskCreatePanel} from './task-create-panel';
@@ -101,6 +101,55 @@ function workspaceIdentityOnlyProject(error,account,projectId){
  if(candidates.length!==1||typeof candidates[0].name!=='string')return null;
  return {scope:account.scope,projectId:candidates[0].id,name:candidates[0].name};
 }
+const identityNotices={
+ PENDING_REVIEW:'Tu presentación está pendiente de revisión.',
+ APPROVED:'Tu identidad está aprobada para esta obra.',
+ REJECTED:'El responsable pidió corregir tu presentación.',
+ PENDING_ACCOUNT_CLAIM:'Vinculá tu presentación con tu cuenta.',
+ RETAKE_FRONT:'Volvé a fotografiar el frente del documento. Tu presentación todavía no se guardó.',
+ RETAKE_BACK:'Volvé a fotografiar el dorso del documento. Tu presentación todavía no se guardó.',
+ RETAKE_SELFIE:'Volvé a tomar la selfie. Tu presentación todavía no se guardó.',
+ UNCONFIRMED:'El envío todavía no tiene confirmación. Consultá el mismo intento.',
+ UNAVAILABLE:'No pudimos consultar el estado de identidad de esta obra.',
+};
+export function workspaceIdentityNotification(value,scope,projectId,epoch,canReview){
+ if(!scope||!projectId||value?.scope!==scope||value.projectId!==projectId||value.observationEpoch!==epoch)return null;
+ if(value.state!=='CONFIRMED'){
+  if(!['UNAVAILABLE','UNCONFIRMED','RETAKE_FRONT','RETAKE_BACK','RETAKE_SELFIE'].includes(value.state))return null;
+  return {state:value.state,ownStatus:null,reviewCount:null,partial:false};
+ }
+ const ownStatus=['PENDING_REVIEW','APPROVED','REJECTED','PENDING_ACCOUNT_CLAIM'].includes(value.ownStatus)?value.ownStatus:null;
+ const reviewCount=canReview&&Number.isSafeInteger(value.reviewCount)&&value.reviewCount>=0&&typeof value.partial==='boolean'?value.reviewCount:null;
+ return {state:'CONFIRMED',ownStatus,reviewCount,partial:reviewCount!==null&&value.partial};
+}
+function IdentityNotificationBell({snapshot,open,onToggle,projectName}){
+ const bell=useRef(null);
+ const own=snapshot?.ownStatus,review=snapshot?.reviewCount,partial=snapshot?.partial;
+ const correction=['RETAKE_FRONT','RETAKE_BACK','RETAKE_SELFIE'].includes(snapshot?.state);
+ const count=(review||0)+(correction||['REJECTED','PENDING_ACCOUNT_CLAIM'].includes(own)?1:0);
+ const close=()=>{onToggle(false);bell.current?.focus();};
+ function openIdentity(event){
+  if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();onToggle(false);revealWorkspaceDestination('participant-title');
+ }
+ return <div className={styles.notificationControl} onKeyDown={event=>{if(open&&event.key==='Escape'){event.preventDefault();close();}}}>
+  <button ref={bell} type="button" className={styles.notificationBell} aria-expanded={open} aria-controls="workspace-identity-notices" aria-label={'Notificaciones de identidad'+(count?', '+(partial?'al menos ':'')+count+' pendientes':'')} onClick={()=>onToggle(!open)}>
+   <Bell size={20} aria-hidden="true"/>{count>0&&<span aria-hidden="true">{count>99?'99+':String(count)+(partial?'+':'')}</span>}
+  </button>
+  <section id="workspace-identity-notices" hidden={!open} className={styles.notificationInbox} aria-labelledby="workspace-identity-notices-title">
+   <div><h3 id="workspace-identity-notices-title">Notificaciones de identidad</h3><button type="button" onClick={close} aria-label="Cerrar notificaciones">×</button></div>
+   <p className={styles.notificationProject}>{projectName}</p>
+   <div role="status" aria-live="polite">{!snapshot?<p>Consultá el estado de tu identidad en esta obra.</p>:<>
+    {snapshot.state!=='CONFIRMED'&&<p>{identityNotices[snapshot.state]}</p>}
+    {own&&<p>{identityNotices[own]}</p>}
+    {review>0&&<p>{partial?'Al menos ':''}{review} {review===1?'presentación pendiente':'presentaciones pendientes'} de tu revisión.</p>}
+    {review===0&&partial&&<p>Quedan fichas por consultar.</p>}
+    {snapshot.state==='CONFIRMED'&&!own&&!(review>0)&&!partial&&<p>Sin avisos de identidad en la última consulta.</p>}
+   </>}</div>
+   <a href="#participant-title" onClick={openIdentity}>{correction?'Corregir fotografía':review>0?'Revisar presentaciones':'Abrir identidad'} <ArrowUpRight size={16} aria-hidden="true"/></a>
+  </section>
+ </div>;
+}
 export function AccountWorkspace({getSessionToken,onGuideObservation,onCompanyContext,onContextPending,initialProjectId='',initialPlanId='',firstProjectRequest=null}={}){
  const transport=useWorkspaceRequest(getSessionToken);
  const request=useCallback((query='',options={})=>requestWorkspace(transport,query,options),[transport]);
@@ -115,6 +164,17 @@ export function AccountWorkspace({getSessionToken,onGuideObservation,onCompanyCo
  const officeSelection=account?.officeReviewOnly===true&&officeProject?.scope===account.scope&&account.projects.some(project=>project.id===officeProject.projectId)?officeProject:null;
  const identitySelection=identityProject&&account&&identityProject.scope===account.scope&&!view&&account.projects.some(project=>project.id===identityProject.projectId)?identityProject:null;
  const [channelSnapshot,setChannelSnapshot]=useState(null),[observationEpoch,setObservationEpoch]=useState(0),onboardingContext=useRef(null);
+ const [identityNotice,setIdentityNotice]=useState(null),[openBellKey,setOpenBellKey]=useState(null);
+ const noticeScope=account?.scope;
+ const noticeProject=!loading&&account&&account.officeReviewOnly!==true&&!guideUnavailable&&(identitySelection?.projectId||(view?.scope===noticeScope&&view?.project.id)||null);
+ const canReviewNotices=Boolean(!identitySelection&&['ADMIN','DIRECTOR'].includes(account?.role));
+ const bellKey=noticeProject?JSON.stringify([noticeScope,noticeProject,observationEpoch,canReviewNotices]):null;
+ const notificationOpen=Boolean(bellKey&&openBellKey===bellKey);
+ const identityObserved=useCallback(value=>{
+  if(!mounted.current||generation.current!==observationEpoch||!bellKey)return;
+  const result=workspaceIdentityNotification(value,noticeScope,noticeProject,observationEpoch,canReviewNotices);
+  if(result)setIdentityNotice({key:bellKey,result});
+ },[bellKey,noticeScope,noticeProject,observationEpoch,canReviewNotices]);
  // A delayed canonical denial can mount own-privacy without an operational view.
  // Readiness only reschedules presentation; operation still requires view.
  const activeSection=useWorkspaceView({role:account?.role,canManageIntegrations:account?.canManageIntegrations,projectAvailable:Boolean(view),privatePresentationAvailable:Boolean(identitySelection)},`${account?.scope||''}:${view?.project.id||''}:${identitySelection?.projectId||''}`);
@@ -474,7 +534,9 @@ export function AccountWorkspace({getSessionToken,onGuideObservation,onCompanyCo
   }catch(error){if(mounted.current&&current===generation.current){if(guideAccessDenied(error))restrictProject(error,attempt.projectId);setNotice(error.message);}}finally{if(mounted.current&&current===generation.current)setSaving(false);}
  }
  return <section className={styles.workspace} aria-labelledby="workspace-title" aria-busy={loading}>
-   <div className={styles.heading}><div><p className={styles.eyebrow}>ESPACIO DE TRABAJO</p><h2 id="workspace-title" tabIndex={-1}>Panel de obra</h2></div><button id="workspace-refresh" type="button" className={styles.refresh} onClick={refresh} disabled={contextLocked||loading} aria-describedby={contextLocked?'workspace-context-lock':undefined}><RefreshCw size={16} aria-hidden="true"/>Actualizar</button></div>
+   <div className={styles.heading}><div><p className={styles.eyebrow}>ESPACIO DE TRABAJO</p><h2 id="workspace-title" tabIndex={-1}>Panel de obra</h2></div><div className={styles.workspaceHeaderActions}>
+    {bellKey&&<IdentityNotificationBell key={bellKey} snapshot={identityNotice?.key===bellKey?identityNotice.result:null} open={notificationOpen} onToggle={open=>setOpenBellKey(open?bellKey:null)} projectName={identitySelection?.name||view?.project.name}/>}
+    <button id="workspace-refresh" type="button" className={styles.refresh} onClick={refresh} disabled={contextLocked||loading} aria-describedby={contextLocked?'workspace-context-lock':undefined}><RefreshCw size={16} aria-hidden="true"/>Actualizar</button></div></div>
   <div role="status" aria-live="polite" className={notice?styles.notice:styles.silent}>{notice}</div>
   {planReadbackMatches&&planReadback.status==='failed'&&<button type="button" disabled={loading||contextLocked} onClick={()=>readRecordedSchedule(planReadback)}>Volver a consultar el cronograma</button>}
   {loading&&<p className={styles.loading}><LoaderCircle size={18} className={styles.spinner} aria-hidden="true"/>Consultando registros autorizados…</p>}
@@ -486,7 +548,7 @@ export function AccountWorkspace({getSessionToken,onGuideObservation,onCompanyCo
    {identityProjectChoice&&<div className={styles.startState} data-identity-project-choice><strong>Elegí la obra para continuar con tu identidad</strong><p>Abrila desde «Obras disponibles». No se elige ninguna obra automáticamente.</p></div>}
    {account.projects.length>0&&!view&&!identitySelection&&!officeSelection&&!loading&&!identityProjectChoice&&<div className={styles.startState}><strong>Abrí una obra para empezar</strong><p>{account.officeReviewOnly===true?'Consultá sólo los eventos de lectura que el administrador seleccionó.':'Consultá el cronograma, registrá el trabajo y accedé a las herramientas disponibles para tu rol.'}</p></div>}
   </>}
-  {identitySelection&&<><section className={styles.startState} aria-labelledby="identity-access-title"><h3 id="identity-access-title">Mi participación en esta obra</h3><p>Presentá tu identidad y consultá tu WhatsApp. El acceso al trabajo depende de la revisión y los permisos asignados.</p><button type="button" disabled={contextLocked||loading} onClick={()=>open(identitySelection.projectId)}>Comprobar habilitación de obra</button></section><nav className={styles.moduleNav} aria-label="Mi participación en la obra"><a href="#participant-title" className={privateSection==='identidad'?styles.primary:undefined} aria-current={privateSection==='identidad'?'page':undefined} onClick={event=>navigatePrivate(event,'participant-title')}>Mi identidad</a><a href="#worker-channel-title" className={privateSection==='mi-whatsapp'?styles.primary:undefined} aria-current={privateSection==='mi-whatsapp'?'page':undefined} onClick={event=>navigatePrivate(event,'worker-channel-title')}>Mi WhatsApp</a></nav><WorkspaceScreen name="identidad" active={privateSection}><ParticipantPanel active={privateSection==='identidad'} key={`identity-only:${identitySelection.scope}:${identitySelection.projectId}`} presentation="own-identity" projectId={identitySelection.projectId} scope={identitySelection.scope} getSessionToken={getSessionToken} onPending={participantPending} onNavigate={value=>{if(mounted.current&&generation.current===observationEpoch&&participantOnboardingNavigationTarget(value,{scope:identitySelection.scope,projectId:identitySelection.projectId,canManageIntegrations:false})==='worker-channel-title')void open(identitySelection.projectId,false,value);}}/></WorkspaceScreen><WorkspaceScreen name="mi-whatsapp" active={privateSection}><OfficeChatSlot active={privateSection==='mi-whatsapp'} role={account.role} key={`office-chat-private:${account.scope}:${identitySelection.projectId}`} projectId={identitySelection.projectId} scope={account.scope} getSessionToken={getSessionToken} onPending={officeChatPending} canManageCompanyChannel={account.role==='ADMIN'||account.canManageIntegrations===true} disabled={loading||saving||identitySelection.scope!==account.scope}/><WorkerChannelPanel key={`identity-channel:${identitySelection.scope}:${identitySelection.projectId}`} presentation="own-privacy" projectId={identitySelection.projectId} scope={identitySelection.scope} getSessionToken={getSessionToken} onPending={channelPending} observationEpoch={observationEpoch}/></WorkspaceScreen></>}
+  {identitySelection&&<><section className={styles.startState} aria-labelledby="identity-access-title"><h3 id="identity-access-title">Mi participación en esta obra</h3><p>Presentá tu identidad y consultá tu WhatsApp. El acceso al trabajo depende de la revisión y los permisos asignados.</p><button type="button" disabled={contextLocked||loading} onClick={()=>open(identitySelection.projectId)}>Comprobar habilitación de obra</button></section><nav className={styles.moduleNav} aria-label="Mi participación en la obra"><a href="#participant-title" className={privateSection==='identidad'?styles.primary:undefined} aria-current={privateSection==='identidad'?'page':undefined} onClick={event=>navigatePrivate(event,'participant-title')}>Mi identidad</a><a href="#worker-channel-title" className={privateSection==='mi-whatsapp'?styles.primary:undefined} aria-current={privateSection==='mi-whatsapp'?'page':undefined} onClick={event=>navigatePrivate(event,'worker-channel-title')}>Mi WhatsApp</a></nav><WorkspaceScreen name="identidad" active={privateSection}><ParticipantPanel active={privateSection==='identidad'} observationEpoch={observationEpoch} onIdentityNotification={identityObserved} identityNotificationOpen={notificationOpen} key={`identity-only:${identitySelection.scope}:${identitySelection.projectId}`} presentation="own-identity" projectId={identitySelection.projectId} scope={identitySelection.scope} getSessionToken={getSessionToken} onPending={participantPending} onNavigate={value=>{if(mounted.current&&generation.current===observationEpoch&&participantOnboardingNavigationTarget(value,{scope:identitySelection.scope,projectId:identitySelection.projectId,canManageIntegrations:false})==='worker-channel-title')void open(identitySelection.projectId,false,value);}}/></WorkspaceScreen><WorkspaceScreen name="mi-whatsapp" active={privateSection}><OfficeChatSlot active={privateSection==='mi-whatsapp'} role={account.role} key={`office-chat-private:${account.scope}:${identitySelection.projectId}`} projectId={identitySelection.projectId} scope={account.scope} getSessionToken={getSessionToken} onPending={officeChatPending} canManageCompanyChannel={account.role==='ADMIN'||account.canManageIntegrations===true} disabled={loading||saving||identitySelection.scope!==account.scope}/><WorkerChannelPanel key={`identity-channel:${identitySelection.scope}:${identitySelection.projectId}`} presentation="own-privacy" projectId={identitySelection.projectId} scope={identitySelection.scope} getSessionToken={getSessionToken} onPending={channelPending} observationEpoch={observationEpoch}/></WorkspaceScreen></>}
   {view&&['inicio','cronograma'].includes(activeSection)&&<WorksiteLiveRefreshStatus refresh={scheduleLive} paused={contextLocked||loading} label="Cronograma" manual={refresh} manualLabel="Consultar cronograma completo"/>}
   {account&&!identitySelection&&!officeSelection&&<div className={styles.workbench}><WorkspaceToolsNavigation projectAvailable={Boolean(view)} activeSection={activeSection} role={account?.role} canManageIntegrations={account?.canManageIntegrations} canImportPlan={view?.canPlanSchedule} pending={modulePending} schedulePending={saving||Boolean(attempt)||Boolean(draft)||creatingTask} scheduleEditing={Boolean(draft)}/><div className={styles.modules}>
   <WorkspaceScreen name="recuperacion" active={activeSection}><h3 id="workspace-recovery-title" className={styles.screenTitle}>Operaciones pendientes</h3>{!identitySelection&&account.officeReviewOnly!==true&&<WorkspaceRecoveryPanel showEmpty key={account.scope} scope={account.scope} projects={account.projects} getSessionToken={getSessionToken} onRecovered={(result,reference)=>{if(reference?.resource==='project-creation'&&projectCreationReceiptOutcome(result,reference)?.state==='RECORDED'){setCreationRecovery(result);projectCreated(result);}else if(reference?.resource==='project-preparation'&&result.scope===reference.scope&&result.projectId===reference.projectId&&['RECORDED','CANCELLED'].includes(result.state)){setPreparationRecovery(result);if(result.state==='RECORDED')projectPrepared(result);}else if(reference?.resource==='plan-import'&&result.scope===reference.scope&&result.projectId===reference.projectId&&result.saved===true&&result.receiptId&&result.action==='APPLY'&&result.draft?.status==='APPLIED')readRecordedSchedule({scope:reference.scope,projectId:reference.projectId,kind:'plan'});else if(reference?.resource==='plan-measurement'&&result.scope===reference.scope&&result.projectId===reference.projectId&&result.saved===true&&result.definitive===true&&result.receiptId&&result.action==='APPLY_MEASUREMENT'&&result.draft?.status==='APPLIED')readRecordedSchedule({scope:reference.scope,projectId:reference.projectId,kind:'plan'});else if(result.created===true&&result.task&&reference?.resource==='task-creation')readRecordedSchedule({scope:reference.scope,projectId:reference.projectId,kind:'task'});else if(result.task)tasksChanged(result.task,reference);}}/>}</WorkspaceScreen>
@@ -514,7 +576,7 @@ export function AccountWorkspace({getSessionToken,onGuideObservation,onCompanyCo
   <WorkspaceScreen name="preparacion" active={activeSection}>{view&&['ADMIN','DIRECTOR'].includes(account?.role)&&<ProjectPreparationPanel key={`project-preparation:${account.scope}:${view.project.id}`} projectId={view.project.id} scope={account.scope} getSessionToken={getSessionToken} onPending={projectPreparationPending} onPrepared={projectPrepared} recovered={preparationRecovery} locked={saving||Boolean(attempt)||Boolean(draft)||creatingTask||planReadbackPending||Object.entries(modulePending).some(([key,value])=>key!=='projectPreparation'&&value)}/> }</WorkspaceScreen>
   <WorkspaceScreen name="nueva-obra" active={activeSection}>{view&&account?.role==='ADMIN'&&<ProjectCreationPanel key={`project-creation:${account.scope}:${view.project.id}`} projectId={view.project.id} scope={account.scope} getSessionToken={getSessionToken} onPending={projectCreationPending} onCreated={projectCreated} recovered={creationRecovery} locked={saving||Boolean(attempt)||Boolean(draft)||creatingTask||planReadbackPending||Object.entries(modulePending).some(([key,value])=>key!=='projectCreation'&&value)}/>}</WorkspaceScreen>
   <WorkspaceScreen name="registros" active={activeSection}>{view&&account?.canManageIntegrations&&<SiteRegisterPanel key={`register:${account.scope}:${view.project.id}`} projectId={view.project.id} scope={account.scope} getSessionToken={getSessionToken} onPending={registerPending}/> }</WorkspaceScreen>
-  <WorkspaceScreen name="identidad" active={activeSection}>{view&&<ParticipantPanel active={activeSection==='identidad'} key={`participants:${account.scope}:${view.project.id}`} projectId={view.project.id} scope={account.scope} getSessionToken={getSessionToken} onPending={participantPending} channelSnapshot={channelSnapshot?.scope===account.scope&&channelSnapshot.projectId===view.project.id&&channelSnapshot.observedGeneration===observationEpoch?channelSnapshot:null} onNavigate={navigateOnboarding}/> }</WorkspaceScreen>
+  <WorkspaceScreen name="identidad" active={activeSection}>{view&&<ParticipantPanel active={activeSection==='identidad'} observationEpoch={observationEpoch} onIdentityNotification={identityObserved} identityNotificationOpen={notificationOpen} key={`participants:${account.scope}:${view.project.id}`} projectId={view.project.id} scope={account.scope} getSessionToken={getSessionToken} onPending={participantPending} channelSnapshot={channelSnapshot?.scope===account.scope&&channelSnapshot.projectId===view.project.id&&channelSnapshot.observedGeneration===observationEpoch?channelSnapshot:null} onNavigate={navigateOnboarding}/> }</WorkspaceScreen>
   <WorkspaceScreen name="mi-whatsapp" active={activeSection}>{view&&<OfficeChatSlot active={activeSection==='mi-whatsapp'} role={account.role} key={`office-chat:${account.scope}:${view.project.id}`} projectId={view.project.id} scope={account.scope} getSessionToken={getSessionToken} onPending={officeChatPending} canManageCompanyChannel={account.role==='ADMIN'||account.canManageIntegrations===true} disabled={loading||saving||view.scope!==account.scope}/>} {view&&<WorkerChannelPanel key={`channel:${account.scope}:${view.project.id}`} projectId={view.project.id} scope={account.scope} getSessionToken={getSessionToken} onPending={channelPending} observationEpoch={observationEpoch} onSnapshot={channelObserved}/> }</WorkspaceScreen>
   <WorkspaceScreen name="numero" active={activeSection}>{view&&account?.role==='ADMIN'&&<OwnCompanyNumberPanel key={`own-company-number:${account.scope}:${view.project.id}`} projectId={view.project.id} scope={account.scope} getSessionToken={getSessionToken} onPending={ownCompanyNumberPending} locked={saving||Boolean(attempt)||Boolean(draft)||creatingTask||planReadbackPending||Object.entries(modulePending).some(([key,value])=>key!=='ownCompanyNumber'&&value)}/> }</WorkspaceScreen>
   <WorkspaceScreen name="plantillas" active={activeSection}>{view&&account?.role==='ADMIN'&&<OwnCompanyTemplatesPanel key={`own-company-templates:${account.scope}:${view.project.id}`} projectId={view.project.id} scope={account.scope} getSessionToken={getSessionToken} onPending={ownCompanyTemplatesPending} locked={saving||Boolean(attempt)||Boolean(draft)||creatingTask||planReadbackPending||Object.entries(modulePending).some(([key,value])=>key!=='ownCompanyTemplates'&&value)}/> }</WorkspaceScreen>

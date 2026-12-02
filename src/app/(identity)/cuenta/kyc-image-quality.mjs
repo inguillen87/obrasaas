@@ -1,5 +1,4 @@
-// Device-local image guidance only. These checks measure exposure and detail;
-// they do not recognize a face, document type, identity, or authenticity.
+// Device-local exposure, detail and framing guidance.
 export const KYC_QUALITY_SAMPLE_LIMIT=640;
 export const KYC_QUALITY_MIN_SHORT_SIDE=320;
 export const KYC_QUALITY_MIN_LONG_SIDE=480;
@@ -48,7 +47,7 @@ export function evaluateKycImageQuality(sample={}, {signal}={}){
  return result('READY',metrics);
 }
 
-function sampleQuality(image,width,height,{signal,createCanvas=()=>document.createElement('canvas')}={}){
+function sampleQuality(image,width,height,{signal,createCanvas=()=>document.createElement('canvas'),onClearFrame}={}){
  checkCancelled(signal);
  if(!dimensions(width,height))return result('UNAVAILABLE');
  if(Math.min(width,height)<KYC_QUALITY_MIN_SHORT_SIDE||Math.max(width,height)<KYC_QUALITY_MIN_LONG_SIDE)return result('RESOLUTION');
@@ -59,7 +58,9 @@ function sampleQuality(image,width,height,{signal,createCanvas=()=>document.crea
   context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(image,0,0,canvas.width,canvas.height);
   checkCancelled(signal);
   const pixels=context.getImageData(0,0,canvas.width,canvas.height);
-  return evaluateKycImageQuality({data:pixels.data,width:canvas.width,height:canvas.height,sourceWidth:width,sourceHeight:height},{signal});
+  const quality=evaluateKycImageQuality({data:pixels.data,width:canvas.width,height:canvas.height,sourceWidth:width,sourceHeight:height},{signal});
+  if(quality.ok)onClearFrame?.({data:pixels.data,width:canvas.width,height:canvas.height});
+  return quality;
  }finally{canvas.width=0;canvas.height=0;}
 }
 
@@ -91,21 +92,159 @@ export async function inspectKycPhotoQuality(file,{signal,decode,createCanvas}={
  finally{image?.close?.();}
 }
 
-// A monitor belongs to one LIVE effect lifetime. It samples only the already
-// visible stream; it never encodes a photograph, stores pixels, or captures it.
-export function createKycQualityMonitor({getVideo,isAllowed=()=>true,onResult=()=>{},createCanvas,schedule=callback=>setTimeout(callback,1000),cancel=timer=>clearTimeout(timer)}={}){
+// Look for four extended, contrasting boundaries with the proportions of a card.
+// Sample across each line so isolated text, short edges and clipped corners do
+// not count as a complete document. A slight tilt is supported in either direction.
+function documentContour({width,height,data}){
+ const luma=(x,y)=>{
+  if(x<0||x>=width-.5||y<0||y>=height-.5)return NaN;
+  const i=4*(Math.round(y)*width+Math.round(x));
+  return (data[i]+2*data[i+1]+data[i+2])/4;
+ };
+ function boundary(vertical,side){
+  const along=vertical?height:width,across=vertical?width:height;
+  const step=Math.max(1,Math.round(across/220)),span=Math.max(2,Math.round(across*.009));
+  function contrast(at,slope,t){
+   const c=at+slope*(t-along/2);
+   return vertical?luma(c-span,t)-luma(c+span,t):luma(t,c-span)-luma(t,c+span);
+  }
+  let best=null;
+  for(let offset=Math.ceil(across*.035);offset<across*.42;offset+=step){
+   const at=side===1?offset:across-1-offset;
+   for(const slope of [-.24,-.18,-.12,-.06,0,.06,.12,.18,.24]){
+    let positive=0,negative=0,strength=0;
+    for(let j=0;j<15;j++){
+     const diff=contrast(at,slope,along*(.36+.28*j/14));
+     if(diff>=20)positive++;else if(diff<=-20)negative++;
+     if(Number.isFinite(diff))strength+=Math.min(80,Math.abs(diff));
+    }
+    const support=Math.max(positive,negative);
+    if(support<13)continue;
+    const score=support+strength/1500-offset/across;
+    if(!best||score>best.score)best={at,slope,score,sign:positive>negative?1:-1,contrast};
+   }
+  }
+  return best;
+ }
+ const left=boundary(true,1),right=boundary(true,-1),top=boundary(false,1),bottom=boundary(false,-1);
+ if(!left||!right||!top||!bottom)return null;
+ const w=right.at-left.at,h=bottom.at-top.at,ratio=Math.max(w,h)/Math.min(w,h);
+ if(ratio<1.32||ratio>2.05||w<width*.30||h<height*.30||Math.abs(left.slope-right.slope)>.14||Math.abs(top.slope-bottom.slope)>.14)return null;
+ function corner(xLine,yLine){
+  const x=(xLine.at+xLine.slope*(yLine.at-height/2-yLine.slope*width/2))/(1-xLine.slope*yLine.slope);
+  return [x,yLine.at+yLine.slope*(x-width/2)];
+ }
+ const tl=corner(left,top),tr=corner(right,top),br=corner(right,bottom),bl=corner(left,bottom);
+ const corners=[tl,tr,br,bl];
+ if(corners.some(([x,y])=>x<width*.027||x>width*.973||y<height*.027||y>height*.973))return null;
+ for(const [line,start,end] of [[left,tl[1],bl[1]],[right,tr[1],br[1]],[top,tl[0],tr[0]],[bottom,bl[0],br[0]]]){
+  let matches=0;
+  for(let j=0;j<21;j++){
+   const t=start+(end-start)*(.035+.93*j/20);
+   if(line.contrast(line.at,line.slope,t)*line.sign>=15)matches++;
+  }
+  if(matches<17)return null;
+ }
+ return corners.flatMap(([x,y])=>[x/width,y/height]);
+}
+
+// A small luminance grid measures frame-to-frame movement. It stays in this
+// monitor only until the next sample, failed check or end of the camera session.
+function motionSample({data,width,height}){
+ const values=[];
+ for(let row=0;row<12;row++)for(let col=0;col<12;col++){
+  const x=Math.floor(width*(.16+.68*(col+.5)/12)),y=Math.floor(height*(.16+.68*(row+.5)/12));
+  const index=4*(y*width+x);
+  values.push((data[index]+2*data[index+1]+data[index+2])/4);
+ }
+ return values;
+}
+const faceHints = {
+ FACE_MISSING:'Mirá a la cámara y ubicá tu rostro dentro de la guía.',
+ FACE_MULTIPLE:'Se ve más de un rostro. Dejá sólo el tuyo en el cuadro.',
+ FACE_CENTER:'Movete hasta que tu rostro quede en el centro.',
+ FACE_FAR:'Acercate un poco a la cámara.',
+ FACE_NEAR:'Alejate un poco para que se vea tu cara completa.',
+ FACE_READY:'Tu rostro está centrado. Podés tomar la selfie.',
+ FACE_LOADING:'Preparando la guía de encuadre en este dispositivo…',
+ FACE_UNAVAILABLE:'La guía de rostro está disponible sólo con algunos dispositivos o conexiones. Centrá la cara en el óvalo y tomá la selfie.',
+};
+export function createKycQualityMonitor({kind,getVideo,isAllowed=()=>true,onResult=()=>{},onStable,createCanvas,schedule=callback=>setTimeout(callback,1000),cancel=timer=>clearTimeout(timer),createWorker=()=>new Worker('/kyc/face-guide/worker.js')}={}){
  let timer=null,disposed=false,started=false;
+ let worker=null,modelReady=false,busy=false,clearFrame=false,hint='FACE_LOADING',lastProgress=0,sequence=0,pendingSequence=0;
+ let previous=null,pendingMotion=null,lastVideoTime=null,captured=false,automatic=false;
+ function setAutomatic(enabled){
+  automatic=Boolean(enabled&&onStable);previous=null;pendingMotion=null;captured=false;sequence++;
+ }
+ function recordStable(motion,corners=[]){
+  if(!automatic||!motion||captured||!allowed())return;
+  const now=Date.now();
+  if(previous&&now-previous.time<2500&&corners.every((v,i)=>Math.abs(v-previous.corners[i])<.025)){
+   const difference=motion.reduce((sum,v,i)=>sum+Math.abs(v-previous.motion[i]),0)/motion.length;
+   if(difference<8){captured=true;previous=null;onStable();return;}
+  }
+  previous={motion,corners,time:now};
+ }
  const allowed=()=>!disposed&&isAllowed();
+ const publishHint=()=>onResult({ok:hint==='FACE_READY',code:hint,message:faceHints[hint]});
+ function stopWorker(){worker?.terminate();worker=null;}
+ function unavailable(){
+  stopWorker();previous=null;pendingMotion=null;hint='FACE_UNAVAILABLE';
+  if(clearFrame&&allowed())publishHint();
+ }
+ function startWorker(){
+  try{
+   worker=createWorker();lastProgress=Date.now();
+   worker.onerror=unavailable;
+   worker.onmessage=({data})=>{
+    if(!worker||!allowed())return;
+    if(data==='MODEL_READY'){modelReady=true;return;}
+    busy=false;
+    if(!Object.hasOwn(faceHints,data)||data==='FACE_UNAVAILABLE'){unavailable();return;}
+    if(!clearFrame||pendingSequence!==sequence||Date.now()-lastProgress>2000){previous=null;pendingMotion=null;return;}
+    hint=data;publishHint();
+    if(hint==='FACE_READY')recordStable(pendingMotion);else previous=null;
+    pendingMotion=null;
+   };
+  }catch{unavailable();}
+ }
+ function sendFrame(frame){
+  if(!worker||!modelReady||busy||!allowed())return;
+  busy=true;pendingSequence=sequence;lastProgress=Date.now();
+  pendingMotion=automatic?motionSample(frame):null;
+  try{worker.postMessage(frame,[frame.data.buffer]);}catch{unavailable();}
+ }
  function tick(){
   timer=null;if(!allowed())return;
   const video=getVideo?.();
-  if(video?.readyState>=2){
-   let quality;try{quality=sampleQuality(video,video.videoWidth,video.videoHeight,{createCanvas});}catch{quality=result('UNAVAILABLE');}
-   if(allowed())onResult(quality);
-  }
+  if(video?.readyState>=2&&(!Number.isFinite(video.currentTime)||video.currentTime!==lastVideoTime)){
+   lastVideoTime=video.currentTime;
+   let quality,documentFrame;
+   const isDocument=kind==='front'||kind==='back';
+   try{
+    quality=sampleQuality(video,video.videoWidth,video.videoHeight,{createCanvas,onClearFrame:frame=>{
+     if(kind==='selfie')sendFrame(frame);
+     if(isDocument){
+      const corners=documentContour(frame);
+      documentFrame={corners,motion:corners&&automatic?motionSample(frame):null};
+     }
+    }});
+   }catch{quality=result('UNAVAILABLE');}
+   clearFrame=quality.ok;
+   if(!clearFrame){sequence++;previous=null;if(worker)hint='FACE_LOADING';}
+   if(worker&&(!modelReady||busy)&&Date.now()-lastProgress>10000)unavailable();
+   if(allowed()){
+    if(kind==='selfie'&&clearFrame)publishHint();
+    else if(documentFrame){
+     const {corners,motion}=documentFrame;
+     onResult({ok:Boolean(corners),code:corners?'DOCUMENT_READY':'DOCUMENT_EDGES',message:corners?'Se ven los cuatro bordes. Mantené el documento quieto.':'Luz y nitidez adecuadas. Centrá el documento con sus cuatro bordes sobre un fondo que contraste.'});
+     if(corners)recordStable(motion,corners);else previous=null;
+    }else onResult(quality);
+   }
+  }else{previous=null;sequence++;}
   if(allowed())timer=schedule(tick);
  }
- function start(){if(started||!allowed())return;started=true;timer=schedule(tick);}
- function dispose(){disposed=true;if(timer!==null)cancel(timer);timer=null;}
- return Object.freeze({start,dispose});
+ function start(){if(started||!allowed())return;started=true;if(kind==='selfie')startWorker();timer=schedule(tick);}
+ function dispose(){disposed=true;previous=null;pendingMotion=null;stopWorker();if(timer!==null)cancel(timer);timer=null;}
+ return Object.freeze({start,dispose,setAutomatic});
 }

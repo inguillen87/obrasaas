@@ -63,7 +63,7 @@ export function ParticipantKycCapture({active=true,step,onStep,captureRetakes={}
   </div>
   <div hidden={step!==2}>
    <div className={styles.actions}><button type="button" disabled={locked} onClick={()=>onStep(1)}>Volver al dorso</button></div>
-   {!value.selfie&&<p><strong>Falta tu selfie.</strong> Tomá o elegí una foto de tu rostro. Después confirmala con «Usar fotografía revisada».</p>}
+   {!value.selfie&&<p><strong>Falta tu selfie.</strong> Abrí la cámara y tomá la foto ahora. Después confirmala con «Usar fotografía revisada».</p>}
    <KycPhotoPreparation key={'selfie:'+(captureRetakes.selfie||0)} kind="selfie" active={active&&step===2} disabled={locked} onChange={(file,options)=>onFile('selfie',file,options)}/>
    <div className={styles.checklist} aria-label="Imágenes preparadas"><span>{value.front?'✓':'○'} Frente</span><span>{value.backConsent===true?(value.back?'✓ Dorso':'○ Dorso'):'Dorso omitido'}</span><span>{value.selfie?'✓':'○'} Selfie</span></div>
    <p className={styles.note}>Tu presentación queda en «Equipo e identidad» de esta obra. Otra persona con permisos de administración o dirección revisa las fotos y decide. Al enviar comprobamos el encuadre y la calidad antes de guardar las fotos. «Enviar para verificar» autoriza comparar el rostro del documento con tu selfie. También podés enviarlas sin comparación facial. Esto no habilita el acceso automáticamente.</p>
