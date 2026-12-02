@@ -95,7 +95,15 @@ test('COMPANY gains only the new server module while every historical native mat
   assert.equal(sha(currentText), planBudgetCurrentSourcePin(contract, {path: file, sha256: row.currentSha256}), file);
   assert.equal(sha(pilotPriorText(contract, file, currentText)), row.currentSha256, file);
  }
- for(const file of kycNativeAdditions){const row=contract.planBudgetCurrentRevision.ownRuntimeDiagnosticAdvance.sourceChanges.find(value=>value.path===file);assert.equal(row.status,'ADDED');assert.equal(row.previousSha256,null);assert.equal(row.previousBytes,0);assert.equal(sha(read(file).toString('utf8').replaceAll('\r\n','\n')),row.currentSha256);}
+ for (const file of kycNativeAdditions) {
+  const row = contract.planBudgetCurrentRevision.ownRuntimeDiagnosticAdvance.sourceChanges.find(value=>value.path===file);
+  assert.equal(row.status, 'ADDED');
+  assert.equal(row.previousSha256, null);
+  assert.equal(row.previousBytes, 0);
+  const checkout = read(file).toString('utf8').replaceAll('\r\n', '\n');
+  const historicalText = pilotPriorText(contract, file, checkout);
+  assert.equal(sha(historicalText), row.currentSha256, file);
+ }
  const missingKycFile='scripts/lib/synthetic-capture-quality.mjs';assert.throws(()=>whatsappFieldCompanyNativeSourceFiles(file=>file===missingKycFile?null:read(file),scan('src/lib').sort()),error=>error?.code==='WHATSAPP_FIELD_CONTINUITY_CURRENT_CI_LINEAGE_REJECTED'&&error.message==='Actual current COMPANY source required: '+missingKycFile);
  const actualCompany=restorePlanBudgetSourceSet(contract,'PG_COMPANY_KYC',budgetCompany);assert.deepEqual(ownBaseCompany,[...actualCompany,'src/lib/plan-budget-source.mjs'].sort());assert.deepEqual(restoreWorksiteLiveHoursSourceSet(contract,'PG_COMPANY_KYC',actualCompany),company);assert.equal(actualCompany.length,237);assert.deepEqual(actualCompany,[...company,'src/lib/field-hours-report.mjs'].sort());assert.equal(JSON.stringify(budgetCompany),currentBefore);
  for(const changed of [families.COMPANY.sourceFiles.slice(1),[...families.COMPANY.sourceFiles,families.COMPANY.sourceFiles[0]],company])denied(()=>existingApiPlanCurrentNativeSourceFiles(contract,'COMPANY',changed));

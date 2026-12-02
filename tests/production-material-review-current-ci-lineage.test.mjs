@@ -61,7 +61,15 @@ test('materials revision restores the whole published predecessor and preserves 
  // Keep the exact Git67 native/UI graph as a historical stage; collect current sources unchanged above.
  const pilotPreviousPreanalysisFiles=restorePilotCompletionPreviousSourceSet(actual,actualProof.kind,actualProof.sourceFiles);
  assert.equal(ownBaseProof.sourceFiles.length,246);assert.equal(git67Preanalysis.length,250);assert.equal(sha(JSON.stringify(git67Preanalysis)),'aec1cd0f5025cd6c713b096b1acc8d993e4a2c680a20b16fb050de528497f3ab');const beforeFixtureFullCi=[...git67Preanalysis,...captureNativeAdditions].sort(),nativeFixtureAdditions=["scripts/lib/synthetic-capture-quality.mjs","tests/fixtures/meta-kyc-challenge-legacy-v2.mjs"];assert.equal(beforeFixtureFullCi.length,257);assert.equal(sha(JSON.stringify(beforeFixtureFullCi)),'29c7e008e61ee1d85710b0307f80da2067a1e842611e9251538025703ae7bb60');assert.deepEqual(pilotPreviousPreanalysisFiles,[...beforeFixtureFullCi,...nativeFixtureAdditions].sort());assert.equal(pilotPreviousPreanalysisFiles.length,259);assert.equal(sha(JSON.stringify(pilotPreviousPreanalysisFiles)),'f76fdba0dd2f2fbe04bbad39a1c5a76e67ce1b670b4addee5dbed3198fa7a5c3');
- for(const file of nativeFixtureAdditions){const row=actual.planBudgetCurrentRevision.ownRuntimeDiagnosticAdvance.sourceChanges.find(row=>row.path===file);assert.equal(row.status,'ADDED');assert.equal(row.previousSha256,null);assert.equal(row.previousBytes,0);assert.equal(sha(read(file).toString('utf8').replaceAll('\r\n','\n')),row.currentSha256);}
+ for (const file of nativeFixtureAdditions) {
+  const row = actual.planBudgetCurrentRevision.ownRuntimeDiagnosticAdvance.sourceChanges.find(row=>row.path===file);
+  assert.equal(row.status, 'ADDED');
+  assert.equal(row.previousSha256, null);
+  assert.equal(row.previousBytes, 0);
+  const checkout = read(file).toString('utf8').replaceAll('\r\n', '\n');
+  const historicalText = restorePilotCompletionPreviousSourceText(actual, file, checkout);
+  assert.equal(sha(historicalText), row.currentSha256, file);
+ }
  for(const file of captureNativeAdditions){
   const row=actual.planBudgetCurrentRevision.ownRuntimeDiagnosticAdvance.sourceChanges.find(row=>row.path===file);
   assert.equal(row.status,'ADDED');assert.equal(row.previousSha256,null);assert.equal(row.previousBytes,0);
