@@ -86,7 +86,15 @@ test('COMPANY gains only the new server module while every historical native mat
  // Git67 retains its exact241 sources; the actual current emitter adds only the eight KYC dependencies.
  assert.equal(ownBaseCompany.length,238);assert.equal(git67Company.length,241);assert.equal(sha(JSON.stringify(git67Company)),'7098650c879371079699ad1080a85248c58cce1e57db88de0da007ecbd2cbe10');
  assert.deepEqual(budgetCompany,actualSpec.sourceFiles);const pilotPreviousCompany=restorePilotCompletionPreviousSourceSet(contract,'PG_COMPANY_KYC',budgetCompany);assert.deepEqual(pilotPreviousCompany,[...git67Company,...kycNativeAdditions].sort());assert.equal(pilotPreviousCompany.length,249);assert.equal(sha(JSON.stringify(pilotPreviousCompany)),'39b19d0d4c70a203aef3c7343d231f05a8db9190a413786ce151105356d00f25');
- for(const file of ownNativeAdditions){const row=contract.planBudgetCurrentRevision.ownRuntimeDiagnosticAdvance.sourceChanges.find(row=>row.path===file);assert.equal(row.status,'ADDED');assert.equal(row.previousSha256,null);assert.equal(row.previousBytes,0);assert.equal(sha(read(file).toString('utf8').replaceAll('\r\n','\n')),row.currentSha256);}
+ for (const file of ownNativeAdditions) {
+  const row = contract.planBudgetCurrentRevision.ownRuntimeDiagnosticAdvance.sourceChanges.find(change => change.path === file);
+  assert.equal(row.status, 'ADDED');
+  assert.equal(row.previousSha256, null);
+  assert.equal(row.previousBytes, 0);
+  const currentText = read(file).toString('utf8').replaceAll('\r\n', '\n');
+  assert.equal(sha(currentText), planBudgetCurrentSourcePin(contract, {path: file, sha256: row.currentSha256}), file);
+  assert.equal(sha(pilotPriorText(contract, file, currentText)), row.currentSha256, file);
+ }
  for(const file of kycNativeAdditions){const row=contract.planBudgetCurrentRevision.ownRuntimeDiagnosticAdvance.sourceChanges.find(value=>value.path===file);assert.equal(row.status,'ADDED');assert.equal(row.previousSha256,null);assert.equal(row.previousBytes,0);assert.equal(sha(read(file).toString('utf8').replaceAll('\r\n','\n')),row.currentSha256);}
  const missingKycFile='scripts/lib/synthetic-capture-quality.mjs';assert.throws(()=>whatsappFieldCompanyNativeSourceFiles(file=>file===missingKycFile?null:read(file),scan('src/lib').sort()),error=>error?.code==='WHATSAPP_FIELD_CONTINUITY_CURRENT_CI_LINEAGE_REJECTED'&&error.message==='Actual current COMPANY source required: '+missingKycFile);
  const actualCompany=restorePlanBudgetSourceSet(contract,'PG_COMPANY_KYC',budgetCompany);assert.deepEqual(ownBaseCompany,[...actualCompany,'src/lib/plan-budget-source.mjs'].sort());assert.deepEqual(restoreWorksiteLiveHoursSourceSet(contract,'PG_COMPANY_KYC',actualCompany),company);assert.equal(actualCompany.length,237);assert.deepEqual(actualCompany,[...company,'src/lib/field-hours-report.mjs'].sort());assert.equal(JSON.stringify(budgetCompany),currentBefore);
