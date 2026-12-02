@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {NextRequest,NextResponse} from 'next/server.js';
 import {generateKeyPair,exportJWK,createLocalJWKSet,SignJWT} from 'jose';
 import {authorizeLegacyService,legacyBoundaryKind,privateLegacyHeaders,unauthorizedLegacyResponse} from '../src/lib/legacy-access-boundary.js';
-import {identityRoute,IDENTITY_ORIGIN,IDENTITY_ISSUER,IDENTITY_PUBLIC_KEY,IDENTITY_INSTANCE} from '../src/lib/production-identity-config.mjs';
+import {identityRoute,selfieHandoffRoute,IDENTITY_ORIGIN,IDENTITY_ISSUER,IDENTITY_PUBLIC_KEY,IDENTITY_INSTANCE} from '../src/lib/production-identity-config.mjs';
 import {companySubscriptionRoute} from '../src/lib/company-subscription-routing.mjs';
 import {createSessionVerifier} from '../src/lib/verified-session.mjs';
 import {createConsumptionEvidenceHandler} from '../src/lib/consumption-evidence-http.mjs';
@@ -19,7 +19,7 @@ const environment={NEXT_PUBLIC_APP_URL:IDENTITY_ORIGIN,NEXT_PUBLIC_CLERK_PUBLISH
 const exact='/api/identity/consumption-evidence',query=new URLSearchParams({projectId:'project-a',scope:'a'.repeat(64),workerId:'worker-a',sectorId:'sector-a',taskId:''}).toString();
 async function fixture({authenticated=true,denied=false}={}){
  const calls={legacy:0,verify:0,read:0},productionWorkspace={synthetic:true};
- const context={URL,NextResponse,identityRoute,IDENTITY_ORIGIN,companySubscriptionRoute,legacyBoundaryKind,privateLegacyHeaders,unauthorizedLegacyResponse,process:{env:{VERCEL_ENV:'production'}},authorizeLegacyService:request=>{calls.legacy++;return authorizeLegacyService(request,{});}};
+ const context={URL,Response,NextResponse,identityRoute,selfieHandoffRoute,IDENTITY_ORIGIN,companySubscriptionRoute,legacyBoundaryKind,privateLegacyHeaders,unauthorizedLegacyResponse,process:{env:{VERCEL_ENV:'production'}},authorizeLegacyService:request=>{calls.legacy++;return authorizeLegacyService(request,{});}};
  vm.runInNewContext(script(proxySource)+'\nglobalThis.entrypoint=proxy;',context);const proxy=context.entrypoint;
  const route={createConsumptionEvidenceHandler,productionWorkspace,verifyWorkspaceSession:headers=>{calls.verify++;return verify(headers,environment);},createConsumptionEvidenceCatalog:options=>{assert.equal(options.workspace,productionWorkspace);return {read:async(session,input)=>{calls.read++;assert.equal(session.userId,'user_Evidence');assert.equal(input.projectId,'project-a');if(denied)throw new WorkspaceError('WORKSPACE_PROJECT_UNAVAILABLE',403);return {scope:input.scope,entries:[],evidence:[]};}};}};
  vm.runInNewContext(script(routeSource)+'\nglobalThis.entrypoint=GET;',route);

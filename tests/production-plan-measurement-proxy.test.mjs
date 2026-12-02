@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {NextRequest,NextResponse} from 'next/server.js';
 import {generateKeyPair,exportJWK,createLocalJWKSet,SignJWT} from 'jose';
 import {authorizeLegacyService,legacyBoundaryKind,privateLegacyHeaders,unauthorizedLegacyResponse} from '../src/lib/legacy-access-boundary.js';
-import {identityRoute,IDENTITY_ORIGIN,IDENTITY_ISSUER,IDENTITY_PUBLIC_KEY,IDENTITY_INSTANCE} from '../src/lib/production-identity-config.mjs';
+import {identityRoute,selfieHandoffRoute,IDENTITY_ORIGIN,IDENTITY_ISSUER,IDENTITY_PUBLIC_KEY,IDENTITY_INSTANCE} from '../src/lib/production-identity-config.mjs';
 import {companySubscriptionRoute} from '../src/lib/company-subscription-routing.mjs';
 import {createSessionVerifier} from '../src/lib/verified-session.mjs';
 import {createPlanMeasurementHandlers} from '../src/lib/plan-measurement-http.mjs';
@@ -23,7 +23,7 @@ const now=new Date('2026-10-14T01:00:00Z'),epoch=now.getTime()/1000,keys=await g
 const jwk={...await exportJWK(keys.publicKey),kid:'synthetic-measurement-proxy',alg:'RS256',use:'sig'};
 const verify=createSessionVerifier(createLocalJWKSet({keys:[jwk]}),{now:()=>now,includeOrganization:true});
 const environment={NEXT_PUBLIC_APP_URL:IDENTITY_ORIGIN,NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:IDENTITY_PUBLIC_KEY,CLERK_EXPECTED_INSTANCE_ID:IDENTITY_INSTANCE,CLERK_AUTHORIZED_PARTIES:IDENTITY_ORIGIN};
-function proxyRuntime(calls,source){const context={URL,NextResponse,identityRoute,IDENTITY_ORIGIN,companySubscriptionRoute,legacyBoundaryKind,privateLegacyHeaders,unauthorizedLegacyResponse,process:{env:{VERCEL_ENV:'production'}},authorizeLegacyService:request=>{calls.legacy++;return authorizeLegacyService(request,{});}};vm.runInNewContext(executable(source)+'\nglobalThis.entrypoint=proxy;',context,{filename:'src/proxy.js'});return context.entrypoint;}
+function proxyRuntime(calls,source){const context={URL,Response,NextResponse,identityRoute,selfieHandoffRoute,IDENTITY_ORIGIN,companySubscriptionRoute,legacyBoundaryKind,privateLegacyHeaders,unauthorizedLegacyResponse,process:{env:{VERCEL_ENV:'production'}},authorizeLegacyService:request=>{calls.legacy++;return authorizeLegacyService(request,{});}};vm.runInNewContext(executable(source)+'\nglobalThis.entrypoint=proxy;',context,{filename:'src/proxy.js'});return context.entrypoint;}
 async function fixture({authenticated=true,role='ADMIN',cookie=false,source=proxySource}={}){
  const h=measurementStoreHarness();h.setRole(role);const calls={legacy:0,handler:0,verify:0};
  const context={createPlanMeasurementHandlers,productionPlanMeasurement:h.measurements,verifyWorkspaceSession:headers=>{calls.verify++;return verify(headers,environment);}};

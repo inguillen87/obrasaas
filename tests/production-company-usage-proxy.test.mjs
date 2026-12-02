@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {NextRequest,NextResponse} from 'next/server.js';
 import {generateKeyPair,exportJWK,createLocalJWKSet,SignJWT} from 'jose';
 import {authorizeLegacyService,legacyBoundaryKind,privateLegacyHeaders,unauthorizedLegacyResponse} from '../src/lib/legacy-access-boundary.js';
-import {identityRoute,IDENTITY_ORIGIN,IDENTITY_ISSUER,IDENTITY_PUBLIC_KEY,IDENTITY_INSTANCE} from '../src/lib/production-identity-config.mjs';
+import {identityRoute,selfieHandoffRoute,IDENTITY_ORIGIN,IDENTITY_ISSUER,IDENTITY_PUBLIC_KEY,IDENTITY_INSTANCE} from '../src/lib/production-identity-config.mjs';
 import {companySubscriptionRoute} from '../src/lib/company-subscription-routing.mjs';
 import {createSessionVerifier} from '../src/lib/verified-session.mjs';
 import {scopeStamp} from '../src/lib/workspace-policy.mjs';
@@ -27,7 +27,7 @@ const identityEnvironment=Object.freeze({NEXT_PUBLIC_APP_URL:IDENTITY_ORIGIN,NEX
 const path='/api/identity/company-usage';
 
 function proxyRuntime(calls,{production=true}={}){
- const context={URL,NextResponse,identityRoute,IDENTITY_ORIGIN,companySubscriptionRoute,legacyBoundaryKind,privateLegacyHeaders,unauthorizedLegacyResponse,
+ const context={URL,Response,NextResponse,identityRoute,selfieHandoffRoute,IDENTITY_ORIGIN,companySubscriptionRoute,legacyBoundaryKind,privateLegacyHeaders,unauthorizedLegacyResponse,
   process:{env:{VERCEL_ENV:production?'production':'development'}},
   authorizeLegacyService:request=>{calls.legacy++;return authorizeLegacyService(request,{});}};
  vm.runInNewContext(script(proxySource)+'\nglobalThis.entrypoint=proxy;',context,{filename:'src/proxy.js'});
