@@ -31,9 +31,9 @@ for(const index of [0,1])test('registered participant chooses guidance '+index+'
   const returnPath=new URL(identityAccountReturnPath(link.searchParams),link.origin);
   assert.equal(returnPath.searchParams.get('obra'),f.target.id);
   assert.equal(returnPath.searchParams.get('seccion'),'identidad');
-  assert.match(result.reply.body,/mensaje IDENTIDAD vigente/);
-  assert.match(result.reply.body,/Esperá las indicaciones antes de enviar documentos/);
-  assert.match(result.reply.body,/no habilita permisos/);
+  assert.doesNotMatch(result.reply.body,/mensaje IDENTIDAD|pedile al responsable/i);
+  assert.match(result.reply.body,/Las fotos se cargan en tu cuenta/);
+  assert.doesNotMatch(result.reply.body,/identidad (?:verificada|aprobada)|permisos habilitados/i);
  }
  const sends=f.controls.sends;
  assert.deepEqual(await f.bridge.execute(context),result);

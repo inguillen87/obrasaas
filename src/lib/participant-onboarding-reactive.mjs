@@ -158,7 +158,11 @@ export function reactiveParticipantStatusReply(status,recordedReply=null,project
  const generic={type:'text',body:reactiveKycStatusReplies[status]};
  if(!['PENDING_REVIEW','REJECTED'].includes(status)||!workspaceId(projectId)||recordedDigest===digest(generic))return generic;
  const link=participantIdentityUrl(projectId);
- if(status==='REJECTED')return {type:'text',body:'Te pidieron corregir tu presentación de identidad. Ingresá con tu cuenta para consultar el motivo y volver a presentar tus fotos:\n'+link+'\n\nSi preferís hacerlo por WhatsApp, pedile un código nuevo al responsable.'};
+ if(status==='REJECTED'){
+  const body='Te pidieron corregir tu presentación de identidad. Ingresá con tu cuenta para consultar el motivo y volver a presentar tus fotos:\n'+link;
+  const historical={type:'text',body:body+'\n\nSi preferís hacerlo por WhatsApp, pedile un código nuevo al responsable.'};
+  return recordedDigest===digest(historical)?historical:{type:'text',body};
+ }
  return {type:'text',body:'Tu presentación está completa y pendiente de revisión independiente. Consultá el estado de tu obra:\n'+link+'\n\nTodavía no habilita actividad por WhatsApp.'};
 }
 const reactiveStatusFences=new WeakMap();
@@ -236,17 +240,14 @@ async function planReactiveParticipantStatus(client,r,pref,{environment}){
  return {state:r.state,reactiveKycStatus:proof,reply:reactiveParticipantStatusReply(a.status,null,a.project.id)};
 }
 
-function accountAcceptancePlan(r){return {state:r.state,reply:{type:'text',body:'Antes de presentar tu identidad, aceptá la invitación recibida por correo e ingresá con esa misma cuenta en https://obrasaas.com/cuenta. Después volvé a escribir HOLA. No envíes fotos ni documentos desde este paso.'}};}
-
-function offer(authority,r){
- const expiresAt=new Date(authority.reactiveExpiresAt).toISOString();
- const proof={version:1,kind:'PRESENT_IDENTITY',eventId:r.event.id,applicationId:r.anchor.id,nonce:randomBytes(20).toString('hex'),expiresAt,intent:participantOnboardingIntent(authority.worker.metadata.participant.onboardingDelivery),authorityDigest:authority.authorityDigest,admissionReceiptId:r.state.admission.receiptId};
- const acceptance=authority.worker.metadata.participant.status==='ACTIVE'?'Tu cuenta ya está vinculada;':'Aceptá también la invitación recibida por correo;';
- return {state:{...r.state,reactiveOnboarding:proof},reactiveOnboarding:proof,reply:{type:'interactive',body:'Tu ficha está registrada. Podés enviar tu documento y una selfie nueva desde este chat. Te pediremos autorización antes de recibirlos. '+acceptance+' la empresa debe revisar tu identidad para habilitarte.',button:'Continuar',sections:[{title:'Alta en la empresa',rows:[{id:'intake-kyc:'+proof.nonce,title:'Presentar identidad'}]}]}};
+function privateIdentityPlan(r,authority){
+ const invited=authority.worker.metadata.participant.status==='INVITED';
+ const guidance=invited?'Primero aceptá la invitación que recibiste por correo. Después abrí Identidad con esa misma cuenta:':'Tu cuenta está vinculada. Abrí Identidad para presentar tus fotos o consultar su estado:';
+ return {state:r.state,reply:{type:'text',body:guidance+'\n'+participantIdentityUrl(authority.project.id)+'\n\nLas fotos se cargan en privado en tu cuenta. La empresa revisa la presentación.'}};
 }
 
-// The two buttons are reactive replies to signed customer messages. No
-// template, account acceptance, grant, activation or KYC decision is produced.
+// Fresh greetings link to the private workspace. A previously delivered
+// identity offer still needs its original scope, nonce and confirmation.
 export async function planReactiveOnboarding(client,r,pref,{environment=process.env,promptConfirmed=false}={}){
  const choice=r.payload.value.interactive?.list_reply?.id||r.payload.value.interactive?.button_reply?.id;
  const previous=r.state?.reactiveOnboarding;
@@ -256,9 +257,12 @@ export async function planReactiveOnboarding(client,r,pref,{environment=process.
  if(previous?.kind==='KYC_START')return null;
  if(!choice?.startsWith('intake-kyc:')&&!['HOLA','ESTADO','MENU','MENÚ'].includes(text))return null;
  const authority=await reactiveOnboardingAuthority(client,r,pref,{environment});
- if(!choice?.startsWith('intake-kyc:')){if(authority.worker.metadata.participant.status==='INVITED'){if(Object.hasOwn(r.payload.value,'context'))fail();return accountAcceptancePlan(r);}return offer(authority,r);}
+ if(!choice?.startsWith('intake-kyc:')){
+  if(authority.worker.metadata.participant.status==='INVITED'&&Object.hasOwn(r.payload.value,'context'))fail();
+  return privateIdentityPlan(r,authority);
+ }
  if(!promptConfirmed||previous?.kind!=='PRESENT_IDENTITY'||choice!=='intake-kyc:'+previous.nonce||previous.eventId!==r.state.lastEventId||previous.applicationId!==r.anchor.id||previous.authorityDigest!==authority.authorityDigest||durableDigest(previous.intent)!==durableDigest(pref.intent)||!Number.isFinite(Date.parse(previous.expiresAt))||Date.parse(previous.expiresAt)<=authority.now.getTime())fail();
- if(authority.worker.metadata.participant.status==='INVITED')return accountAcceptancePlan(r);
+ if(authority.worker.metadata.participant.status==='INVITED')return privateIdentityPlan(r,authority);
  const operationId=metaKycOperationId(r.event.id),prepared=await prepareMetaKycChallenge(client,authority.member,authority.project,{workerId:authority.worker.id,revision:authority.worker.revision,operationId},{environment});
  if(!prepared.code||prepared.codeUnavailable||!metaKycChallengeDigest(prepared.code))fail();
  const exteriorId=participantReceiptId(authority.member.actorId,authority.project.id,operationId),handoffId='reactive_onboarding_'+digest(['reactive-onboarding-v1',r.event.id]);

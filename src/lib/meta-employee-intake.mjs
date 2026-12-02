@@ -286,12 +286,12 @@ function freshDraftText(r,previous,environment){
  if(!prepared||typeof prepared!=='object'||Array.isArray(prepared)||digest(prepared)!==p.requestDigest)fail('EMPLOYEE_INTAKE_INTEGRITY');
  return prepared.version===1&&prepared.eventId===r.state.lastEventId&&prepared.channelPurpose==='EMPLOYEE_INTAKE'&&prepared.applicationId===r.anchor.id&&prepared.organizationId===r.connection.organizationId&&prepared.channelId===r.connection.id&&prepared.to===message.from;
 }
-export function createEmployeeIntakeBridge({connect,environment=process.env,resolveAuthority=resolveEmployeeIntakeAuthority}){
+export function createEmployeeIntakeBridge({connect,environment=process.env,resolveAuthority=resolveEmployeeIntakeAuthority,planReactive=planReactiveOnboarding}){
  return {async execute(request){return customerJobTransaction(connect,async client=>{
   const r=await resolveAuthority(client,request,{environment});if(!r)return null;if(r.recorded)return r.recorded;
   let promptConfirmed=false,draftTextConfirmed=false;
   if(r.state){const previous=(await client.query(`SELECT id,payload,outcome FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 AND provider='meta-customer-outbound-v1'`,[customerOutboundId(r.state.lastEventId),r.project.id])).rows[0];promptConfirmed=['SENT','STATUS_OBSERVED'].includes(previous?.outcome?.state)&&!['failed','deleted'].includes(previous?.outcome?.providerStatus)&&typeof previous?.outcome?.messageId==='string'&&r.payload.value.context?.id===previous.outcome.messageId;draftTextConfirmed=freshDraftText(r,previous,environment);}
-  const reactivePlan=await planReactiveOnboarding(client,r,r.reactive,{environment,promptConfirmed});
+  const reactivePlan=await planReactive(client,r,r.reactive,{environment,promptConfirmed});
   const plan=reactivePlan||(r.state?planEmployeeIntakeConversation({message:r.payload.value,state:r.state,eventId:r.event.id,promptConfirmed,draftTextConfirmed}):beginEmployeeIntakeConversation(r.event.id));
   const state={...plan.state,applicationId:r.anchor.id,organizationId:r.connection.organizationId,connectionId:r.connection.id,sender:r.sender,senderKey:r.key,policyDigest:durableDigest(r.policy),revision:(r.state?.revision||0)+1,status:plan.state.step,lastEventId:r.event.id,lastMessageTimestamp:Number(r.payload.value.timestamp),messageCount:(r.state?.messageCount||0)+1,expiresAt:r.state?.expiresAt||new Date(r.now.getTime()+META_KYC_CONVERSATION_TTL_MS).toISOString(),createdAt:r.state?.createdAt||r.now.toISOString(),...(plan.state.consent===true?{submittedAt:r.state?.submittedAt||r.now.toISOString()}: {})};
   await writeState(client,r.anchor,r.connection,state,environment);

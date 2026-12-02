@@ -219,7 +219,7 @@ export async function verifyParticipantKycPreanalysisPostgres(environment = proc
   // It exercises no vision/model inference, identity, authenticity or liveness.
   assert.equal(sha(readFileSync(new URL('./lib/synthetic-capture-quality.mjs', import.meta.url))), 'ca3114f1c6ffd88d321b1251ef1c502765b4ccb2c0be54915f0ee83e0668e420');
   assert.equal(sha(readFileSync(new URL('../tests/fixtures/meta-kyc-challenge-legacy-v2.mjs', import.meta.url))), 'b0403d1627eb3fc03fd9a41820b56c1a2dcdc74d14a0578e06f75fbc6571adb8');
-  assert.equal(sha(readFileSync(new URL('../src/lib/capture-quality-policy.mjs', import.meta.url))), '94cfd5f24158983a93430158a33716119cb17783f6067053610a788638dd5057');
+  assert.equal(sha(readFileSync(new URL('../src/lib/capture-quality-policy.mjs', import.meta.url))), 'bd35af59f0ae4331255a2ff6b7636e1b29e035688baf4aa2f1c9acff1972cc39');
   const qualitySources = new Map();
   const ownQualitySource = (kind, bytes) => {
     assert.ok(['DOCUMENT_FRONT', 'DOCUMENT_BACK', 'SELFIE'].includes(kind));

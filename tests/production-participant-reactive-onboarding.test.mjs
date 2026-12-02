@@ -206,7 +206,9 @@ test('a current correction directs the participant to the exact private worksite
  const status='REJECTED',project='project-c',current=reactiveParticipantStatusReply(status,null,project);
  const link='https://obrasaas.com/cuenta?seccion=identidad&obra=project-c#participant-title';
  customerReplyMessage(current);
- assert.deepEqual(current,{type:'text',body:'Te pidieron corregir tu presentación de identidad. Ingresá con tu cuenta para consultar el motivo y volver a presentar tus fotos:\n'+link+'\n\nSi preferís hacerlo por WhatsApp, pedile un código nuevo al responsable.'});
+ assert.deepEqual(current,{type:'text',body:'Te pidieron corregir tu presentación de identidad. Ingresá con tu cuenta para consultar el motivo y volver a presentar tus fotos:\n'+link});
+ const formerScoped={type:'text',body:current.body+'\n\nSi preferís hacerlo por WhatsApp, pedile un código nuevo al responsable.'};
+ assert.deepEqual(reactiveParticipantStatusReply(status,formerScoped,project),formerScoped);
  const generic={type:'text',body:'La revisión de esta presentación no fue aprobada. Consultá https://obrasaas.com/cuenta y contactá al responsable para revisar el próximo paso. Este chat no inicia otra presentación.'};
  const legacy={type:'text',body:'La revisión de esta presentación no fue aprobada. Consultá Mi cuenta y al responsable para revisar el próximo paso. Este chat no inicia otra presentación.'};
  for(const recorded of [legacy,generic,current])assert.deepEqual(reactiveParticipantStatusReply(status,recorded,project),recorded);

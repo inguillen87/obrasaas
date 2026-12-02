@@ -6,7 +6,7 @@ import {canonicalParticipantKycReviewedSourceHash} from '../scripts/fixtures/can
 
 const pins=[
  {path:'scripts/lib/synthetic-capture-quality.mjs',bytes:658,sha256:'ca3114f1c6ffd88d321b1251ef1c502765b4ccb2c0be54915f0ee83e0668e420',gitOid:'f99ed76a76f732512270d1781ee8a16241064f95'},
- {path:'src/lib/capture-quality-policy.mjs',bytes:3054,sha256:'94cfd5f24158983a93430158a33716119cb17783f6067053610a788638dd5057',gitOid:'9248e5b9f95e4d9dd6d83606c3f00788348632a5'}
+ {path:'src/lib/capture-quality-policy.mjs',bytes:3418,sha256:'bd35af59f0ae4331255a2ff6b7636e1b29e035688baf4aa2f1c9acff1972cc39',gitOid:'7b2180f1e64bc3ae75e3d023d39e3561f60d7f52'}
 ];
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const lfSource=pin=>{
@@ -14,7 +14,7 @@ const lfSource=pin=>{
  assert.ok(Buffer.from(text,'utf8').equals(raw));
  const lf=Buffer.from(text.replace(/\r\n/g,'\n'),'utf8');
  assert.equal(lf.length,pin.bytes);assert.equal(digest(lf),pin.sha256);
- assert.equal(createHash('sha1').update(Buffer.concat([Buffer.from('blob '+lf.length+'\0'),lf])).digest('hex'),pin.gitOid,'The independent682 actual Git blob authority remains exact');
+ assert.equal(createHash('sha1').update(Buffer.concat([Buffer.from('blob '+lf.length+'\0'),lf])).digest('hex'),pin.gitOid,'The reviewed Git blob matches the active policy and fixture');
  return lf;
 };
 for(const pin of pins){

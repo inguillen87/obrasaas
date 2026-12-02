@@ -1,5 +1,7 @@
 # Continuidad de identidad y tareas por WhatsApp
 
+Cuando una persona registrada saluda, el bot ofrece el enlace a **Identidad** de su cuenta. Si su invitación sigue pendiente, la acepta desde el correo y abre ese enlace con la misma cuenta. En el sitio privado puede presentar sus fotos y consultar la revisión. Si ya recibió una opción de presentación por chat en un intento anterior, ese intento conserva su vencimiento, sus controles y su recibo.
+
 Aceptar la invitación de cuenta antes de escribir HOLA o ESTADO no sustituye la presentación de identidad. El recorrido reactivo admite una participación ACTIVE sólo después de comprobar la cuenta aceptada, su recibo, membresías vigentes, consentimiento de contacto y autoridad del emisor. Conserva los permisos existentes y exige identidad NOT_SUBMITTED. La invitación ya aceptada no necesita seguir dentro de su plazo original: la presentación conserva su propio plazo y las demás restricciones canónicas.
 
 Si el proveedor informa que el tamaño o el hash de una imagen no coincide, la confirmación vuelve al frente del documento y descarta las tres referencias anteriores. Conserva los consentimientos aceptados; exige recapturar frente, dorso y selfie. No deposita imágenes dañadas ni presenta una identidad parcial. Consultar el mismo evento recupera el mismo resultado sin repetir descargas. La recaptura válida queda pendiente de revisión independiente.

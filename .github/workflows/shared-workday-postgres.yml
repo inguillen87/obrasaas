@@ -6,6 +6,13 @@ on:
       - '.github/workflows/shared-workday-postgres.yml'
       - 'scripts/verify-shared-workday-postgres.mjs'
       - 'scripts/verify-shared-workday-browser.mjs'
+      - 'scripts/verify-selfie-handoff-postgres.mjs'
+      - 'scripts/verify-kyc-selfie-device-handoff.mjs'
+      - 'scripts/lib/selfie-handoff-adoption.sql'
+      - 'tests/fixtures/selfie-handoff-postgres.mjs'
+      - 'tests/production-kyc-selfie-handoff-crypto.test.mjs'
+      - 'src/app/cuenta/continuar-selfie/**'
+      - 'src/app/api/identity/selfie-handoff/**'
       - 'scripts/verify-field-task-pagination-ui.mjs'
       - 'scripts/lib/shared-workday-browser-server.mjs'
       - 'scripts/lib/shared-workday-account-reads.mjs'
@@ -62,6 +69,17 @@ jobs:
           package-manager-cache: false
       - run: npm ci --no-audit --no-fund
       - run: node --test tests/shared-workday-postgres-host.test.mjs
+      - name: Verify encrypted selfie transfer with two browsers and disposable PostgreSQL
+        env:
+          SELFIE_TEST_PG_USER: cutover_test
+          SELFIE_TEST_PG_PORT: '6549'
+          SELFIE_LAB_PG_PORT: '6549'
+          PUPPETEER_EXECUTABLE_PATH: /opt/google/chrome/chrome
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          node --test tests/production-kyc-selfie-handoff-crypto.test.mjs
+          SELFIE_TEST_PG_PASSWORD_FILE=<(printf '%s' "$PGPASSWORD") node scripts/verify-selfie-handoff-postgres.mjs
+          SELFIE_LAB_PG_PASSWORD="$PGPASSWORD" node scripts/verify-kyc-selfie-device-handoff.mjs
       - name: Approve WhatsApp progress and consumption in Chrome and verify the Gantt on the same PostgreSQL database
         env:
           WORKDAY_POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
