@@ -1,10 +1,10 @@
 # Presentación de identidad desde el teléfono
 
-Desde la web, el participante activo presenta el frente del documento y una fotografía del rostro; puede agregar el dorso con su aviso y consentimiento específicos. La cámara sugerida es la trasera para el documento y la frontal para el rostro; el navegador y el dispositivo determinan si ofrecen captura directa. La persona revisa cada imagen, elige **Usar imagen revisada**, lee los avisos correspondientes y da su consentimiento antes de presentar. Otro responsable autorizado consulta todas las imágenes del conjunto y registra su decisión; el titular no puede aprobar su propia presentación.
+El participante abre **Equipo e identidad** de su obra. Para el frente puede usar la cámara trasera o elegir un archivo. En el segundo paso, **Agregar foto del dorso** permite incluir el reverso con su aviso y consentimiento. Para la selfie usa la cámara frontal o la webcam y confirma con **Usar fotografía revisada**. Si empieza en la computadora, **Tomar la selfie en otro dispositivo** le permite usar el celular y terminar en la pestaña donde ya cargó el documento. Otro responsable autorizado de la empresa revisa las imágenes presentadas y registra su decisión.
 
 La lectura asistida y la comparación facial privada son opcionales y requieren autorizaciones independientes. Presentar imágenes no ejecuta esos análisis ni aprueba la identidad. Las señales obtenidas no acreditan prueba de vida, autenticidad documental ni identidad civil. El dorso no se envía a OpenAI ni se usa para comparación facial.
 
-Los nuevos desafíos de WhatsApp requieren frente, dorso y selfie, con autorización independiente del dorso y confirmación final. El participante escribe desde su propio teléfono registrado al WhatsApp receptor de la empresa. Las presentaciones y desafíos históricos conservan sus requisitos originales de dos imágenes cuando corresponda; no se agrega un dorso retroactivo ni se reemplaza un código ya preparado.
+Desde WhatsApp, una persona con ficha registrada puede escribir **Hola**, elegir **Consultar identidad** y seguir el enlace a su cuenta. Si tiene una invitación pendiente, primero la acepta desde el correo. Los intentos iniciados con un código de chat conservan su propio plazo, los requisitos de imágenes de su versión y su recibo.
 
 ## Preparación y límites
 

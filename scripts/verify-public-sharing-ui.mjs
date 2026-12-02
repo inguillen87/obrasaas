@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {spawn,execFileSync} from 'node:child_process';
+import {once} from 'node:events';
+import {createServer} from 'node:http';
+import next from 'next';
 import path from 'node:path';
 import puppeteer from 'puppeteer';
 import {LAUNCH_PUBLIC_ASSETS} from '../src/lib/legacy-access-boundary.js';
@@ -23,13 +25,24 @@ for(const file of LAUNCH_PUBLIC_ASSETS)copy('public'+file);
 // Inner child has no session or data engine; actual identity layout/proxy supply privacy metadata and headers.
 const account=path.join(fixture,'src/app/(identity)/cuenta');mkdirSync(account,{recursive:true});writeFileSync(path.join(account,'page.js'),`export default function Account(){return <p>Private fixture child</p>}`);
 writeFileSync(path.join(fixture,'package.json'),JSON.stringify({private:true,type:'module'}));writeFileSync(path.join(fixture,'next.config.mjs'),`export default {devIndicators:false,turbopack:{root:${JSON.stringify(root)}}};`);writeFileSync(path.join(fixture,'jsconfig.json'),JSON.stringify({compilerOptions:{baseUrl:'.',paths:{'@/*':['./src/*']}}}));
-const sourceManifest=[...sources].sort().map(file=>({path:file,sha256:sha(readFileSync(path.join(root,file)))})),harnessSha256=sha(readFileSync(new URL(import.meta.url))),port=3352,origin='http://127.0.0.1:'+port,asset='/brand/obrasaas-social-v1.png',publicOrigin='https://obrasaas.com';
-const server=spawn(process.execPath,[path.join(root,'node_modules/next/dist/bin/next'),'dev',fixture,'--webpack','--hostname','127.0.0.1','--port',String(port)],{cwd:root,env:{...process.env,NEXT_TELEMETRY_DISABLED:'1'},stdio:['ignore','pipe','pipe'],detached:process.platform!=='win32'});
-let browser,page,log='',caught,proof,browserClosed=false,fixtureRemoved=false;const checks=[],blockedOrigins=new Set();for(const stream of [server.stdout,server.stderr])stream.on('data',value=>{log=(log+value).slice(-12000);});
+const sourceManifest=[...sources].sort().map(file=>({path:file,sha256:sha(readFileSync(path.join(root,file)))})),harnessSha256=sha(readFileSync(new URL(import.meta.url))),asset='/brand/obrasaas-social-v1.png',publicOrigin='https://obrasaas.com';
+process.env.NEXT_TELEMETRY_DISABLED='1';
+let browser,page,origin,app,handle,caught,proof,browserClosed=false,fixtureRemoved=false;
+const checks=[],blockedOrigins=new Set();
+const server=createServer((req,res)=>{
+ if(handle)return handle(req,res);
+ res.writeHead(503).end();
+});
 async function response(route,options={}){return fetch(origin+route,{...options,redirect:'manual',signal:AbortSignal.timeout(30000)});}
 async function parseHtml(html){await page.setContent(html,{waitUntil:'domcontentloaded'});return page.evaluate(()=>({title:document.title,canonical:document.head.querySelector('link[rel="canonical"]')?.getAttribute('href'),styles:[...document.querySelectorAll('link[rel="stylesheet"]')].map(el=>el.getAttribute('href')),footerLinks:[...document.querySelectorAll('footer a[href]')].map(el=>el.getAttribute('href')),legal:{route:document.querySelector('[data-public-legal-page]')?.getAttribute('data-public-legal-page'),heading:document.querySelector('main h1')?.textContent.trim(),updated:document.querySelector('main time')?.getAttribute('datetime'),mailLinks:[...document.querySelectorAll('main a[href^="mailto:"]')].map(el=>el.getAttribute('href'))},meta:[...document.head.querySelectorAll('meta[name],meta[property]')].map(el=>({key:el.getAttribute('property')||el.getAttribute('name'),value:el.getAttribute('content')}))}));}
 try{
- let ready=false;for(let i=0;i<100;i++){if(server.exitCode!==null)throw Error('Sharing fixture server exited');try{if((await response('/')).status===200){ready=true;break;}}catch{}await new Promise(resolve=>setTimeout(resolve,500));}assert.ok(ready,log);
+ server.listen(0,'127.0.0.1');
+ await once(server,'listening');
+ const port=server.address().port;
+ origin='http://127.0.0.1:'+port;
+ app=next({dev:true,webpack:true,dir:fixture,hostname:'127.0.0.1',port,httpServer:server});
+ await app.prepare();
+ handle=app.getRequestHandler();
  browser=await puppeteer.launch({headless:true,...(process.platform==='win32'?{channel:'chrome'}:{}),args:['--no-sandbox','--disable-setuid-sandbox']});page=await browser.newPage();await page.setJavaScriptEnabled(false);await page.setRequestInterception(true);page.on('request',request=>{const url=new URL(request.url());if(!['about:','data:'].includes(url.protocol))blockedOrigins.add(url.origin);void request.abort();});
  const agents=['facebookexternalhit/1.1','Twitterbot/1.0','WhatsApp/2.0','Mozilla/5.0'];
  for(const route of publicPaths)for(const agent of agents){const res=await response(route,{headers:{'User-Agent':agent,'X-Forwarded-Host':'foreign.invalid'}});assert.equal(res.status,200);const parsed=await parseHtml(await res.text()),get=key=>parsed.meta.filter(m=>m.key===key).map(m=>m.value);const canonical=publicOrigin+route;
@@ -40,6 +53,11 @@ try{
    for(const font of fonts){const head=await response(font,{method:'HEAD'});assert.equal(head.status,200);await head.body?.cancel();}
    checks.push({localFonts:fonts.size,status:200,fromRenderedStylesheets:true,staticOnly:true});
   }
+   if(route==='/manual'&&agent===agents[0]){
+     const guide=await page.$eval('#equipo',section=>section.innerText);
+     for(const action of ['Consultar identidad','Agregar foto del dorso','Usar fotografía revisada','Tomar la selfie en otro dispositivo','Comprobar el mismo intento'])assert.ok(guide.includes(action),'Missing identity guidance: '+action);
+     checks.push({route,privateIdentityJourney:true});
+   }
    if(route==='/'||legalPaths.includes(route))for(const path of legalPaths)assert.ok(parsed.footerLinks.includes(path),'Missing legal footer link: '+route+' → '+path);
    if(legalPaths.includes(route)){assert.equal(parsed.legal.route,route);assert.ok(parsed.legal.heading?.length>8);assert.equal(parsed.legal.updated,'2026-10-10');assert.ok(parsed.legal.mailLinks.length>0);for(const href of parsed.legal.mailLinks)assert.match(href,/^mailto:info@obrasaas\.com(?:\?|$)/);assert.ok(get('robots').some(value=>/index/.test(value)&&!/noindex/.test(value)));}
    checks.push({route,userAgent:agent,status:200,canonical,image:publicOrigin+asset,metadataInHead:true,hostInjectionIgnored:true,...(legalPaths.includes(route)?{legalContactVisible:true,legalDate:'2026-10-10'}:{})});
@@ -56,7 +74,15 @@ try{
  proof={status:'PASS',checkedAt:new Date().toISOString(),environment:'local real Next metadata/layout/proxy and PNG HTTP; no authenticated content/session data engine',checks,sourceManifest,harnessSha256,blockedOrigins:[...blockedOrigins],realProviderCalls:0,productionDataWritten:false,physicalSocialPreviewAccepted:false,instagramUniversalPreviewClaimed:false};
 }catch(error){caught=error;}
 finally{
- try{if(browser){await browser.close();browserClosed=true;}if(server.exitCode===null){if(process.platform==='win32'){try{execFileSync('taskkill',['/PID',String(server.pid),'/T','/F'],{stdio:'ignore'});}catch(error){if(server.exitCode===null)throw error;}}else process.kill(-server.pid,'SIGTERM');}const resolved=realpathSync(fixture);assert.equal(path.dirname(resolved),realpathSync(parent));assert.ok(path.basename(resolved).startsWith('public-sharing-ui-'));rmSync(resolved,{recursive:true,force:true});fixtureRemoved=true;}catch(error){caught??=error;}
+ try{
+   if(browser){await browser.close();browserClosed=true;}
+   await app?.close();
+   if(server.listening){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+   const resolved=realpathSync(fixture);assert.equal(path.dirname(resolved),realpathSync(parent));assert.ok(path.basename(resolved).startsWith('public-sharing-ui-'));
+   rmSync(resolved,{recursive:true,force:true});fixtureRemoved=true;
+ }catch(error){caught??=error;}
 }
-if(caught){writeFileSync(path.join(output,'failure.json'),JSON.stringify({status:'FAIL',message:caught.message,checks,sourceManifest,harnessSha256,browserClosed,fixtureRemoved,log},null,2));throw caught;}
-assert.ok(browserClosed&&fixtureRemoved);proof.browserClosed=true;proof.fixtureRemoved=true;writeFileSync(path.join(output,'proof.json'),JSON.stringify(proof,null,2));console.log(JSON.stringify({status:'PASS',checks:checks.length,inputs:sourceManifest.length,fixtureRemoved:true,realProviderCalls:0}));
+if(caught){writeFileSync(path.join(output,'failure.json'),JSON.stringify({status:'FAIL',message:caught.message,checks,sourceManifest,harnessSha256,browserClosed,fixtureRemoved},null,2));throw caught;}
+assert.ok(browserClosed&&fixtureRemoved);proof.browserClosed=true;proof.fixtureRemoved=true;writeFileSync(path.join(output,'proof.json'),JSON.stringify(proof,null,2));
+// Next's development watcher can retain a handle after app.close() in this standalone verifier.
+process.stdout.write(JSON.stringify({status:'PASS',checks:checks.length,inputs:sourceManifest.length,fixtureRemoved:true,realProviderCalls:0})+'\n',()=>process.exit(0));
