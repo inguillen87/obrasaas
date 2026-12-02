@@ -9,6 +9,7 @@ import {reportMetaCallbackRejection} from './meta-callback-diagnostics.mjs';
 import {splitCustomerAppChange} from './meta-customer-app-projection.mjs';
 import {companyChannelSchemaReady,COMPANY_CHANNEL_SCHEMA_CONTRACT} from './company-channel-schema.mjs';
 import {historicalAssetRoute,historicalChannel,recordTransferQuarantine} from './company-number-transfer-history.mjs';
+import {isGuideCompletion} from './meta-pilot-identity-guide.mjs';
 const MAX_BYTES=1048576;
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 // JSON object ordering is transport formatting, while array ordering and
@@ -95,13 +96,18 @@ export function createMetaCustomerInbox({connect,environment=process.env,protoco
     const lane=routeEvent?routeEvent(event):{protocol,lockChannel},p=resolveMetaCloudProtocol(lane.protocol),id=metaCloudEventId(p,event.externalId);
      const historical=p===META_CUSTOMER_PROTOCOL&&signatureVerified===true?await historicalAssetRoute(client,event):null;
      if(historical?.quarantine){const observation=await recordTransferQuarantine(client,event,{id,environment,reason:historical.reason});if(observation.recorded)received++;else replayed++;continue;}
-     const channel=historical?.history?historicalChannel(historical.history):await lane.lockChannel(client,event);eventIds.push(id);
+     const channel=historical?.history?historicalChannel(historical.history):await lane.lockChannel(client,event);
+     const guideClosed=p===META_CUSTOMER_PROTOCOL&&signatureVerified===true&&!historical?.history&&await isGuideCompletion(client,channel,event.payload,environment);
+     if(!guideClosed)eventIds.push(id);
     const encryptedPayload=encryptCustomerSecret(JSON.stringify(event.payload),{organizationId:channel.organizationId,projectId:channel.projectId,purpose:p.payloadPurpose,resourceId:id},environment);
     const grantProof=p===META_DEMO_PILOT_PROTOCOL?{grantId:channel.metadata?.demoPilot?.grantId}:({...((channel.metadata?.assetOwnership)?{assetOwnership:channel.metadata.assetOwnership}:{}),...(channel.retiredObservation?{retiredObservation:channel.retiredObservation}:channel.companyRouting?{companyRouting:channel.companyRouting}:{})});
     if(p===META_DEMO_PILOT_PROTOCOL&&!/^demo_grant_[a-f0-9]{64}$/.test(grantProof.grantId||''))throw new WorkspaceError('META_DEMO_PILOT_PROOF_REQUIRED',409);
     const encryptedProof=signatureVerified===true?encryptCustomerSecret(JSON.stringify({scheme:p.scheme,purpose:p.purpose,appId:OBRASAAS_META_CHANNEL.appId,payloadDigest:event.payloadDigest,channelId:channel.id,organizationId:channel.organizationId,...grantProof}),{organizationId:channel.organizationId,projectId:channel.projectId,purpose:p.proofPurpose,resourceId:id},environment):null;
     const payload={version:1,encryptedPayload,encryptedProof,payloadDigest:event.payloadDigest,channelId:channel.id,organizationId:channel.organizationId,channelPurpose:p.purpose,...grantProof,signatureVerified:signatureVerified===true,signatureScheme:signatureVerified===true?p.scheme:null};
-    const write=await client.query(`INSERT INTO public."WebhookEvent" (id,"projectId",provider,"externalId","eventType",status,payload,"updatedAt") VALUES ($1,$2,$6,$3,$4,'PENDING',$5::jsonb,clock_timestamp()) ON CONFLICT (provider,"externalId") DO NOTHING`,[id,channel.projectId,event.externalId,event.type,JSON.stringify(payload),p.provider]);
+    const parameters=[id,channel.projectId,event.externalId,event.type,JSON.stringify(payload),p.provider];
+    const write=guideClosed
+     ?await client.query(`INSERT INTO public."WebhookEvent" (id,"projectId",provider,"externalId","eventType",status,payload,outcome,"processedAt","updatedAt") VALUES ($1,$2,$6,$3,$4,'PROCESSED',$5::jsonb,$7::jsonb,clock_timestamp(),clock_timestamp()) ON CONFLICT (provider,"externalId") DO NOTHING`,[...parameters,JSON.stringify({kind:'PILOT_IDENTITY_GUIDE_CLOSED',businessApplied:false,replySent:false})])
+     :await client.query(`INSERT INTO public."WebhookEvent" (id,"projectId",provider,"externalId","eventType",status,payload,"updatedAt") VALUES ($1,$2,$6,$3,$4,'PENDING',$5::jsonb,clock_timestamp()) ON CONFLICT (provider,"externalId") DO NOTHING`,parameters);
     if(write.rowCount===1)received++;else{const prior=await client.query(`SELECT "projectId",payload FROM public."WebhookEvent" WHERE provider=$2 AND "externalId"=$1`,[event.externalId,p.provider]);
      if(prior.rows.length!==1||prior.rows[0].projectId!==channel.projectId||prior.rows[0].payload?.payloadDigest!==event.payloadDigest)throw new WorkspaceError('META_CUSTOMER_CALLBACK_REPLAY_CONFLICT',409);replayed++;}
    }

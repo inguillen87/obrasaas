@@ -7,6 +7,7 @@ import {resolveMetaTransport,readMetaJson} from './meta-whatsapp-transport.mjs';
 import {createDevelopmentPilotCapability,developmentPilotCapabilityPolicy,developmentPilotCapabilityExpiry,developmentPilotConnectionPolicy,developmentPilotPhoneMatches,assertDevelopmentPilotMember,META_DEVELOPMENT_PILOT_MODE} from './meta-development-pilot-policy.mjs';
 import {createOwnCompanyCapability,ownCompanyCapabilityPolicy,ownCompanyCapabilityKind,ownCompanyTransportPolicy,ownCompanyConnectionPolicy,META_OWN_COMPANY_MODE} from './meta-own-company-policy.mjs';
 import {normalizeCompanyPhone} from './company-onboarding-policy.mjs';
+import {pilotGuideEnabled, verifyPublishedGuide, guideWireMessage, assertGuideDestination} from './meta-pilot-identity-guide.mjs';
 
 const pilotAudits=new WeakMap(),pilotInspections=new WeakMap();
 const ownAudits=new WeakMap(),ownInspections=new WeakMap();
@@ -86,6 +87,7 @@ export function customerTemplateMessage(value){
  return {type:'template',template:{name:value.name,language:{code:value.language},components:[{type:'body',parameters:value.bodyParameters.map(text=>({type:'text',text}))}]}};
 }
 export function customerReplyMessage(value){
+ if(value?.type==='pilot_identity_guide')return guideWireMessage(value);
  if(value?.type==='interactive'){
   const clean=(text,max,multiline=false)=>typeof text==='string'&&text.trim().length>0&&text.length<=max&&!(multiline?/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/:/[\u0000-\u001f\u007f]/).test(text),keys=(o,list)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join('|')===list.sort().join('|');
   if(!keys(value,['type','body','button','sections'])||!clean(value.body,1024,true)||!clean(value.button,20)||!Array.isArray(value.sections)||!value.sections.length||value.sections.length>10)throw new WorkspaceError('META_CUSTOMER_REPLY_INVALID');
@@ -560,10 +562,23 @@ export function createMetaCustomerProvider({environment=process.env,fetchImpl=fe
    // Re-read the exact owned content; POST acceptance is not template approval.
    return result;
   },
+  async isPilotIdentityGuidePublished({token}){
+   if(ownCompanyCapabilityKind(ownCapability)!=='RUNTIME')return false;
+   const scope=ownCompanyTransportPolicy(ownCapability,environment,now());
+   if(!pilotGuideEnabled(scope,environment)||inspectedAssets?.phoneNumberId!==scope.phoneNumberId||inspectedAssets?.registered!==true)return false;
+   return verifyPublishedGuide({getGraph:path=>request(path,{token}),fetchImpl,checkBoundary:ownBoundary,appId:scope.appId});
+  },
   async sendReply({token,phoneNumberId,to,message,correlationId,replyTo,beforeExternal,finalBeforeExternal}){
    pilotAdapter('reply');if(pilotCapability&&(inspectedAssets?.phoneNumberId!==phoneNumberId||inspectedAssets.inspectionPhase!==META_CUSTOMER_INSPECTION_PHASE.OPERATIONAL||inspectedAssets.registered!==true||inspectedAssets.platformType!=='CLOUD_API'))throw new WorkspaceError('META_DEVELOPMENT_PILOT_OWNER_UNVERIFIED',403);
     if(ownCapability&&(inspectedAssets?.phoneNumberId!==phoneNumberId||inspectedAssets.inspectionPhase!==META_CUSTOMER_INSPECTION_PHASE.OPERATIONAL||inspectedAssets.registered!==true||inspectedAssets.platformType!=='CLOUD_API'))throw new WorkspaceError('META_OWN_COMPANY_OWNER_UNVERIFIED',403);
    if(!metaAssetId(phoneNumberId)||!/^[1-9]\d{7,14}$/.test(to||'')||!/^customer_outbound_[a-f0-9]{64}$/.test(correlationId||'')||!/^wamid\.[A-Za-z0-9+/_=-]{8,1024}$/.test(replyTo||'')||finalBeforeExternal!==undefined&&typeof finalBeforeExternal!=='function')throw new WorkspaceError('META_CUSTOMER_REPLY_INVALID');
+   if(message?.type==='pilot_identity_guide'){
+    if(ownCompanyCapabilityKind(ownCapability)!=='RUNTIME')throw new WorkspaceError('META_CUSTOMER_REPLY_INVALID',403);
+    const scope=ownCompanyTransportPolicy(ownCapability,environment,now());
+    if(scope.phoneNumberId!==phoneNumberId)throw new WorkspaceError('META_CUSTOMER_REPLY_INVALID',403);
+    assertGuideDestination(scope,to,message,correlationId,environment);
+    if(!await this.isPilotIdentityGuidePublished({token}))throw new WorkspaceError('META_CUSTOMER_REPLY_INVALID',409);
+   }
    const result=await request(phoneNumberId+'/messages',{token,method:'POST',body:{messaging_product:'whatsapp',recipient_type:'individual',to,...customerReplyMessage(message),context:{message_id:replyTo},biz_opaque_callback_data:correlationId},beforeExternal,finalBeforeExternal});
    const id=result.messages?.length===1?result.messages[0].id:null;
    if(!/^wamid\.[A-Za-z0-9+/_=-]{8,1024}$/.test(id||''))throw new WorkspaceError('META_CUSTOMER_SEND_UNCONFIRMED',503);

@@ -45,7 +45,9 @@ Pruebas: `production-customer-whatsapp-view.test.mjs` compone transporte y diari
 
 El 2 de diciembre de 2026 se guardó «ObraSaaS · Mi identidad» en la cuenta de WhatsApp Business de ObraSaaS. El editor de Meta indicó cero errores de JSON y mostró la pantalla `MI_IDENTIDAD`. La [definición guardada](whatsapp-flows/mi-identidad.json) abre el área autenticada de la obra. El botón «Volver al chat» cierra la guía con un resultado vacío. La aplicación debe obtener el estado de la presentación del recibo de identidad.
 
-Para habilitar el Flow en el piloto, falta comprobar el botón desde WhatsApp en un teléfono, publicar el activo en esa cuenta y conectar el envío del bot al identificador publicado. El enlace directo a Identidad permite acceder también desde WhatsApp Web. El borrador y el número del piloto se consultan en el [Administrador de WhatsApp](https://business.facebook.com/latest/whatsapp_manager/flow_edit/?business_id=1877452050306771&asset_id=2431365500935464&id=1196030980042170).
+El bot ofrece la guía al elegir «Consultar identidad» desde el menú de una persona admitida. La activación requiere el Flow publicado en la cuenta de WhatsApp del piloto, `OBRASAAS_META_IDENTITY_GUIDE_RELEASE=mi-identidad-v1` y el ID interno de la empresa autorizada en `OBRASAAS_META_IDENTITY_GUIDE_ORGANIZATION_ID`. Al preparar el mensaje comprueba el propietario, la aplicación, la publicación y la huella de la definición. Si el activo está en borrador o la comprobación falla, prepara el enlace web habitual. Antes del envío de un Flow se vuelve a comprobar la definición. Una vez reservado el mensaje se conserva ese intento, incluso si Meta pierde el acuse.
+
+La guía contiene un enlace al área privada de Identidad y un botón para volver al chat. Su cierre se correlaciona con el mensaje original y queda registrado como cierre de la guía. La aceptación en un teléfono físico y la publicación del activo se comprueban por separado. [Administrador de WhatsApp](https://business.facebook.com/latest/whatsapp_manager/flow_edit/?business_id=1877452050306771&asset_id=2431365500935464&id=1196030980042170).
 
 ### Menú del bot
 

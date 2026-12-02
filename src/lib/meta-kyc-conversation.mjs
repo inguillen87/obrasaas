@@ -28,7 +28,7 @@ function intakePrompt(state,eventId){
  return {state,reply:intakeText(descriptions[state.step]||'Escribí ESTADO para consultar tu solicitud.')};
 }
 export function beginEmployeeIntakeConversation(eventId){return intakePrompt({version:1,step:'NAME',entryChoicePending:true,noticeVersion:EMPLOYEE_INTAKE_NOTICE_VERSION,noticeSha256:digest(EMPLOYEE_INTAKE_NOTICE),consent:false,name:null,job:null,email:null},eventId);}
-export function planEmployeeIntakeConversation({message,state,eventId,promptConfirmed=false,draftTextConfirmed=false}){
+export function planEmployeeIntakeConversation({message,state,eventId,promptConfirmed=false,draftTextConfirmed=false,offerPilotGuide=false}){
  if(state?.version!==1||!['NAME','JOB','EMAIL','CONFIRM','WAITING_RESPONSIBLE','ADMITTED','REJECTED','CANCELLED'].includes(state.step))throw new WorkspaceError('EMPLOYEE_INTAKE_INTEGRITY',409);
  const body=message.type==='text'?message.text?.body?.trim():null;
  if(Object.hasOwn(state,'entryChoicePending')){
@@ -57,7 +57,7 @@ export function planEmployeeIntakeConversation({message,state,eventId,promptConf
     &&workspaceId(state.applicationId)&&admission.applicationId===state.applicationId
     &&workspaceId(admission.workerId)&&workspaceId(admission.projectId)?admission.projectId:null;
    const chooseProject=projectId?'':'Si ves varias obras, elegí la que corresponde a tu participación.\n\n';
-   return {state:next,reply:intakeText('Consultá tu identidad y el paso pendiente:\n'+participantIdentityUrl(projectId)+'\n\n'+chooseProject+'En la sección Identidad vas a ver si te falta una foto o si tu presentación ya está en revisión. Las fotos se cargan en tu cuenta.')};
+   return {state:next,...(offerPilotGuide&&projectId?{identityGuide:true}:{}),reply:intakeText('Consultá tu identidad y el paso pendiente:\n'+participantIdentityUrl(projectId)+'\n\n'+chooseProject+'En la sección Identidad vas a ver si te falta una foto o si tu presentación ya está en revisión. Las fotos se cargan en tu cuenta.')};
   }
   return intakePrompt(state,eventId);
  }

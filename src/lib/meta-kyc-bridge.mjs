@@ -17,7 +17,7 @@ import {captureQualityFeedback} from './capture-quality-policy.mjs';
 const text=body=>({type:'text',body});
 const replyResult=(reply,extra={})=>({kind:'KYC_CHAT',identityStatus:'LIMITED_KYC_UPLOAD',reviewState:'OBSERVED',businessApplied:false,replySent:false,reply,...extra});
 export function createMetaKycBridge({connect,provider,deposit,scheduleAnalysis=()=>{},environment=process.env,resolveAuthority=resolveMetaKycAuthority}){
- const intake=createEmployeeIntakeBridge({connect,environment});
+ const intake=createEmployeeIntakeBridge({connect,environment,provider});
  const within=run=>customerJobTransaction(connect,run),resolve=(client,context,options={})=>resolveAuthority(client,context,{...options,environment});
  async function record(client,r,result,state,transition=null,{preserveConversation=false}={}){
   const current=(await client.query(`SELECT metadata FROM public."Worker" WHERE id=$1 AND "projectId"=$2`,[r.worker.id,r.project.id])).rows[0];
