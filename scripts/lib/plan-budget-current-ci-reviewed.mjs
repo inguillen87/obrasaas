@@ -10762,7 +10762,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
   },
   "browser": {
     "producer": "scripts/verify-plan-import-ui.mjs",
-    "producerLfSha256": "a86a0270ff71cacd61f37d8962abd9aade90b8d9f370faba251cb298926528a3",
+    "producerLfSha256": "5de26a0168dea015bf73414a344b49d1653ad17f722ba96386360b8e923b246d",
     "investmentSourceCount": 33,
     "investmentSourcePathsSha256": "57d37d37794da50c49e3e98c2ee064c0bf282420c7c6bf9f9991ce7af8de6eac",
     "historicalCheckCount": 180,
@@ -50555,7 +50555,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
       {
         "pointer": "/planBudgetCurrentRevision/browser/producerLfSha256",
         "before": "d85d5f2d21f3da43dcb66216d05798d9b2b5cdf2134b212be493a386a00301af",
-        "after": "a86a0270ff71cacd61f37d8962abd9aade90b8d9f370faba251cb298926528a3"
+        "after": "5de26a0168dea015bf73414a344b49d1653ad17f722ba96386360b8e923b246d"
       },
       {
         "pointer": "/planBudgetCurrentRevision/ownership/proof/sourceFiles",
