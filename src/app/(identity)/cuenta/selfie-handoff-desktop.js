@@ -6,8 +6,12 @@ import {createHandoffKey,decryptHandoffSelfie,makeHandoffFragment} from './kyc-s
 import {requestSelfieHandoff} from './selfie-handoff-request.mjs';
 import styles from './participant-kyc-capture.module.css';
 
+function renderDesktopSelfie({captureKey,...props}){
+ return <DesktopSelfieHandoff key={captureKey} {...props}/>;
+}
+
 export function SelfieHandoffProvider({children}){
- return <SelfieHandoffContext.Provider value={DesktopSelfieHandoff}>{children}</SelfieHandoffContext.Provider>;
+ return <SelfieHandoffContext.Provider value={renderDesktopSelfie}>{children}</SelfieHandoffContext.Provider>;
 }
 
 export function DesktopSelfieHandoff({active,locked,projectId,workerId,scope,getSessionToken,selfie,onFile,children}){
