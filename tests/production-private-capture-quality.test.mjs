@@ -27,7 +27,19 @@ test('all capture kinds retain native pass retake and uncertainty reasons withou
   const value={...input,kind},expected=output(value,state,reasons);assert.deepEqual(await factory(async()=>Response.json(expected)).assess(value),expected);
  }
  const uncertainFrame=output(input,'UNCERTAIN',['DOCUMENT_FRAME_UNCONFIRMED']);assert.deepEqual(await factory(async()=>Response.json(uncertainFrame)).assess(input),uncertainFrame);
- assert.equal(CAPTURE_QUALITY_NOTICE_VERSION,'participant-capture-quality-v1');assert.equal(CAPTURE_QUALITY_MODEL_MANIFEST_SHA256,'49b52aefe0f0247ff19b0445af1ab173550163d701fd2a2dd7959289bbbd42e3');assert.equal(Object.isFrozen(CAPTURE_QUALITY_REASON_CODES),true);assert.equal(CAPTURE_QUALITY_REASON_CODES.length,14);
+ assert.equal(CAPTURE_QUALITY_NOTICE_VERSION,'participant-capture-quality-v1');assert.equal(CAPTURE_QUALITY_MODEL_MANIFEST_SHA256,'49b52aefe0f0247ff19b0445af1ab173550163d701fd2a2dd7959289bbbd42e3');assert.equal(Object.isFrozen(CAPTURE_QUALITY_REASON_CODES),true);assert.equal(CAPTURE_QUALITY_REASON_CODES.length,16);
+});
+
+test('selfie face count feedback is preserved only for selfie captures',async()=>{
+ for(const reason of ['NO_FACE_DETECTED','MULTIPLE_FACES_DETECTED']){
+  for(const kind of ['SELFIE','DOCUMENT_FRONT','DOCUMENT_BACK']){
+   const capture={...input,kind};
+   const expected=output(capture,'RETAKE_REQUIRED',[reason]);
+   const result=await factory(async()=>Response.json(expected)).assess(capture);
+   if(kind==='SELFIE')assert.deepEqual(result,expected);
+   else uncertain(result,'CAPTURE_QUALITY_RESULT_UNCONFIRMED');
+  }
+ }
 });
 
 test('portrait retake belongs only to the document front and preserves the no-certification result',async()=>{

@@ -518,7 +518,7 @@ async function rejectedCompanyPhoneIdentity(url,options,entry){
 }
 // Inline so the shared journal's copied browser graph stays unchanged. Only
 // this pre-storage image gate has this exact response and closed reason set.
-const captureQualityRejectionReasons=new Set(['DOCUMENT_FRAME_UNCONFIRMED','DOCUMENT_OUT_OF_FRAME','DOCUMENT_TOO_SMALL','DOCUMENT_PORTRAIT_UNCONFIRMED','FACE_OUT_OF_FRAME','FACE_TOO_SMALL','IMAGE_BLURRED','IMAGE_DECODE_FAILED','IMAGE_LOW_CONTRAST','IMAGE_TOO_BRIGHT','IMAGE_TOO_DARK','IMAGE_TOO_SMALL','QUALITY_SERVICE_UNAVAILABLE','SINGLE_FACE_REQUIRED']);
+const captureQualityRejectionReasons=new Set(['DOCUMENT_FRAME_UNCONFIRMED','DOCUMENT_OUT_OF_FRAME','DOCUMENT_TOO_SMALL','DOCUMENT_PORTRAIT_UNCONFIRMED','FACE_OUT_OF_FRAME','FACE_TOO_SMALL','IMAGE_BLURRED','IMAGE_DECODE_FAILED','IMAGE_LOW_CONTRAST','IMAGE_TOO_BRIGHT','IMAGE_TOO_DARK','IMAGE_TOO_SMALL','QUALITY_SERVICE_UNAVAILABLE','NO_FACE_DETECTED','MULTIPLE_FACES_DETECTED','SINGLE_FACE_REQUIRED']);
 const captureQualityRejectionCode=value=>typeof value==='string'&&['DOCUMENT_FRONT','DOCUMENT_BACK','SELFIE'].some(kind=>{const prefix='PARTICIPANT_CAPTURE_'+kind+'_',reason=value.slice(prefix.length);return value.startsWith(prefix)&&captureQualityRejectionReasons.has(reason)&&(reason!=='DOCUMENT_PORTRAIT_UNCONFIRMED'||kind==='DOCUMENT_FRONT');});
 const captureQualityObservationActive=observation=>{try{return Boolean(observation?.signal&&!observation.signal.aborted&&typeof observation.isActive==='function'&&observation.isActive()===true);}catch{return false;}};
 async function rejectedCaptureQualityIdentity(url,options,entry){

@@ -111,8 +111,8 @@ class CaptureQualityTest(unittest.TestCase):
 
     def test_selfie_requires_one_uncropped_face_of_useful_size(self):
         request = payload()
-        cases = [(None, "SINGLE_FACE_REQUIRED"), ([], "SINGLE_FACE_REQUIRED"),
-                 ([(80, 80, 150, 180), (340, 80, 150, 180)], "SINGLE_FACE_REQUIRED"),
+        cases = [(None, "NO_FACE_DETECTED"), ([], "NO_FACE_DETECTED"),
+                 ([(80, 80, 150, 180), (340, 80, 150, 180)], "MULTIPLE_FACES_DETECTED"),
                  ([(0, 80, 210, 250)], "FACE_OUT_OF_FRAME"),
                  ([(450, 300, 210, 250)], "FACE_OUT_OF_FRAME"),
                  ([(260, 180, 45, 55)], "FACE_TOO_SMALL")]
@@ -122,6 +122,16 @@ class CaptureQualityTest(unittest.TestCase):
             self.assert_result(result, request, "RETAKE_REQUIRED")
             self.assertEqual(result["reasonCodes"], [reason])
             self.assertEqual(detector.input_sizes, [(640, 480)])
+
+    def test_large_webcam_face_missing_at_native_size_uses_scaled_inference(self):
+        class ScaleDetector(Detector):
+            def detect(self, image):
+                self.boxes = [] if image.shape[1] > 640 else [(210, 100, 220, 270)]
+                return super().detect(image)
+        detector = ScaleDetector([])
+        request = payload(textured_photo().resize((1280, 960)))
+        self.assert_result(evaluate_capture_quality(request, detector=detector), request, "QUALITY_PASS")
+        self.assertEqual(detector.input_sizes, [(1280, 960), (640, 480)])
 
     def test_valid_capture_uses_only_injected_face_detector_without_identifying(self):
         request, detector = payload(), Detector([(210, 100, 220, 270)])
@@ -205,6 +215,15 @@ class CaptureQualityTest(unittest.TestCase):
         result = evaluate_capture_quality(request)
         self.assert_result(result, request, "UNCERTAIN")
         self.assertEqual(result["reasonCodes"], ["DOCUMENT_FRAME_UNCONFIRMED"])
+
+    def test_complete_card_against_light_desk_still_checks_portrait(self):
+        image = Image.new("RGB", (800, 600), (184, 184, 184))
+        card = synthetic_card_with_portrait_detail().crop((115, 125, 686, 476))
+        ImageDraw.Draw(card).rectangle((0, 0, 570, 350), outline=(210, 210, 210), width=6)
+        image.paste(card, (115, 125))
+        request = payload(image, "DOCUMENT_FRONT")
+        self.assert_result(evaluate_capture_quality(request, detector=Detector([(50, 45, 110, 90)])), request, "QUALITY_PASS")
+        self.assertNotEqual(evaluate_capture_quality(request, detector=Detector([]))["state"], "QUALITY_PASS")
 
     def test_card_too_small_or_cropped_requires_retake(self):
         small = Image.new("RGB", (800, 600), (65, 75, 85))

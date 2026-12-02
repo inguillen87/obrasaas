@@ -30,7 +30,7 @@ CAPTURE_QUALITY_KINDS = {"DOCUMENT_FRONT", "DOCUMENT_BACK", "SELFIE"}
 CAPTURE_QUALITY_MODEL_SHA = hashlib.sha256(json.dumps(MODEL_MANIFEST[:1], separators=(",", ":")).encode()).hexdigest()
 CAPTURE_QUALITY_REASONS = frozenset({
     "IMAGE_DECODE_FAILED", "IMAGE_TOO_SMALL", "IMAGE_TOO_DARK", "IMAGE_TOO_BRIGHT",
-    "IMAGE_LOW_CONTRAST", "IMAGE_BLURRED", "SINGLE_FACE_REQUIRED", "FACE_TOO_SMALL",
+    "IMAGE_LOW_CONTRAST", "IMAGE_BLURRED", "SINGLE_FACE_REQUIRED", "NO_FACE_DETECTED", "MULTIPLE_FACES_DETECTED", "FACE_TOO_SMALL",
     "FACE_OUT_OF_FRAME", "DOCUMENT_FRAME_UNCONFIRMED", "DOCUMENT_TOO_SMALL",
     "DOCUMENT_OUT_OF_FRAME", "DOCUMENT_PORTRAIT_UNCONFIRMED", "QUALITY_SERVICE_UNAVAILABLE",
 })
@@ -195,6 +195,28 @@ def _capture_pixels(gray):
     return reasons
 
 
+def _detect_faces(image, detector):
+    """Retry an empty high-resolution detection at a scale suited to large faces."""
+    import cv2
+    height, width = image.shape[:2]
+    detector.setInputSize((width, height))
+    _, faces = detector.detect(image)
+    if (faces is not None and len(faces)) or max(width, height) <= 640:
+        return faces
+    factor = 640 / max(width, height)
+    small_width, small_height = max(1, round(width * factor)), max(1, round(height * factor))
+    small = cv2.resize(image, (small_width, small_height), interpolation=cv2.INTER_AREA)
+    detector.setInputSize((small_width, small_height))
+    _, faces = detector.detect(small)
+    if faces is not None and len(faces):
+        # Return the box and five landmarks in original image coordinates;
+        # leave the detector confidence untouched for the existing checks.
+        faces = faces.copy()
+        faces[:, 0:14:2] *= width / small_width
+        faces[:, 1:14:2] *= height / small_height
+    return faces
+
+
 def _document_portrait(image, polygon, bounds, detector):
     """Confirm one usable printed portrait; never compare or identify its face."""
     import cv2
@@ -202,8 +224,7 @@ def _document_portrait(image, polygon, bounds, detector):
     x, y, box_w, box_h = bounds
     candidate = image[y:y + box_h, x:x + box_w]
     detector = detector if detector is not None else load_quality_detector()
-    detector.setInputSize((box_w, box_h))
-    _, faces = detector.detect(candidate)
+    faces = _detect_faces(candidate, detector)
     if faces is None or len(faces) != 1:
         return "RETAKE_REQUIRED", ["DOCUMENT_PORTRAIT_UNCONFIRMED"]
     detected = np.asarray(faces[0], dtype=float)
@@ -226,12 +247,10 @@ def _document_portrait(image, polygon, bounds, detector):
     return "QUALITY_PASS", []
 
 
-def _document_capture(image, require_portrait=False, detector=None):
-    """Locate a card candidate and optional portrait, never classify a DNI."""
+def _card_outlines(blurred, low, high):
     import cv2
-    height, width = image.shape[:2]
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    edges = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), 40, 120)
+    height, width = blurred.shape
+    edges = cv2.Canny(blurred, low, high)
     edges = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5)))
     contours, _ = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
     candidates = []
@@ -251,17 +270,33 @@ def _document_capture(image, require_portrait=False, detector=None):
             continue
         x, y, box_w, box_h = cv2.boundingRect(polygon)
         candidates.append((area, x, y, box_w, box_h, polygon))
+    return candidates
+
+
+def _document_capture(image, require_portrait=False, detector=None):
+    """Locate a card candidate and optional portrait, never classify a DNI."""
+    import cv2
+    height, width = image.shape[:2]
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    margin_x, margin_y = max(3, round(width * 0.015)), max(3, round(height * 0.015))
+    def fits_frame(candidate):
+        area, x, y, width_px, height_px, _ = candidate
+        return (area >= width * height * 0.18 and x > margin_x and y > margin_y
+                and x + width_px < width - margin_x and y + height_px < height - margin_y)
+
+    candidates = _card_outlines(blurred, 40, 120)
+    # A clear card against a similarly light desk can have weaker edges
+    # than its printed portrait. Retry the outline at lower contrast only
+    # when the first pass found no object large enough to be the card.
+    if not any(candidate[0] >= width * height * 0.18 for candidate in candidates):
+        candidates.extend(item for item in _card_outlines(blurred, 20, 60) if fits_frame(item))
     if not candidates:
         return "UNCERTAIN", ["DOCUMENT_FRAME_UNCONFIRMED"]
-    margin_x, margin_y = max(3, round(width * 0.015)), max(3, round(height * 0.015))
     # A background frame may be larger than the complete card inside it.
     # Select among candidates that meet the existing size and frame gates;
     # if none qualify, preserve the original largest-candidate rejection.
-    framed_candidates = [candidate for candidate in candidates
-                         if candidate[0] >= width * height * 0.18
-                         and candidate[1] > margin_x and candidate[2] > margin_y
-                         and candidate[1] + candidate[3] < width - margin_x
-                         and candidate[2] + candidate[4] < height - margin_y]
+    framed_candidates = [candidate for candidate in candidates if fits_frame(candidate)]
     area, x, y, box_w, box_h, polygon = max(framed_candidates or candidates, key=lambda value: value[0])
     if area < width * height * 0.18:
         return "RETAKE_REQUIRED", ["DOCUMENT_TOO_SMALL"]
@@ -309,10 +344,11 @@ def evaluate_capture_quality(payload, detector=None):
             return _quality_result(payload, "UNCERTAIN", ["QUALITY_SERVICE_UNAVAILABLE"])
     try:
         detector = detector if detector is not None else load_quality_detector()
-        detector.setInputSize((width, height))
-        _, faces = detector.detect(image)
-        if faces is None or len(faces) != 1:
-            return _quality_result(payload, "RETAKE_REQUIRED", ["SINGLE_FACE_REQUIRED"])
+        faces = _detect_faces(image, detector)
+        if faces is None or not len(faces):
+            return _quality_result(payload, "RETAKE_REQUIRED", ["NO_FACE_DETECTED"])
+        if len(faces) > 1:
+            return _quality_result(payload, "RETAKE_REQUIRED", ["MULTIPLE_FACES_DETECTED"])
         detected = np.asarray(faces[0], dtype=float)
         if detected.ndim != 1 or detected.size != 15 or not np.isfinite(detected).all() or not 0.90 <= detected[-1] <= 1:
             return _quality_result(payload, "UNCERTAIN", ["QUALITY_SERVICE_UNAVAILABLE"])
@@ -332,8 +368,7 @@ def evaluate_capture_quality(payload, detector=None):
 def face(image, detector):
     import cv2
     height, width = image.shape[:2]
-    detector.setInputSize((width, height))
-    _, faces = detector.detect(image)
+    faces = _detect_faces(image, detector)
     if faces is None or len(faces) != 1:
         raise BiometricError("BIOMETRIC_SINGLE_FACE_REQUIRED")
     detected = faces[0]

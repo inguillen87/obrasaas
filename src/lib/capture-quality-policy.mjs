@@ -15,6 +15,8 @@ const messages=Object.freeze({
  IMAGE_TOO_DARK:'La imagen está demasiado oscura. Buscá luz de frente y volvé a tomarla.',
  IMAGE_TOO_SMALL:'La resolución es demasiado baja. Tomá una fotografía nueva con mayor tamaño.',
  QUALITY_SERVICE_UNAVAILABLE:'No pudimos completar el control de calidad. Conservá las imágenes y volvé a intentar más tarde.',
+ NO_FACE_DETECTED:'No logramos detectar tu rostro. Mirá a la cámara y dejá un poco de espacio alrededor de la cabeza.',
+ MULTIPLE_FACES_DETECTED:'El detector encontró más de un rostro. Encuadrá sólo tu cara y dejá fuera el documento y las fotos del fondo.',
  SINGLE_FACE_REQUIRED:'Necesitamos un solo rostro visible. Sacá la selfie mirando a la cámara, sin sostener el documento ni incluir a otra persona.',
 });
 export function captureQualityFeedback(code){
