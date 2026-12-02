@@ -1406,7 +1406,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/app/(identity)/cuenta/participant-kyc-capture.js",
-          "sha256": "6af107708d2e98995af228f27513303f21863b828cf288c97250940b27bff03f"
+          "sha256": "bbf216d17074eece9765f9d30b50ef2b46933069874242b54052dedc96f54a72"
         },
         {
           "path": "src/app/(identity)/cuenta/participant-kyc-capture.module.css",
@@ -3919,7 +3919,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/app/(identity)/cuenta/participant-kyc-capture.js",
-          "sha256": "6af107708d2e98995af228f27513303f21863b828cf288c97250940b27bff03f"
+          "sha256": "bbf216d17074eece9765f9d30b50ef2b46933069874242b54052dedc96f54a72"
         },
         {
           "path": "src/app/(identity)/cuenta/participant-kyc-capture.module.css",
@@ -39381,9 +39381,9 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         "path": "src/app/(identity)/cuenta/participant-kyc-capture.js",
         "status": "MODIFIED",
         "previousSha256": "4bb518abaa9fb4f013b4729b513d0d692e00328db479d85700595ce30725e863",
-        "currentSha256": "6af107708d2e98995af228f27513303f21863b828cf288c97250940b27bff03f",
+        "currentSha256": "bbf216d17074eece9765f9d30b50ef2b46933069874242b54052dedc96f54a72",
         "previousBytes": 8991,
-        "currentBytes": 10914,
+        "currentBytes": 11332,
         "inverseHunks": [
           {
             "currentOffsetCharacters": 2697,
@@ -39411,14 +39411,29 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
             "previousText": "   <div className={styles.actions}><button type=\"button\" disabled={locked||!value.front} onClick={()=>onStep(1)}>Continuar al dorso</button></div>\n"
           },
           {
-            "currentOffsetCharacters": 7861,
+            "currentOffsetCharacters": 7102,
+            "currentText": "    <p><strong>Parte de atrás del documento</strong></p>\n    <p>Para incluirla, elegí «Agregar foto del dorso». Después podés usar la cámara o subir una imagen.</p>\n    <label className={styles.choice} style={{padding:'12px 16px',border:'1px solid #97acbf',borderRadius:8,backgroundColor:'#f1f6fa'}}><input type=\"checkbox\" disabled={locked} checked={value.backConsent===true} onChange={event=>onBackConsent(event.target.checked)}/><span><strong>Agregar foto del dorso</strong><br/>Leí el aviso y autorizo agregar el dorso para su revisión.</span></label>\n",
+            "previousText": "    <p>Podés agregar el dorso para completar la documentación. Elegí si querés incluirlo.</p>\n"
+          },
+          {
+            "currentOffsetCharacters": 7790,
+            "currentText": "",
+            "previousText": "    <label className={styles.choice}><input type=\"checkbox\" disabled={locked} checked={value.backConsent===true} onChange={event=>onBackConsent(event.target.checked)}/><span>Leí el aviso y autorizo agregar el dorso para su revisión.</span></label>\n"
+          },
+          {
+            "currentOffsetCharacters": 8074,
             "currentText": "   <div className={styles.actions}><button type=\"button\" disabled={locked} onClick={()=>onStep(0)}>Volver al frente</button><button type=\"button\" disabled={locked||!value.front||!backReady} onClick={()=>onStep(2)}>{retake?.readyForReview?'Revisar presentación':value.backConsent===true?'Continuar a la selfie':'Continuar sin dorso'}</button></div>\n",
             "previousText": "   <div className={styles.actions}><button type=\"button\" disabled={locked} onClick={()=>onStep(0)}>Volver al frente</button><button type=\"button\" disabled={locked||!value.front||!backReady} onClick={()=>onStep(2)}>{value.backConsent===true?'Continuar a la selfie':'Continuar sin dorso'}</button></div>\n"
           },
           {
-            "currentOffsetCharacters": 8776,
-            "currentText": "   <p className={styles.note}>Al enviar comprobamos el encuadre y la calidad antes de guardar las fotos. «Enviar para verificar» autoriza comparar el rostro del documento con tu selfie. También podés enviarlas sin comparación facial. Esto no habilita el acceso automáticamente.</p>\n   <details className={styles.optional}><summary>Privacidad y opciones</summary>\n    <p><strong>Presentación de imágenes</strong></p><p>{notices.privacyNotice.text}</p>\n    <p>{CAPTURE_QUALITY_NOTICE}</p>\n    <p><strong>Comparación facial opcional</strong></p><p>{matchingBiometricNotice?.text||'Este intento conserva un aviso anterior. Consultá el estado vigente antes de preparar otra presentación.'}</p>\n    {value.backConsent===true&&notices.documentBackNotice&&<><p><strong>Dorso del documento</strong></p><p>{notices.documentBackNotice.text}</p></>}\n    {notices.externalOcrNotice&&<div><p><strong>Lectura opcional del documento</strong></p><p>{notices.externalOcrNotice.text}</p><label className={styles.choice}><input type=\"checkbox\" disabled={locked} checked={value.ocrConsent===true} onChange={event=>onEdit('ocrConsent',event.target.checked)}/><span>Autorizo la lectura asistida del frente de mi documento según este aviso.</span></label></div>}\n    <a href=\"/privacidad\" target=\"_blank\" rel=\"noopener noreferrer\">Política de privacidad ↗</a>\n   </details>\n   {!locked&&!submitReady&&value.front&&value.selfie&&<p role=\"status\" className={styles.note}>Comprobá los avisos vigentes antes de enviar. Tus imágenes siguen preparadas en esta pantalla.</p>}\n   <div className={styles.actions+' '+styles.submitChoices}><button type=\"button\" disabled={locked||submitBlocked||!submitReady} onClick={event=>onSubmitChoice(event,'ASSISTED')}>Enviar para verificar</button><button type=\"button\" disabled={locked||submitBlocked||!submitReady} onClick={event=>onSubmitChoice(event,'MANUAL')}>Solicitar revisión sin comparación facial</button></div>\n",
-            "previousText": "   <details className={styles.privacy}><summary>Leer el aviso de presentación</summary><p>{notices.privacyNotice.text}</p><a href=\"/privacidad\" target=\"_blank\" rel=\"noopener noreferrer\">Política de privacidad ↗</a></details>\n   <p className={styles.note}>{CAPTURE_QUALITY_NOTICE}</p>\n   <label className={styles.choice}><input required={step===2} type=\"checkbox\" disabled={locked} checked={value.consent} onChange={event=>onEdit('consent',event.target.checked)}/><span>Leí el aviso y autorizo presentar estas imágenes para su revisión.</span></label>\n   {precommit&&<fieldset className={styles.privacy}><legend>Elegí cómo presentar las fotografías</legend><p>Las dos opciones requieren revisión humana y no habilitan permisos.</p><details><summary>Leer el aviso de comparación</summary><p>{matchingBiometricNotice?.text||'Conservamos el aviso de esta solicitud. Consultá el estado antes de cambiar este intento.'}</p></details><label className={styles.choice}><input required={step===2} type=\"radio\" name=\"biometric-mode\" disabled={locked} checked={value.biometricMode==='MANUAL'} onChange={()=>onBiometricMode('MANUAL')}/><span>Presentar para revisión manual, sin comparación facial.</span></label><label className={styles.choice}><input required={step===2} type=\"radio\" name=\"biometric-mode\" disabled={locked||!matchingBiometricNotice} checked={value.biometricMode==='ASSISTED'} onChange={()=>onBiometricMode('ASSISTED')}/><span>Autorizo comparar el frente y la selfie antes de guardar.</span></label></fieldset>}\n   {(notices.externalOcrNotice||!precommit&&notices.privateBiometricNotice)&&<details className={styles.optional}><summary>Opciones de análisis de la presentación</summary>\n    <p>Estas opciones son independientes y podés continuar sin activarlas.</p>\n    {notices.externalOcrNotice&&<div><details className={styles.privacy}><summary>Cómo se realiza la lectura del documento</summary><p>{notices.externalOcrNotice.text}</p></details><label className={styles.choice}><input type=\"checkbox\" disabled={locked} checked={value.ocrConsent===true} onChange={event=>onEdit('ocrConsent',event.target.checked)}/><span>Autorizo la lectura asistida del frente de mi documento según el aviso.</span></label></div>}\n    {!precommit&&notices.privateBiometricNotice&&<div><details className={styles.privacy}><summary>Cómo se comparan las fotografías</summary><p>{matchingBiometricNotice?.text||'Este intento conserva el aviso que elegiste al prepararlo. Podés consultar su versión en la política de privacidad.'}</p></details><label className={styles.choice}><input type=\"checkbox\" disabled={locked} checked={value.biometricConsent===true} onChange={event=>onEdit('biometricConsent',event.target.checked)}/><span>Autorizo la comparación facial privada según el aviso.</span></label></div>}\n   </details>}\n   <p className={styles.note}>Al presentar, las imágenes quedan pendientes de revisión.</p>\n"
+            "currentOffsetCharacters": 8457,
+            "currentText": "   <div className={styles.actions}><button type=\"button\" disabled={locked} onClick={()=>onStep(1)}>Volver al dorso</button></div>\n   {!value.selfie&&<p><strong>Falta tu selfie.</strong> Tomá o elegí una foto de tu rostro. Después confirmala con «Usar fotografía revisada».</p>}\n",
+            "previousText": "   <p>Mostrá sólo tu rostro, de frente y con buena luz. No sostengas el documento en esta foto.</p>\n"
+          },
+          {
+            "currentOffsetCharacters": 9167,
+            "currentText": "   <p className={styles.note}>Tu presentación queda en «Equipo e identidad» de esta obra. Otra persona con permisos de administración o dirección revisa las fotos y decide. Al enviar comprobamos el encuadre y la calidad antes de guardar las fotos. «Enviar para verificar» autoriza comparar el rostro del documento con tu selfie. También podés enviarlas sin comparación facial. Esto no habilita el acceso automáticamente.</p>\n   <div className={styles.actions+' '+styles.submitChoices}><button type=\"button\" disabled={locked||submitBlocked||!submitReady} onClick={event=>onSubmitChoice(event,'ASSISTED')}>Enviar para verificar</button><button type=\"button\" disabled={locked||submitBlocked||!submitReady} onClick={event=>onSubmitChoice(event,'MANUAL')}>Solicitar revisión sin comparación facial</button></div>\n   <details className={styles.optional}><summary>Privacidad y opciones</summary>\n    <p><strong>Presentación de imágenes</strong></p><p>{notices.privacyNotice.text}</p>\n    <p>{CAPTURE_QUALITY_NOTICE}</p>\n    <p><strong>Comparación facial opcional</strong></p><p>{matchingBiometricNotice?.text||'Este intento conserva un aviso anterior. Consultá el estado vigente antes de preparar otra presentación.'}</p>\n    {value.backConsent===true&&notices.documentBackNotice&&<><p><strong>Dorso del documento</strong></p><p>{notices.documentBackNotice.text}</p></>}\n    {notices.externalOcrNotice&&<div><p><strong>Lectura opcional del documento</strong></p><p>{notices.externalOcrNotice.text}</p><label className={styles.choice}><input type=\"checkbox\" disabled={locked} checked={value.ocrConsent===true} onChange={event=>onEdit('ocrConsent',event.target.checked)}/><span>Autorizo la lectura asistida del frente de mi documento según este aviso.</span></label></div>}\n    <a href=\"/privacidad\" target=\"_blank\" rel=\"noopener noreferrer\">Política de privacidad ↗</a>\n   </details>\n   {!locked&&!submitReady&&value.front&&value.selfie&&<p role=\"status\" className={styles.note}>Comprobá los avisos vigentes antes de enviar. Tus imágenes siguen preparadas en esta pantalla.</p>}\n\n\n",
+            "previousText": "   <details className={styles.privacy}><summary>Leer el aviso de presentación</summary><p>{notices.privacyNotice.text}</p><a href=\"/privacidad\" target=\"_blank\" rel=\"noopener noreferrer\">Política de privacidad ↗</a></details>\n   <p className={styles.note}>{CAPTURE_QUALITY_NOTICE}</p>\n   <label className={styles.choice}><input required={step===2} type=\"checkbox\" disabled={locked} checked={value.consent} onChange={event=>onEdit('consent',event.target.checked)}/><span>Leí el aviso y autorizo presentar estas imágenes para su revisión.</span></label>\n   {precommit&&<fieldset className={styles.privacy}><legend>Elegí cómo presentar las fotografías</legend><p>Las dos opciones requieren revisión humana y no habilitan permisos.</p><details><summary>Leer el aviso de comparación</summary><p>{matchingBiometricNotice?.text||'Conservamos el aviso de esta solicitud. Consultá el estado antes de cambiar este intento.'}</p></details><label className={styles.choice}><input required={step===2} type=\"radio\" name=\"biometric-mode\" disabled={locked} checked={value.biometricMode==='MANUAL'} onChange={()=>onBiometricMode('MANUAL')}/><span>Presentar para revisión manual, sin comparación facial.</span></label><label className={styles.choice}><input required={step===2} type=\"radio\" name=\"biometric-mode\" disabled={locked||!matchingBiometricNotice} checked={value.biometricMode==='ASSISTED'} onChange={()=>onBiometricMode('ASSISTED')}/><span>Autorizo comparar el frente y la selfie antes de guardar.</span></label></fieldset>}\n   {(notices.externalOcrNotice||!precommit&&notices.privateBiometricNotice)&&<details className={styles.optional}><summary>Opciones de análisis de la presentación</summary>\n    <p>Estas opciones son independientes y podés continuar sin activarlas.</p>\n    {notices.externalOcrNotice&&<div><details className={styles.privacy}><summary>Cómo se realiza la lectura del documento</summary><p>{notices.externalOcrNotice.text}</p></details><label className={styles.choice}><input type=\"checkbox\" disabled={locked} checked={value.ocrConsent===true} onChange={event=>onEdit('ocrConsent',event.target.checked)}/><span>Autorizo la lectura asistida del frente de mi documento según el aviso.</span></label></div>}\n    {!precommit&&notices.privateBiometricNotice&&<div><details className={styles.privacy}><summary>Cómo se comparan las fotografías</summary><p>{matchingBiometricNotice?.text||'Este intento conserva el aviso que elegiste al prepararlo. Podés consultar su versión en la política de privacidad.'}</p></details><label className={styles.choice}><input type=\"checkbox\" disabled={locked} checked={value.biometricConsent===true} onChange={event=>onEdit('biometricConsent',event.target.checked)}/><span>Autorizo la comparación facial privada según el aviso.</span></label></div>}\n   </details>}\n   <p className={styles.note}>Al presentar, las imágenes quedan pendientes de revisión.</p>\n   <div className={styles.actions}><button type=\"button\" disabled={locked} onClick={()=>onStep(1)}>Volver al dorso</button></div>\n"
           }
         ]
       },
@@ -52253,7 +52268,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/app/(identity)/cuenta/participant-kyc-capture.js",
-            "sha256": "6af107708d2e98995af228f27513303f21863b828cf288c97250940b27bff03f"
+            "sha256": "bbf216d17074eece9765f9d30b50ef2b46933069874242b54052dedc96f54a72"
           },
           {
             "path": "src/app/(identity)/cuenta/participant-kyc-capture.module.css",
@@ -62075,7 +62090,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/app/(identity)/cuenta/participant-kyc-capture.js",
-            "sha256": "6af107708d2e98995af228f27513303f21863b828cf288c97250940b27bff03f"
+            "sha256": "bbf216d17074eece9765f9d30b50ef2b46933069874242b54052dedc96f54a72"
           },
           {
             "path": "src/app/(identity)/cuenta/participant-kyc-capture.module.css",

@@ -53,18 +53,21 @@ export function ParticipantKycCapture({active=true,step,onStep,captureRetakes={}
   </div>
   <div hidden={step!==1}>
    {backAvailable?<>
-    <p>Podés agregar el dorso para completar la documentación. Elegí si querés incluirlo.</p>
+    <p><strong>Parte de atrás del documento</strong></p>
+    <p>Para incluirla, elegí «Agregar foto del dorso». Después podés usar la cámara o subir una imagen.</p>
+    <label className={styles.choice} style={{padding:'12px 16px',border:'1px solid #97acbf',borderRadius:8,backgroundColor:'#f1f6fa'}}><input type="checkbox" disabled={locked} checked={value.backConsent===true} onChange={event=>onBackConsent(event.target.checked)}/><span><strong>Agregar foto del dorso</strong><br/>Leí el aviso y autorizo agregar el dorso para su revisión.</span></label>
     <details className={styles.privacy}><summary>Leer el aviso del dorso</summary><p>{notices.documentBackNotice.text}</p></details>
-    <label className={styles.choice}><input type="checkbox" disabled={locked} checked={value.backConsent===true} onChange={event=>onBackConsent(event.target.checked)}/><span>Leí el aviso y autorizo agregar el dorso para su revisión.</span></label>
     {value.backConsent===true&&<KycPhotoPreparation key={'back:'+(captureRetakes.back||0)} kind="back" active={active&&step===1} disabled={locked} onChange={(file,options)=>onFile('back',file,options)}/>}
    </>:<p>En esta presentación podés continuar con el frente y tu selfie.</p>}
    <div className={styles.actions}><button type="button" disabled={locked} onClick={()=>onStep(0)}>Volver al frente</button><button type="button" disabled={locked||!value.front||!backReady} onClick={()=>onStep(2)}>{retake?.readyForReview?'Revisar presentación':value.backConsent===true?'Continuar a la selfie':'Continuar sin dorso'}</button></div>
   </div>
   <div hidden={step!==2}>
-   <p>Mostrá sólo tu rostro, de frente y con buena luz. No sostengas el documento en esta foto.</p>
+   <div className={styles.actions}><button type="button" disabled={locked} onClick={()=>onStep(1)}>Volver al dorso</button></div>
+   {!value.selfie&&<p><strong>Falta tu selfie.</strong> Tomá o elegí una foto de tu rostro. Después confirmala con «Usar fotografía revisada».</p>}
    <KycPhotoPreparation key={'selfie:'+(captureRetakes.selfie||0)} kind="selfie" active={active&&step===2} disabled={locked} onChange={(file,options)=>onFile('selfie',file,options)}/>
    <div className={styles.checklist} aria-label="Imágenes preparadas"><span>{value.front?'✓':'○'} Frente</span><span>{value.backConsent===true?(value.back?'✓ Dorso':'○ Dorso'):'Dorso omitido'}</span><span>{value.selfie?'✓':'○'} Selfie</span></div>
-   <p className={styles.note}>Al enviar comprobamos el encuadre y la calidad antes de guardar las fotos. «Enviar para verificar» autoriza comparar el rostro del documento con tu selfie. También podés enviarlas sin comparación facial. Esto no habilita el acceso automáticamente.</p>
+   <p className={styles.note}>Tu presentación queda en «Equipo e identidad» de esta obra. Otra persona con permisos de administración o dirección revisa las fotos y decide. Al enviar comprobamos el encuadre y la calidad antes de guardar las fotos. «Enviar para verificar» autoriza comparar el rostro del documento con tu selfie. También podés enviarlas sin comparación facial. Esto no habilita el acceso automáticamente.</p>
+   <div className={styles.actions+' '+styles.submitChoices}><button type="button" disabled={locked||submitBlocked||!submitReady} onClick={event=>onSubmitChoice(event,'ASSISTED')}>Enviar para verificar</button><button type="button" disabled={locked||submitBlocked||!submitReady} onClick={event=>onSubmitChoice(event,'MANUAL')}>Solicitar revisión sin comparación facial</button></div>
    <details className={styles.optional}><summary>Privacidad y opciones</summary>
     <p><strong>Presentación de imágenes</strong></p><p>{notices.privacyNotice.text}</p>
     <p>{CAPTURE_QUALITY_NOTICE}</p>
@@ -74,8 +77,8 @@ export function ParticipantKycCapture({active=true,step,onStep,captureRetakes={}
     <a href="/privacidad" target="_blank" rel="noopener noreferrer">Política de privacidad ↗</a>
    </details>
    {!locked&&!submitReady&&value.front&&value.selfie&&<p role="status" className={styles.note}>Comprobá los avisos vigentes antes de enviar. Tus imágenes siguen preparadas en esta pantalla.</p>}
-   <div className={styles.actions+' '+styles.submitChoices}><button type="button" disabled={locked||submitBlocked||!submitReady} onClick={event=>onSubmitChoice(event,'ASSISTED')}>Enviar para verificar</button><button type="button" disabled={locked||submitBlocked||!submitReady} onClick={event=>onSubmitChoice(event,'MANUAL')}>Solicitar revisión sin comparación facial</button></div>
-   <div className={styles.actions}><button type="button" disabled={locked} onClick={()=>onStep(1)}>Volver al dorso</button></div>
+
+
   </div>
  </div>;
 }
