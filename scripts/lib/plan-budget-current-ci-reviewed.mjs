@@ -1774,7 +1774,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/lib/field-hours-report.mjs",
-          "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+          "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
         },
         {
           "path": "src/lib/field-media-privacy.mjs",
@@ -2460,7 +2460,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/lib/field-hours-report.mjs",
-          "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+          "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
         },
         {
           "path": "src/lib/field-media-privacy.mjs",
@@ -2886,7 +2886,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/lib/field-hours-report.mjs",
-          "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+          "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
         },
         {
           "path": "src/lib/field-media-privacy.mjs",
@@ -5423,7 +5423,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/lib/field-hours-report.mjs",
-          "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+          "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
         },
         {
           "path": "src/lib/field-media-privacy.mjs",
@@ -6575,7 +6575,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/lib/field-hours-report.mjs",
-          "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+          "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
         },
         {
           "path": "src/lib/field-media-privacy.mjs",
@@ -7744,7 +7744,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/lib/field-hours-report.mjs",
-          "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+          "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
         },
         {
           "path": "src/lib/field-media-privacy.mjs",
@@ -8683,7 +8683,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/lib/field-hours-report.mjs",
-          "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+          "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
         },
         {
           "path": "src/lib/field-media-privacy.mjs",
@@ -9545,7 +9545,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         },
         {
           "path": "src/lib/field-hours-report.mjs",
-          "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+          "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
         },
         {
           "path": "src/lib/field-media-privacy.mjs",
@@ -41467,9 +41467,9 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         "path": "src/lib/field-hours-report.mjs",
         "status": "MODIFIED",
         "previousSha256": "b55b767d61278bde31cb9ce4ef64faee5320fc7fe1b1bcc54559860bb4576731",
-        "currentSha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77",
+        "currentSha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d",
         "previousBytes": 13244,
-        "currentBytes": 18521,
+        "currentBytes": 18550,
         "inverseHunks": [
           {
             "currentOffsetCharacters": 154,
@@ -41493,16 +41493,16 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "currentOffsetCharacters": 13980,
-            "currentText": " const effectiveClosed=rows.filter(row=>row.effective.closed),effectiveReady=effectiveClosed.filter(row=>row.evidenceStatus==='READY'&&row.auditStatus==='CONFIRMED');\n const effectiveTotalsComplete=rows.every(row=>row.effective.state!=='UNCONFIRMED');\n const totals={effectiveTotalsComplete,effectiveUnconfirmedShifts:rows.filter(row=>row.effective.state==='UNCONFIRMED').length,humanCorrectedShifts:effectiveClosed.filter(row=>row.effective.basis==='HUMAN_APPROVED').length,closedEffectiveNetMs:effectiveTotalsComplete?safeSum(effectiveClosed.map(row=>({netMs:row.effective.netMs})),'netMs'):null,closedEffectiveEvidenceReadyNetMs:effectiveTotalsComplete?safeSum(effectiveReady.map(row=>({netMs:row.effective.netMs})),'netMs'):null,shifts:rows.length,closed:closed.length,open:rows.filter(row=>!row.effective.closed&&['OPEN','ON_BREAK'].includes(row.status)).length,integrityReview:rows.filter(row=>row.status==='INTEGRITY_REVIEW_REQUIRED').length,pendingAttendanceReview:rows.filter(row=>row.evidenceStatus==='PENDING_REVIEW').length,rejectedAttendance:rows.filter(row=>row.evidenceStatus==='REJECTED').length,auditReview:rows.filter(row=>row.auditStatus!=='CONFIRMED').length,closedElapsedMs:safeSum(closed,'elapsedMs'),closedBreakMs:safeSum(closed,'breakMs'),closedObservedNetMs:safeSum(closed,'netMs'),closedEvidenceReadyNetMs:safeSum(ready,'netMs')};\n",
+            "currentText": " const effectiveClosed=rows.filter(row=>row.effective.closed),effectiveReady=effectiveClosed.filter(row=>workerMap.has(row.workerId)&&row.evidenceStatus==='READY'&&row.auditStatus==='CONFIRMED');\n const effectiveTotalsComplete=rows.every(row=>row.effective.state!=='UNCONFIRMED');\n const totals={effectiveTotalsComplete,effectiveUnconfirmedShifts:rows.filter(row=>row.effective.state==='UNCONFIRMED').length,humanCorrectedShifts:effectiveClosed.filter(row=>row.effective.basis==='HUMAN_APPROVED').length,closedEffectiveNetMs:effectiveTotalsComplete?safeSum(effectiveClosed.map(row=>({netMs:row.effective.netMs})),'netMs'):null,closedEffectiveEvidenceReadyNetMs:effectiveTotalsComplete?safeSum(effectiveReady.map(row=>({netMs:row.effective.netMs})),'netMs'):null,shifts:rows.length,closed:closed.length,open:rows.filter(row=>!row.effective.closed&&['OPEN','ON_BREAK'].includes(row.status)).length,integrityReview:rows.filter(row=>row.status==='INTEGRITY_REVIEW_REQUIRED').length,pendingAttendanceReview:rows.filter(row=>row.evidenceStatus==='PENDING_REVIEW').length,rejectedAttendance:rows.filter(row=>row.evidenceStatus==='REJECTED').length,auditReview:rows.filter(row=>row.auditStatus!=='CONFIRMED').length,closedElapsedMs:safeSum(closed,'elapsedMs'),closedBreakMs:safeSum(closed,'breakMs'),closedObservedNetMs:safeSum(closed,'netMs'),closedEvidenceReadyNetMs:safeSum(ready,'netMs')};\n",
             "previousText": " const totals={shifts:rows.length,closed:closed.length,open:rows.filter(row=>['OPEN','ON_BREAK'].includes(row.status)).length,integrityReview:rows.filter(row=>row.status==='INTEGRITY_REVIEW_REQUIRED').length,pendingAttendanceReview:rows.filter(row=>row.evidenceStatus==='PENDING_REVIEW').length,rejectedAttendance:rows.filter(row=>row.evidenceStatus==='REJECTED').length,auditReview:rows.filter(row=>row.auditStatus!=='CONFIRMED').length,closedElapsedMs:safeSum(closed,'elapsedMs'),closedBreakMs:safeSum(closed,'breakMs'),closedObservedNetMs:safeSum(closed,'netMs'),closedEvidenceReadyNetMs:safeSum(ready,'netMs')};\n"
           },
           {
-            "currentOffsetCharacters": 16382,
+            "currentOffsetCharacters": 16411,
             "currentText": " const columns=['report_digest','generated_at_utc','selection','allocation','from_local_date','until_local_date_exclusive','time_zone','project_id','worker_id','worker_current_name','recorded_by_actor_id','shift_id','local_start_date','started_at_utc','ended_at_utc','observed_through_at_utc','duration_scope','shift_status','attendance_evidence_status','audit_status','ready_for_operational_review','elapsed_ms','registered_break_ms','observed_net_ms','source_digest','source_event_ids_json','predecessor_event_id','event_reviews_and_receipts_json','integrity_issues_json','effective_state','effective_end_at_utc','effective_net_ms','effective_basis','effective_source_digest','closure_decision_receipt_id','closure_reviewed_by','closure_approved_at_utc','salary_calculated','payment_enabled'];\n",
             "previousText": " const columns=['report_digest','generated_at_utc','selection','allocation','from_local_date','until_local_date_exclusive','time_zone','project_id','worker_id','worker_current_name','recorded_by_actor_id','shift_id','local_start_date','started_at_utc','ended_at_utc','observed_through_at_utc','duration_scope','shift_status','attendance_evidence_status','audit_status','ready_for_operational_review','elapsed_ms','registered_break_ms','observed_net_ms','source_digest','source_event_ids_json','predecessor_event_id','event_reviews_and_receipts_json','integrity_issues_json','salary_calculated','payment_enabled'];\n"
           },
           {
-            "currentOffsetCharacters": 17358,
+            "currentOffsetCharacters": 17387,
             "currentText": " for(const row of values)lines.push([report.reportDigest,report.generatedAt,report.period.selection,report.period.allocation,report.period.fromDate,report.period.untilDate,report.period.timeZone,report.projectId,row?.workerId,row?.workerCurrentName,row?.recordedBy,row?.shiftId,row?.localStartDate,row?.startedAt,row?.endedAt,row?.lastRecordedAt,row?.durationScope,row?.status||'NO_SHIFTS_IN_SELECTION',row?.evidenceStatus,row?.auditStatus,row?.readyForOperationalReview??false,row?.elapsedMs,row?.breakMs,row?.netMs,row?.sourceDigest,row?.sourceEventIds||[],row?.previousEventId,row?.events||[],row?.issues||[],row?.effective?.state,row?.effective?.endedAt,row?.effective?.netMs,row?.effective?.basis,row?.effective?.sourceDigest,row?.effective?.decisionReceiptId,row?.effective?.reviewedBy,row?.effective?.approvedAt,false,false].map(csvCell).join(','));\n",
             "previousText": " for(const row of values)lines.push([report.reportDigest,report.generatedAt,report.period.selection,report.period.allocation,report.period.fromDate,report.period.untilDate,report.period.timeZone,report.projectId,row?.workerId,row?.workerCurrentName,row?.recordedBy,row?.shiftId,row?.localStartDate,row?.startedAt,row?.endedAt,row?.lastRecordedAt,row?.durationScope,row?.status||'NO_SHIFTS_IN_SELECTION',row?.evidenceStatus,row?.auditStatus,row?.readyForOperationalReview??false,row?.elapsedMs,row?.breakMs,row?.netMs,row?.sourceDigest,row?.sourceEventIds||[],row?.previousEventId,row?.events||[],row?.issues||[],false,false].map(csvCell).join(','));\n"
           }
@@ -43217,13 +43217,13 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
         "path": "tests/production-attendance-effective-report-regressions.test.mjs",
         "status": "ADDED",
         "previousSha256": null,
-        "currentSha256": "3252f84e37f21f53dbfe0cc28972abb0bf3e7b1cf82686855b6c4f828b23dbfb",
+        "currentSha256": "e624f5be5d4d45c1987f88c91af221053ee0f565ee7957bfb2b0acee7567b624",
         "previousBytes": 0,
-        "currentBytes": 3617,
+        "currentBytes": 4631,
         "inverseHunks": [
           {
             "currentOffsetCharacters": 0,
-            "currentText": "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport {reportFixture,shift} from './helpers/field-hours-fixture.mjs';\nimport {fieldHoursCsv} from '../src/lib/field-hours-report.mjs';\nimport {latestEffectiveJourneys,assertEffectivePersonJourney,readScopedAttendanceAnnotations} from '../src/lib/attendance-effective-store.mjs';\n\ntest('a complete selected raw shift with mixed authors retains diagnostics and cannot certify effective hours from a subset',async()=>{\n const f=reportFixture(),events=shift();events[1].metadata.fieldOperations.recordedBy='actor-other';f.add(events);\n const report=await f.read();assert.equal(report.complete,true);assert.equal(report.rows.length,1);const row=report.rows[0];\n assert.equal(row.status,'INTEGRITY_REVIEW_REQUIRED');assert.equal(row.netMs,null);assert.equal(row.sourceEventIds.length,2);assert.equal(row.effective.state,'UNCONFIRMED');assert.equal(row.effective.netMs,null);assert.ok(row.issues.length>0);assert.equal(report.totals.closedEffectiveNetMs,null);assert.equal(report.totals.closedEffectiveEvidenceReadyNetMs,null);assert.equal(report.totals.effectiveTotalsComplete,false);assert.equal(report.totals.effectiveUnconfirmedShifts,1);\n const csv=fieldHoursCsv(report,report.reportDigest).csv;assert.match(csv,/UNCONFIRMED/);assert.doesNotMatch(csv,/closure_reason/);\n});\ntest('another project and period missing a receipt cannot erase the selected report or change its digest',async()=>{\n const f=reportFixture();f.add(shift());const before=await f.read();const foreign=f.add(shift({projectId:'project-b',workerId:'worker-b',id:'foreign',times:['2026-09-05T11:00:00.000Z','2026-09-05T19:00:00.000Z']}));f.state.receipts=f.state.receipts.filter(a=>a.metadata.outcome.event.id!==foreign[1].id);\n const after=await f.read();assert.equal(after.complete,true);assert.equal(after.rows.length,1);assert.equal(after.rows[0].status,'CLOSED');assert.equal(after.rows[0].effective.state,'RECORDED_CLOSED');assert.equal(after.reportDigest,before.reportDigest);assert.equal(after.totals.closedEffectiveNetMs,28800000);\n});\ntest('a directed complete read has no authority to establish a global guard or next arrival',()=>{\n const scoped={complete:true,selectionOnly:true,journeys:[],byKey:new Map()};\n assert.throws(()=>latestEffectiveJourneys(scoped),{code:'ATTENDANCE_GLOBAL_SOURCE_INCOMPLETE'});\n assert.throws(()=>assertEffectivePersonJourney(scoped,{projectId:'project-a',workerId:'worker-a',eventType:'CHECK_IN',at:'2026-10-28T20:00:00.000Z'}),{code:'ATTENDANCE_GLOBAL_SOURCE_INCOMPLETE'});\n});\ntest('an empty navigation scope needs no correction query or attendance authority',async()=>{\n const result=await readScopedAttendanceAnnotations({query(){throw new Error('No attendance scope must not read private attendance');}},{organizationId:'company-a',projectId:'project-a',shifts:[]});assert.equal(result.ambiguous,false);assert.equal(result.keys.size,0);\n});\ntest('an old unlocatable correction marker remains explicit ambiguity instead of overriding an ordinary head',async()=>{\n const calls=[],client={async query(sql,args){calls.push({sql,args});return {rows:sql.includes('public.\"AuditLog\"')?[{id:'marker',metadata:{beneficiaryActorId:'actor-worker'}}]:[]};}};\n const result=await readScopedAttendanceAnnotations(client,{organizationId:'company-a',projectId:'project-a',shifts:[{workerId:'worker-a',shiftId:'shift-a'}]});assert.equal(result.ambiguous,true);assert.equal(calls.length,2);assert.deepEqual(calls[0].args,['project-a',['worker-a'],['shift-a']]);assert.deepEqual(calls[1].args,['company-a','project-a',['worker-a'],['shift-a']]);\n});\n",
+            "currentText": "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport {reportFixture,shift} from './helpers/field-hours-fixture.mjs';\nimport {fieldHoursCsv} from '../src/lib/field-hours-report.mjs';\nimport {latestEffectiveJourneys,assertEffectivePersonJourney,readScopedAttendanceAnnotations} from '../src/lib/attendance-effective-store.mjs';\n\ntest('effective review totals retain inactive workers and exclude shifts whose worker record is missing',async()=>{\n const fixture=reportFixture();\n fixture.add(shift({id:'active',workerId:'worker-active'}));\n fixture.add(shift({id:'inactive',workerId:'worker-inactive'}),{active:false});\n fixture.add(shift({id:'missing',workerId:'worker-missing'}));\n fixture.state.workers=fixture.state.workers.filter(worker=>worker.id!=='worker-missing');\n\n const report=await fixture.read();\n const hoursPerShift=8*60*60*1000;\n assert.deepEqual(report.rows.map(row=>[row.workerId,row.workerCurrentlyActive,row.readyForOperationalReview]),[\n  ['worker-active',true,true],['worker-inactive',false,true],['worker-missing',null,false],\n ]);\n assert.equal(report.totals.closedObservedNetMs,3*hoursPerShift);\n assert.equal(report.totals.closedEffectiveNetMs,3*hoursPerShift);\n assert.equal(report.totals.closedEvidenceReadyNetMs,2*hoursPerShift);\n assert.equal(report.totals.closedEffectiveEvidenceReadyNetMs,2*hoursPerShift);\n});\n\ntest('a complete selected raw shift with mixed authors retains diagnostics and cannot certify effective hours from a subset',async()=>{\n const f=reportFixture(),events=shift();events[1].metadata.fieldOperations.recordedBy='actor-other';f.add(events);\n const report=await f.read();assert.equal(report.complete,true);assert.equal(report.rows.length,1);const row=report.rows[0];\n assert.equal(row.status,'INTEGRITY_REVIEW_REQUIRED');assert.equal(row.netMs,null);assert.equal(row.sourceEventIds.length,2);assert.equal(row.effective.state,'UNCONFIRMED');assert.equal(row.effective.netMs,null);assert.ok(row.issues.length>0);assert.equal(report.totals.closedEffectiveNetMs,null);assert.equal(report.totals.closedEffectiveEvidenceReadyNetMs,null);assert.equal(report.totals.effectiveTotalsComplete,false);assert.equal(report.totals.effectiveUnconfirmedShifts,1);\n const csv=fieldHoursCsv(report,report.reportDigest).csv;assert.match(csv,/UNCONFIRMED/);assert.doesNotMatch(csv,/closure_reason/);\n});\ntest('another project and period missing a receipt cannot erase the selected report or change its digest',async()=>{\n const f=reportFixture();f.add(shift());const before=await f.read();const foreign=f.add(shift({projectId:'project-b',workerId:'worker-b',id:'foreign',times:['2026-09-05T11:00:00.000Z','2026-09-05T19:00:00.000Z']}));f.state.receipts=f.state.receipts.filter(a=>a.metadata.outcome.event.id!==foreign[1].id);\n const after=await f.read();assert.equal(after.complete,true);assert.equal(after.rows.length,1);assert.equal(after.rows[0].status,'CLOSED');assert.equal(after.rows[0].effective.state,'RECORDED_CLOSED');assert.equal(after.reportDigest,before.reportDigest);assert.equal(after.totals.closedEffectiveNetMs,28800000);\n});\ntest('a directed complete read has no authority to establish a global guard or next arrival',()=>{\n const scoped={complete:true,selectionOnly:true,journeys:[],byKey:new Map()};\n assert.throws(()=>latestEffectiveJourneys(scoped),{code:'ATTENDANCE_GLOBAL_SOURCE_INCOMPLETE'});\n assert.throws(()=>assertEffectivePersonJourney(scoped,{projectId:'project-a',workerId:'worker-a',eventType:'CHECK_IN',at:'2026-10-28T20:00:00.000Z'}),{code:'ATTENDANCE_GLOBAL_SOURCE_INCOMPLETE'});\n});\ntest('an empty navigation scope needs no correction query or attendance authority',async()=>{\n const result=await readScopedAttendanceAnnotations({query(){throw new Error('No attendance scope must not read private attendance');}},{organizationId:'company-a',projectId:'project-a',shifts:[]});assert.equal(result.ambiguous,false);assert.equal(result.keys.size,0);\n});\ntest('an old unlocatable correction marker remains explicit ambiguity instead of overriding an ordinary head',async()=>{\n const calls=[],client={async query(sql,args){calls.push({sql,args});return {rows:sql.includes('public.\"AuditLog\"')?[{id:'marker',metadata:{beneficiaryActorId:'actor-worker'}}]:[]};}};\n const result=await readScopedAttendanceAnnotations(client,{organizationId:'company-a',projectId:'project-a',shifts:[{workerId:'worker-a',shiftId:'shift-a'}]});assert.equal(result.ambiguous,true);assert.equal(calls.length,2);assert.deepEqual(calls[0].args,['project-a',['worker-a'],['shift-a']]);assert.deepEqual(calls[1].args,['company-a','project-a',['worker-a'],['shift-a']]);\n});\n",
             "previousText": ""
           }
         ]
@@ -54108,7 +54108,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/lib/field-hours-report.mjs",
-            "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+            "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
           },
           {
             "path": "src/lib/field-media-privacy.mjs",
@@ -56350,7 +56350,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/lib/field-hours-report.mjs",
-            "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+            "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
           },
           {
             "path": "src/lib/field-media-privacy.mjs",
@@ -57841,7 +57841,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/lib/field-hours-report.mjs",
-            "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+            "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
           },
           {
             "path": "src/lib/field-media-privacy.mjs",
@@ -59192,7 +59192,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/lib/field-hours-report.mjs",
-            "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+            "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
           },
           {
             "path": "src/lib/field-media-privacy.mjs",
@@ -61108,7 +61108,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/lib/field-hours-report.mjs",
-            "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+            "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
           },
           {
             "path": "src/lib/field-media-privacy.mjs",
@@ -61731,7 +61731,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/lib/field-hours-report.mjs",
-            "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+            "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
           },
           {
             "path": "src/lib/field-media-privacy.mjs",
@@ -65935,7 +65935,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/lib/field-hours-report.mjs",
-            "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+            "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
           },
           {
             "path": "src/lib/field-media-privacy.mjs",
@@ -67702,7 +67702,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
           },
           {
             "path": "src/lib/field-hours-report.mjs",
-            "sha256": "921280f858031fc8646521ef2caa9afc8686e0c9569bcfd5e43b63f2f2121d77"
+            "sha256": "cd7f1fe01ab52af682e0b92dc859ba4be821b1dff24a90447f749773abe6576d"
           },
           {
             "path": "src/lib/field-media-privacy.mjs",

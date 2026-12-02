@@ -4,6 +4,24 @@ import {reportFixture,shift} from './helpers/field-hours-fixture.mjs';
 import {fieldHoursCsv} from '../src/lib/field-hours-report.mjs';
 import {latestEffectiveJourneys,assertEffectivePersonJourney,readScopedAttendanceAnnotations} from '../src/lib/attendance-effective-store.mjs';
 
+test('effective review totals retain inactive workers and exclude shifts whose worker record is missing',async()=>{
+ const fixture=reportFixture();
+ fixture.add(shift({id:'active',workerId:'worker-active'}));
+ fixture.add(shift({id:'inactive',workerId:'worker-inactive'}),{active:false});
+ fixture.add(shift({id:'missing',workerId:'worker-missing'}));
+ fixture.state.workers=fixture.state.workers.filter(worker=>worker.id!=='worker-missing');
+
+ const report=await fixture.read();
+ const hoursPerShift=8*60*60*1000;
+ assert.deepEqual(report.rows.map(row=>[row.workerId,row.workerCurrentlyActive,row.readyForOperationalReview]),[
+  ['worker-active',true,true],['worker-inactive',false,true],['worker-missing',null,false],
+ ]);
+ assert.equal(report.totals.closedObservedNetMs,3*hoursPerShift);
+ assert.equal(report.totals.closedEffectiveNetMs,3*hoursPerShift);
+ assert.equal(report.totals.closedEvidenceReadyNetMs,2*hoursPerShift);
+ assert.equal(report.totals.closedEffectiveEvidenceReadyNetMs,2*hoursPerShift);
+});
+
 test('a complete selected raw shift with mixed authors retains diagnostics and cannot certify effective hours from a subset',async()=>{
  const f=reportFixture(),events=shift();events[1].metadata.fieldOperations.recordedBy='actor-other';f.add(events);
  const report=await f.read();assert.equal(report.complete,true);assert.equal(report.rows.length,1);const row=report.rows[0];
