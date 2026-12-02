@@ -79698,13 +79698,13 @@
           "path": "src/app/(identity)/layout.js",
           "status": "MODIFIED",
           "previousSha256": "354369fcb2325991b182e364fab49c0f8ba9d6bfef89026f4ffa8edbababed8a",
-          "currentSha256": "54b7db772d6010820b5b732d61571695966359db0f00ce0e058b5905a51ae3c7",
+          "currentSha256": "4cac5e9c7cec394b0dba593afaace492f099269bc4475fcc2bff7cd44eeb6745",
           "previousBytes": 1952,
-          "currentBytes": 2521,
+          "currentBytes": 2751,
           "inverseHunks": [
             {
               "currentOffsetCharacters": 609,
-              "currentText": "      formFieldLabel__organizationName:'Nombre de la empresa',\n      formFieldInputPlaceholder__organizationName:'Ej.: Constructora del Sur',\n      formFieldLabel__organizationSlug:'Identificador del espacio',\n      formFieldInputPlaceholder__organizationSlug:'Se completa con el nombre',\n      createOrganization:{...esES.createOrganization,title:'Crear espacio de empresa',formButtonSubmit:'Crear espacio'},\n      organizationSwitcher:{...esES.organizationSwitcher,action__createOrganization:'Crear espacio de empresa',notSelected:'Elegí el espacio de tu empresa'},\n",
+              "currentText": "      formFieldLabel__organizationName:'Nombre de la empresa',\n      formFieldInputPlaceholder__organizationName:'Ej.: Constructora del Sur',\n      formFieldLabel__organizationSlug:'Identificador del espacio',\n      formFieldInputPlaceholder__organizationSlug:'Se completa con el nombre',\n      createOrganization:{...esES.createOrganization,title:'Crear espacio de empresa',formButtonSubmit:'Crear espacio'},\n      organizationSwitcher: {\n        ...esES.organizationSwitcher,\n        action__openOrganizationSwitcher: 'Elegir empresa',\n        action__closeOrganizationSwitcher: 'Cerrar selector de empresa',\n        action__manageOrganization: 'Administrar empresa',\n        action__createOrganization: 'Crear espacio de empresa',\n        notSelected: 'Elegí el espacio de tu empresa',\n      },\n",
               "previousText": ""
             }
           ]
