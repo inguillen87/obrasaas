@@ -286,6 +286,9 @@ async function privateFlow(width,{reload=false,director=false}={}){
   await chooseWorkspaceView(page,'worker-channel-title');await readIdentityBell(page,'Tu presentación está pendiente de revisión.');
   await page.keyboard.press('Escape');await page.waitForFunction(selector=>document.activeElement===document.querySelector(selector)&&document.getElementById('workspace-identity-notices').hidden,{},bellSelector);
   assert.equal(current.posts.length,1);
+  const identityLink=await page.$('nav[aria-label="Mi participación en la obra"] a[href="#participant-title"]');
+  await visibleElementClick(page,identityLink);await identityLink.dispose();
+  await page.waitForSelector('[data-workspace-screen="identidad"]:not([hidden]) #participant-title',{visible:true});
  }
  current.row={...current.row,kyc:{...current.row.kyc,status:'APPROVED',review:{decision:'APPROVED',reason:'Controlled human acceptance',reviewedAt:'2026-10-07T12:05:00Z'}}};
  await click(page,'Consultar mi identidad');await waitText(page,'Aprobado por un responsable');await identityOnly(page);
