@@ -137,7 +137,7 @@ function checkedTime(r,context,now,event=r.event,environment=process.env){
 }
 export async function fenceCompanyKycAuthority(client,r,context,{environment=process.env}={}){
  if(!r.companyKyc)return;
- const rows=(await client.query('SELECT id,"projectId",payload,status::text AS status,"leaseToken","leaseExpiresAt",clock_timestamp() AS now FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 AND status=\'PENDING\' AND "leaseToken"=$3 FOR UPDATE',[r.event.id,r.connection.projectId,context.leaseToken])).rows;
+ const rows=(await client.query('SELECT id,"projectId",payload,status::text AS status,"leaseToken","leaseExpiresAt"::timestamptz AS "leaseExpiresAt",clock_timestamp() AS now FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 AND status=\'PENDING\' AND "leaseToken"=$3 FOR UPDATE',[r.event.id,r.connection.projectId,context.leaseToken])).rows;
  if(rows.length!==1)fail('META_CUSTOMER_INBOX_LEASE_CHANGED');
  // All current actor/assignment/grant rows are held. No await follows this clock.
  checkedTime(r,context,rows[0].now,rows[0],environment);
@@ -152,7 +152,7 @@ function lockedCompanyKycOutboundRead(r,currentImage=null){
  const principalJson=(u,m)=>`jsonb_build_object('membershipId',${m}.id,'actorId',${m}."userId",'organizationId',${m}."organizationId",'role',${m}."tenantRole"::text,'clerkRole',${m}."clerkRole",'revision',to_char(${m}."updatedAt",'YYYY-MM-DD"T"HH24:MI:SS.US'),'clerkUserId',${u}."clerkUserId",'userRevision',to_char(${u}."updatedAt",'YYYY-MM-DD"T"HH24:MI:SS.US'))`;
  const projectJson=p=>`jsonb_build_object('id',${p}.id,'name',${p}.name,'organizationId',${p}."organizationId",'metadata',${p}.metadata)`;
  const trailSql=ids=>`COALESCE((SELECT jsonb_agg(t.id ORDER BY t.id) FROM (SELECT a.id FROM public."AuditLog" a WHERE a."organizationId"=$3 AND a.action='participant.operation.recorded' AND ((a."entityType"='Worker' AND a."entityId"=$4 AND a.metadata->>'kind' IN ('REVOKE','RESTORE_ACCESS','EXISTING_ACCOUNT_ASSIGNED','INVITATION_ACCEPTED','INVITATION_SENT')) OR (a."entityType"='TenantMembership' AND a."entityId"=ANY(${ids}::text[]) AND a.metadata->>'kind'='OFFICE_ROLE_CHANGED')) ORDER BY a.id LIMIT 1001) t),'[]'::jsonb)`;
- return {sql:`SELECT e.*,clock_timestamp() AS "kycNow",pg_current_xact_id()::text AS "kycTransactionId",o.metadata AS "kycOrganizationMetadata",
+ return {sql:`SELECT e.id,e."projectId",e.provider,e."externalId",e."eventType",e.status::text AS status,e.payload,e.outcome,e."leaseToken",e."leaseExpiresAt"::timestamptz AS "leaseExpiresAt",e."createdAt",clock_timestamp() AS "kycNow",pg_current_xact_id()::text AS "kycTransactionId",o.metadata AS "kycOrganizationMetadata",
  ${principalJson('iu','im')} AS "kycIssuer",${principalJson('mu','mm')} AS "kycMember",
  ${projectJson('ap')} AS "kycAnchorProject",${projectJson('tp')} AS "kycTargetProject",
  jsonb_build_object('id',w.id,'projectId',w."projectId",'phone',w.phone,'active',w.active,'metadata',w.metadata,'revision',to_char(w."updatedAt",'YYYY-MM-DD"T"HH24:MI:SS.US')) AS "kycWorker",
@@ -315,7 +315,7 @@ async function resolveCompanyKycContext(client,context,{initial,firstChannel,pay
  if(digest(['company-kyc-issuer-v1',issuer,issuerTrail])!==d0.issuerAuthorityDigest)fail('META_KYC_COMPANY_AUTHORITY_CHANGED');
  const accessTrail=await trail(client,firstChannel.organizationId,worker.id,[...new Set([issuer.membershipId,member.membershipId])]);
  const authorityDigest=digest(['company-kyc-authority-v1',issuer,part.status,part.clerkUserId||null,stable(part.invitation),member,assigned,accessTrail,worker.phone,d0,challenge.id]);
- const locked=(await client.query('SELECT id,"projectId",provider,"eventType","externalId",status::text AS status,payload,"leaseToken","leaseExpiresAt","createdAt" FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 FOR UPDATE',[context.eventId,connection.projectId])).rows;
+ const locked=(await client.query('SELECT id,"projectId",provider,"eventType","externalId",status::text AS status,payload,"leaseToken","leaseExpiresAt"::timestamptz AS "leaseExpiresAt","createdAt" FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 FOR UPDATE',[context.eventId,connection.projectId])).rows;
  if(locked.length!==1)fail();
  const event=locked[0],authorityClock=(await client.query(connection.metadata?.ownCompanyRuntime?'SELECT clock_timestamp() AS now,pg_current_xact_id()::text AS "kycTransactionId"':'SELECT clock_timestamp() AS now')).rows[0],now=authorityClock?.now,finalPayload=decodeSignedCustomerEvent(event,connection,environment);
  if(digest(finalPayload)!==digest(payload)||digest(corporateKycSignedProof(event,connection,environment).companyRouting)!==digest(proof.companyRouting))fail();

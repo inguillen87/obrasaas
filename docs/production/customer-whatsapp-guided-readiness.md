@@ -38,3 +38,19 @@ El contrato técnico y las verificaciones de cierre están descritos en [Partici
 El componente de preparación valida contexto, perfil canónico, opciones y recibo dentro del consumidor de la respuesta, antes de confirmar la referencia del diario. Una respuesta incompleta, de otra obra o con recibo inválido queda sin confirmar. El bloque de preparación conserva los handlers, transacciones, revisiones, permisos y activos Meta existentes; las acciones de participantes e identidad mantienen sus propios contratos descritos arriba.
 
 Pruebas: `production-customer-whatsapp-view.test.mjs` compone transporte y diario reales con respuestas controladas. `verify-customer-whatsapp-ui.mjs` monta el componente real a 320, 390, 768 y 1280 píxeles, incluyendo conflicto, denegaciones, pérdida de respuesta, recibos malformados, fallos de sesión y navegación por teclado. Su evidencia se guarda en `.vercel/customer-whatsapp-evidence/`; no constituye login, autorización Meta, entrega ni aceptación humana reales. Publicación y aceptación deben registrarse por separado para la revisión exacta desplegada.
+
+## Primer saludo, antes de elegir participación
+
+### Borrador de Meta para abrir Identidad
+
+El 2 de diciembre de 2026 se guardó «ObraSaaS · Mi identidad» en la cuenta de WhatsApp Business de ObraSaaS. El editor de Meta indicó cero errores de JSON y mostró la pantalla `MI_IDENTIDAD`. La [definición guardada](whatsapp-flows/mi-identidad.json) abre el área autenticada de la obra. El botón «Volver al chat» cierra la guía con un resultado vacío. La aplicación debe obtener el estado de la presentación del recibo de identidad.
+
+El bot ofrece la guía al elegir «Consultar identidad» desde el menú de una persona admitida. La activación requiere el Flow publicado en la cuenta de WhatsApp del piloto, `OBRASAAS_META_IDENTITY_GUIDE_RELEASE=mi-identidad-v1` y el ID interno de la empresa autorizada en `OBRASAAS_META_IDENTITY_GUIDE_ORGANIZATION_ID`. Al preparar el mensaje comprueba el propietario, la aplicación, la publicación y la huella de la definición. Si el activo está en borrador o la comprobación falla, prepara el enlace web habitual. Antes del envío de un Flow se vuelve a comprobar la definición. Una vez reservado el mensaje se conserva ese intento, incluso si Meta pierde el acuse.
+
+La guía contiene un enlace al área privada de Identidad y un botón para volver al chat. Su cierre se correlaciona con el mensaje original y queda registrado como cierre de la guía. La aceptación en un teléfono físico y la publicación del activo se comprueban por separado. [Administrador de WhatsApp](https://business.facebook.com/latest/whatsapp_manager/flow_edit/?business_id=1877452050306771&asset_id=2431365500935464&id=1196030980042170).
+
+### Menú del bot
+
+En una conversación nueva del canal empresarial habilitado, «HOLA» ofrece tres opciones. «Crear mi empresa» abre el alta web, donde la persona inicia sesión y verifica su correo; el enlace no crea una empresa, conecta Meta ni concede roles desde el teléfono. «Sumarme a una obra» continúa con nombre, oficio y correo, y conserva la confirmación del aviso y la admisión independiente del responsable. «Ya tengo cuenta» abre Mi cuenta: allí se consultan los roles y accesos reales, incluidas las cuentas de oficina que no tienen ficha de campo.
+
+Las conversaciones anteriores de solicitud de ingreso y las participaciones admitidas conservan su paso actual. Un vínculo de campo verificado, los comandos IDENTIDAD/VINCULAR y los borradores activos conservan sus resolutores originales; el saludo inicial no sustituye su autorización. Las elecciones requieren la respuesta al mensaje entregado vigente. La recepción del saludo se mantiene sujeta al canal activo y su política de ingreso; no habilita el aprovisionamiento general de cuentas WhatsApp de otras empresas.

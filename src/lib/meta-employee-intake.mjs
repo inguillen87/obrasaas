@@ -1,9 +1,11 @@
+import {isMetaGreeting} from './meta-greeting.mjs';
 import {createHmac} from 'node:crypto';
 import {WorkspaceError,digest,workspaceId,operationId as validOperationId} from './workspace-policy.mjs';
 import {decodeSignedCustomerEvent} from './meta-customer-processing.mjs';
 import {metaCustomerContentDigest as durableDigest} from './meta-customer-callback.mjs';
 import {customerChannelActive,customerJobTransaction,customerOutboundId,assertCustomerReplyWindow} from './meta-customer-outbound.mjs';
-import {lockOwnCompanyIssuer,ownCompanyConnectionPolicy} from './meta-own-company-policy.mjs';
+import {lockOwnCompanyIssuer,ownCompanyConnectionPolicy,fenceOwnCompanyRuntime,compactOwnCompanyRuntimeFence} from './meta-own-company-policy.mjs';
+import {pilotGuideEnabled,makeGuideMessage} from './meta-pilot-identity-guide.mjs';
 import {companyConnectionForProject} from './company-channel-connection.mjs';
 import {COMPANY_CHANNEL_SCHEMA_CONTRACT} from './company-channel-schema.mjs';
 import {encryptCustomerSecret,decryptCustomerSecret} from './meta-customer-credentials.mjs';
@@ -63,7 +65,7 @@ export async function assertEmployeeIntakeReplyContinuity(client,officeConnectio
  const {policy}=await currentPolicy(client,connection,now,{lock:false,expected:dispatch.policyDigest,environment});
  const signedGreeting=row=>{
   const payload=decodeSignedCustomerEvent(row,connection,environment),proof=unseal(connection,'webhook-proof',row.id,row.payload.encryptedProof,environment),routing=proof.companyRouting;
-  if(row.projectId!==connection.projectId||row.provider!=='meta-customer-v1'||payload.type!=='message'||payload.value?.type!=='text'||typeof payload.value.text?.body!=='string'||payload.value.text.body.trim().toUpperCase()!=='HOLA'||!Number.isSafeInteger(Number(payload.value.timestamp))||Number(payload.value.timestamp)<=0||routing?.mode!=='COMPANY'||routing.contract!==COMPANY_CHANNEL_SCHEMA_CONTRACT||!Number.isSafeInteger(routing.revision)||routing.revision<policy.ownerRevision||routing.revision>connection.company.revision||!row.payload.companyRouting||durableDigest(routing)!==durableDigest(row.payload.companyRouting))fail('EMPLOYEE_INTAKE_INTEGRITY');
+  if(row.projectId!==connection.projectId||row.provider!=='meta-customer-v1'||payload.type!=='message'||payload.value?.type!=='text'||typeof payload.value.text?.body!=='string'||!isMetaGreeting(payload.value.text.body)||!Number.isSafeInteger(Number(payload.value.timestamp))||Number(payload.value.timestamp)<=0||routing?.mode!=='COMPANY'||routing.contract!==COMPANY_CHANNEL_SCHEMA_CONTRACT||!Number.isSafeInteger(routing.revision)||routing.revision<policy.ownerRevision||routing.revision>connection.company.revision||!row.payload.companyRouting||durableDigest(routing)!==durableDigest(row.payload.companyRouting))fail('EMPLOYEE_INTAKE_INTEGRITY');
   return payload;
  };
  const payload=signedGreeting(source);
@@ -117,7 +119,7 @@ export async function resolveEmployeeIntakeAuthority(client,request,{environment
  if(!signed.companyRouting){if(raw.metadata?.companyRoutingVersion===1)fail('EMPLOYEE_INTAKE_REVOKED');return null;}
  const message=payload.value,sender='+'+message.from,key=senderKey(raw,sender,environment);
  const anchors=(await client.query(`SELECT * FROM public."WebhookEvent" WHERE "projectId"=$1 AND provider='meta-customer-v1' AND payload->'employeeIntake'->>'connectionId'=$2 AND payload->'employeeIntake'->>'senderKey'=$3 AND payload->'employeeIntake'->>'status' NOT IN ('CANCELLED','REJECTED') ORDER BY "createdAt",id LIMIT 2`,[raw.projectId,raw.id,key])).rows;
- const hello=message.type==='text'&&message.text?.body?.trim().toUpperCase()==='HOLA';
+ const hello=message.type==='text'&&isMetaGreeting(message.text?.body);
  // A challenge or binding command is its own discriminated authority. A prior
  // limited request never captures those commands or private image messages.
  const command=message.type==='text'?message.text?.body?.trim().toUpperCase():'';
@@ -150,7 +152,7 @@ export async function resolveEmployeeIntakeAuthority(client,request,{environment
  if(!connection||connection.id!==raw.id||connection.company.mode!=='COMPANY'||connection.metadata?.developmentPilot||signed.companyRouting.revision!==connection.company.revision)fail('EMPLOYEE_INTAKE_REVOKED');
  if(ownDiscovery)assertOwnIntakeDiscovery(connection,ownDiscovery,{environment});else if(connection.metadata?.ownCompany||Object.hasOwn(connection.metadata||{},'ownCompanyRuntime'))fail('EMPLOYEE_INTAKE_REVOKED');
  const {policy,issuer}=await currentPolicy(client,connection,now,{environment});
- const event=(await client.query(`SELECT * FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 FOR UPDATE`,[request.eventId,project.id])).rows[0];
+ const event=(await client.query(`SELECT id,"projectId",provider,"externalId","eventType",status::text AS status,payload,outcome,"leaseToken","leaseExpiresAt"::timestamptz AS "leaseExpiresAt","createdAt" FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 FOR UPDATE`,[request.eventId,project.id])).rows[0];
  if(!event||event.status!=='PENDING'||event.leaseToken!==request.leaseToken||!Number.isFinite(Date.parse(event.leaseExpiresAt))||Date.parse(event.leaseExpiresAt)<=now.getTime()||event.projectId!==request.projectId||event.payload?.channelId!==request.channelId||event.payload.payloadDigest!==request.payloadDigest)fail('META_CUSTOMER_INBOX_LEASE_CHANGED');
  const finalPayload=decodeSignedCustomerEvent(event,connection,environment);assertCustomerReplyWindow(finalPayload,now.getTime());if(digest(finalPayload)!==digest(payload))fail('EMPLOYEE_INTAKE_INTEGRITY');
  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['employee-intake:'+connection.organizationId+':'+connection.id+':'+key]);
@@ -203,7 +205,7 @@ export const releaseEmployeeIntakeOutboundAuthority=r=>outboundAuthorities.delet
 // locks. Recheck its exact current rows and clock without repeating discovery,
 // schema catalog queries, decryption or the full planner on every Graph await.
 function employeeIntakeOutboundFenceRead(r){
- return {sql:`SELECT e.*,clock_timestamp() AS "intakeNow",pg_current_xact_id()::text AS "intakeTransactionId",anchor.payload AS "intakeAnchorPayload",to_jsonb(c) AS "intakeConnection",cc."connectionId" AS "intakeOwnerConnectionId",cc."anchorProjectId" AS "intakeAnchorProjectId",cc.mode AS "intakeMode",cc.revision AS "intakeOwnerRevision",assignment.revision AS "intakeAssignmentRevision",tm."tenantRole"::text AS "intakeIssuerRole",to_char(tm."updatedAt",'YYYY-MM-DD"T"HH24:MI:SS.US') AS "intakeIssuerRevision",receipt.metadata AS "intakePolicyReceipt",COALESCE((SELECT jsonb_agg(jsonb_build_object('id',trail.id,'metadata',trail.metadata) ORDER BY trail.id) FROM public."AuditLog" trail WHERE trail."organizationId"=$5 AND trail."entityType"='TenantMembership' AND trail."entityId"=$6 AND trail.action='participant.operation.recorded'),'[]'::jsonb) AS "intakeIssuerTrail"
+ return {sql:`SELECT e.id,e."projectId",e.provider,e."externalId",e."eventType",e.status::text AS status,e.payload,e."leaseToken",e."leaseExpiresAt"::timestamptz AS "leaseExpiresAt",clock_timestamp() AS "intakeNow",pg_current_xact_id()::text AS "intakeTransactionId",anchor.payload AS "intakeAnchorPayload",to_jsonb(c) AS "intakeConnection",cc."connectionId" AS "intakeOwnerConnectionId",cc."anchorProjectId" AS "intakeAnchorProjectId",cc.mode AS "intakeMode",cc.revision AS "intakeOwnerRevision",assignment.revision AS "intakeAssignmentRevision",tm."tenantRole"::text AS "intakeIssuerRole",to_char(tm."updatedAt",'YYYY-MM-DD"T"HH24:MI:SS.US') AS "intakeIssuerRevision",receipt.metadata AS "intakePolicyReceipt",COALESCE((SELECT jsonb_agg(jsonb_build_object('id',trail.id,'metadata',trail.metadata) ORDER BY trail.id) FROM public."AuditLog" trail WHERE trail."organizationId"=$5 AND trail."entityType"='TenantMembership' AND trail."entityId"=$6 AND trail.action='participant.operation.recorded'),'[]'::jsonb) AS "intakeIssuerTrail"
   FROM public."WebhookEvent" e JOIN public."WebhookEvent" anchor ON anchor.id=$4 AND anchor."projectId"=e."projectId"
   JOIN public."WhatsAppConnection" c ON c.id=$3 AND c."projectId"=e."projectId" JOIN public."Project" p ON p.id=c."projectId" AND p."organizationId"=$5 AND p.status='ACTIVE'
   JOIN public."WhatsAppCompanyChannel" cc ON cc."connectionId"=c.id AND cc."organizationId"=$5 AND cc.mode='COMPANY'
@@ -285,13 +287,31 @@ function freshDraftText(r,previous,environment){
  if(!prepared||typeof prepared!=='object'||Array.isArray(prepared)||digest(prepared)!==p.requestDigest)fail('EMPLOYEE_INTAKE_INTEGRITY');
  return prepared.version===1&&prepared.eventId===r.state.lastEventId&&prepared.channelPurpose==='EMPLOYEE_INTAKE'&&prepared.applicationId===r.anchor.id&&prepared.organizationId===r.connection.organizationId&&prepared.channelId===r.connection.id&&prepared.to===message.from;
 }
-export function createEmployeeIntakeBridge({connect,environment=process.env,resolveAuthority=resolveEmployeeIntakeAuthority}){
+async function preparePilotGuide(client,r,scope,provider,environment){
+ assertCustomerReplyWindow(r.payload,r.now.getTime());
+ const notAfter=Math.min(Date.parse(r.event.leaseExpiresAt),Number(r.payload.value.timestamp)*1000+24*3600000);
+ const capability=await fenceOwnCompanyRuntime(client,r.connection,{environment,now:r.now.getTime()});
+ const beforeExternal=()=>compactOwnCompanyRuntimeFence(client,r.connection,{environment,now:r.now.getTime(),notAfter});
+ const token=decryptCustomerSecret(r.connection.encryptedAccessToken,context(r.connection,'access-token',r.connection.phoneNumberId),environment);
+ const scoped=await provider.forConnection({capability,connection:r.connection,token,beforeExternal});
+ if(await scoped.isPilotIdentityGuidePublished({token}))return makeGuideMessage(scope,r.payload.value.from,r.event.id,environment);
+ return null;
+}
+export function createEmployeeIntakeBridge({connect,provider,environment=process.env,resolveAuthority=resolveEmployeeIntakeAuthority,planReactive=planReactiveOnboarding}){
  return {async execute(request){return customerJobTransaction(connect,async client=>{
   const r=await resolveAuthority(client,request,{environment});if(!r)return null;if(r.recorded)return r.recorded;
   let promptConfirmed=false,draftTextConfirmed=false;
   if(r.state){const previous=(await client.query(`SELECT id,payload,outcome FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 AND provider='meta-customer-outbound-v1'`,[customerOutboundId(r.state.lastEventId),r.project.id])).rows[0];promptConfirmed=['SENT','STATUS_OBSERVED'].includes(previous?.outcome?.state)&&!['failed','deleted'].includes(previous?.outcome?.providerStatus)&&typeof previous?.outcome?.messageId==='string'&&r.payload.value.context?.id===previous.outcome.messageId;draftTextConfirmed=freshDraftText(r,previous,environment);}
-  const reactivePlan=await planReactiveOnboarding(client,r,r.reactive,{environment,promptConfirmed});
-  const plan=reactivePlan||(r.state?planEmployeeIntakeConversation({message:r.payload.value,state:r.state,eventId:r.event.id,promptConfirmed,draftTextConfirmed}):beginEmployeeIntakeConversation(r.event.id));
+  const reactivePlan=await planReactive(client,r,r.reactive,{environment,promptConfirmed});
+  const guideScope={wabaId:r.connection.whatsappBusinessId,phoneNumberId:r.connection.phoneNumberId,connectionId:r.connection.id,organizationId:r.connection.organizationId};
+  const offerPilotGuide=!!provider&&r.connection.metadata?.ownCompanyRuntime?.version===2&&pilotGuideEnabled(guideScope,environment);
+  const plan=reactivePlan||(r.state?planEmployeeIntakeConversation({message:r.payload.value,state:r.state,eventId:r.event.id,promptConfirmed,draftTextConfirmed,offerPilotGuide}):beginEmployeeIntakeConversation(r.event.id));
+  if(plan.identityGuide){
+   // Resolve the exact transport before sealing the intake receipt and the outbox.
+   // If Graph cannot prove this release, the already authorized web reply is still valid.
+   try{plan.reply=await preparePilotGuide(client,r,guideScope,provider,environment)||plan.reply;}
+   catch(error){if(error?.code==='META_CUSTOMER_INBOX_LEASE_CHANGED')throw error;}
+  }
   const state={...plan.state,applicationId:r.anchor.id,organizationId:r.connection.organizationId,connectionId:r.connection.id,sender:r.sender,senderKey:r.key,policyDigest:durableDigest(r.policy),revision:(r.state?.revision||0)+1,status:plan.state.step,lastEventId:r.event.id,lastMessageTimestamp:Number(r.payload.value.timestamp),messageCount:(r.state?.messageCount||0)+1,expiresAt:r.state?.expiresAt||new Date(r.now.getTime()+META_KYC_CONVERSATION_TTL_MS).toISOString(),createdAt:r.state?.createdAt||r.now.toISOString(),...(plan.state.consent===true?{submittedAt:r.state?.submittedAt||r.now.toISOString()}: {})};
   await writeState(client,r.anchor,r.connection,state,environment);
   const result={kind:'EMPLOYEE_INTAKE',identityStatus:'LIMITED_PARTICIPANT_INTAKE',reviewState:'OBSERVED',businessApplied:false,replySent:false,reply:plan.reply,...(plan.reactiveOnboarding?{reactiveOnboarding:plan.reactiveOnboarding}:{}),...(plan.reactiveKycStatus?{reactiveKycStatus:plan.reactiveKycStatus}:{})};

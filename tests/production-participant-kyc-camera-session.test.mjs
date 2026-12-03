@@ -15,6 +15,15 @@ function fixture(overrides={}){
 }
 const stopped=device=>device.tracks.every(track=>track.stopped>0);
 
+test('explicit phone webcam selection requests that exact device, without audio or fallback to another camera',async()=>{
+ const f=fixture(),phone='synthetic-linked-phone';
+ assert.equal(await f.session.open('selfie',phone),true);
+ assert.deepEqual(f.requests[0].video.deviceId,{exact:phone});
+ assert.equal(f.requests[0].video.facingMode,undefined);
+ assert.equal(f.requests[0].audio,false);
+ f.session.dispose();assert.ok(stopped(f.device));
+});
+
 test('construction never asks permission or captures; an explicit open requests video only and preferred facing mode',async()=>{
  for(const [kind,facing]of[['selfie','user'],['front','environment'],['back','environment']]){
   const f=fixture();assert.deepEqual(f.requests,[]);assert.deepEqual(f.states,[]);assert.equal(await f.session.capture(),null);
@@ -85,4 +94,32 @@ test('a cancelled old encoding cannot return a File or interfere with a newly op
 });
 test('React cleanup/re-setup can own a fresh session while a disposed predecessor settles',async()=>{
  const old=deferred(),f=fixture({getUserMedia:()=>old.promise}),opening=f.session.open('selfie');f.session.dispose();const remounted=fixture();assert.equal(await remounted.session.open('selfie'),true);old.resolve(f.device);assert.equal(await opening,false);assert.ok(stopped(f.device));assert.equal(stopped(remounted.device),false);assert.equal(remounted.video.srcObject,remounted.device);remounted.session.dispose();
+});
+
+test('a blocked video preview resumes the granted stream with a click and requests permission only once',async()=>{
+ for(const name of ['NotAllowedError','AbortError']){
+  const f=fixture();let plays=0;
+  f.video.play=async()=>{if(++plays===1)throw new DOMException('Synthetic playback interruption',name);};
+  assert.equal(await f.session.open('selfie'),false);
+  assert.deepEqual(f.states.at(-1),{phase:'WAITING_PLAY',error:null});
+  assert.equal(stopped(f.device),false);assert.equal(await f.session.capture(),null);
+  assert.equal(await f.session.resume(),true);assert.equal(f.requests.length,1);
+  assert.equal(f.states.at(-1).phase,'LIVE');assert.equal((await f.session.capture()).name,'selfie.jpg');assert.ok(stopped(f.device));
+ }
+});
+
+test('temporarily hiding the page during the permission dialog preserves the request while hiding live video releases it',async()=>{
+ const pending=deferred(),f=fixture({getUserMedia:()=>pending.promise});
+ const opening=f.session.open('selfie');f.session.onHidden();pending.resolve(f.device);
+ assert.equal(await opening,true);f.session.onHidden();
+ assert.deepEqual(f.states.at(-1),{phase:'CLOSED',error:'HIDDEN'});assert.ok(stopped(f.device));
+ assert.equal(await f.session.capture(),null);
+});
+
+test('a missing or busy device provides a distinct retry hint',async()=>{
+ for(const [name,code] of [['NotFoundError','NO_DEVICE'],['NotReadableError','DEVICE_BUSY']]){
+  const f=fixture({getUserMedia:async()=>{throw new DOMException('Private detail',name);}});
+  assert.equal(await f.session.open('selfie'),false);
+  assert.deepEqual(f.states.at(-1),{phase:'CLOSED',error:code});
+ }
 });

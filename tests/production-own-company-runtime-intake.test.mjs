@@ -10,11 +10,15 @@ import {encryptCustomerSecret} from '../src/lib/meta-customer-credentials.mjs';
 import {digest} from '../src/lib/workspace-policy.mjs';
 import {employeeIntakeFixture} from './fixtures/employee-intake-memory.mjs';
 import {ownCompanyFixture} from './fixtures/own-company-meta.mjs';
+import {readFile} from 'node:fs/promises';
+import {IDENTITY_GUIDE} from '../src/lib/meta-pilot-identity-guide.mjs';
 
-async function fixture(){
- const f=employeeIntakeFixture(),p=ownCompanyFixture({time:f.now.getTime(),patch:{organizationId:f.project.organizationId,actorId:f.member.actorId,clerkUserId:f.session.userId,clerkOrganizationId:f.session.organizationId,projectId:f.project.id,wabaId:f.connection.whatsappBusinessId,phoneNumberId:f.connection.phoneNumberId}});
+async function fixture({pilot=false}={}){
+ const f=employeeIntakeFixture();
+ if(pilot)f.connection.whatsappBusinessId=IDENTITY_GUIDE.waba;
+ const p=ownCompanyFixture({time:f.now.getTime(),patch:{organizationId:f.project.organizationId,actorId:f.member.actorId,clerkUserId:f.session.userId,clerkOrganizationId:f.session.organizationId,projectId:f.project.id,wabaId:f.connection.whatsappBusinessId,phoneNumberId:f.connection.phoneNumberId}});
  Object.assign(f.environment,p.environment);p.debug.expires_at=Math.floor((f.now.getTime()+24*3600000)/1000);
- const context={member:f.member,session:f.session,project:{...f.project,organizationMetadata:p.context.project.organizationMetadata}},token=p.environment.META_OWN_COMPANY_ACCESS_TOKEN,provider=createMetaCustomerProvider({environment:f.environment,fetchImpl:async(url,options)=>{const response=await p.fetchImpl(url,options);await f.controls.afterGraph?.(options.method||'GET',new URL(url).pathname.slice('/v25.0/'.length));return response;},now:()=>f.now.getTime()}),cap=createOwnCompanyCapability(context,f.environment,f.now.getTime()),scoped=await provider.forOwnCapability({capability:cap,token}),verified=await scoped.inspect({token,wabaId:p.policy.wabaId,phoneNumberId:p.policy.phoneNumberId});
+ const context={member:f.member,session:f.session,project:{...f.project,organizationMetadata:p.context.project.organizationMetadata}},token=p.environment.META_OWN_COMPANY_ACCESS_TOKEN,provider=createMetaCustomerProvider({environment:f.environment,fetchImpl:async(url,options)=>{const override=await f.controls.guideGraph?.(url,options);const response=override||await p.fetchImpl(url,options);await f.controls.afterGraph?.(options.method||'GET',new URL(url).pathname.slice('/v25.0/'.length));return response;},now:()=>f.now.getTime()}),cap=createOwnCompanyCapability(context,f.environment,f.now.getTime()),scoped=await provider.forOwnCapability({capability:cap,token}),verified=await scoped.inspect({token,wabaId:p.policy.wabaId,phoneNumberId:p.policy.phoneNumberId});
  f.connection.displayPhoneNumber=p.policy.expectedPhoneE164;f.connection.encryptedAccessToken=encryptCustomerSecret(token,{organizationId:f.project.organizationId,projectId:f.project.id,purpose:'access-token',resourceId:f.connection.phoneNumberId},f.environment);
  Object.assign(f.connection.metadata,{declaredCompanyPhone:p.declaration,ownCompany:scoped.ownProvenance(verified),customerVerification:verified});
  const operationId='33333333-3333-4333-8333-333333333333',receiptId='company_own_'+digest([f.project.organizationId,f.member.actorId,f.project.id,operationId]),runtimeGrant=createOwnCompanyRuntimeGrant({capability:cap,connection:f.connection,receiptId,operationId,channelRevision:1,providerAuthority:scoped.ownOperationalAuthority(verified)},f.environment,f.now.getTime());
@@ -54,15 +58,57 @@ async function fixture(){
   if(sql.includes('FROM public."AuditLog"')&&args[0]===receiptId)return {rows:own.receiptPresent?[structuredClone(receipt)]:[]};
   return f.query(sql,args);
  };
- const connect=async()=>({query,release(){}}),workspace={projectOperation:async(session,input,_writable,run)=>{assert.equal(session.userId,f.session.userId);assert.equal(input.scope,f.scope);assert.equal(input.projectId,f.target.id);return customerJobTransaction(connect,client=>run(client,f.member,f.scope,f.target));}},store=createParticipantStore({workspace,connect,environment:f.environment}),bridge=createEmployeeIntakeBridge({connect,environment:f.environment}),outbound=createMetaKycOutbound({connect,provider,environment:f.environment,afterReserve:async()=>f.controls.afterReserve?.()});
+ const connect=async()=>({query,release(){}}),workspace={projectOperation:async(session,input,_writable,run)=>{assert.equal(session.userId,f.session.userId);assert.equal(input.scope,f.scope);assert.equal(input.projectId,f.target.id);return customerJobTransaction(connect,client=>run(client,f.member,f.scope,f.target));}},store=createParticipantStore({workspace,connect,environment:f.environment}),bridge=createEmployeeIntakeBridge({connect,provider,environment:f.environment}),outbound=createMetaKycOutbound({connect,provider,environment:f.environment,afterReserve:async()=>f.controls.afterReserve?.()});
  const execute=async message=>{const context=f.receive(message),result=await bridge.execute(context);if(result?.reply)await outbound.send(context,result.reply,{purpose:'EMPLOYEE_INTAKE'});return {context,result};};
  f.now.setTime(f.now.getTime()+5*3600000);f.environment.VERCEL_GIT_COMMIT_SHA='c'.repeat(40);
  const configure=()=>store.save(f.session,f.command('CONFIGURE_EMPLOYEE_INTAKE',{expectedRevision:0,enabled:true,confirmed:true}));
- return Object.assign(f,{own,p,provider,connect,execute,configure,receipt,queries,bridge,outbound});
+ return Object.assign(f,{own,p,provider,connect,execute,configure,receipt,queries,bridge,outbound,ownStore:store});
 }
+test('admission, delivered guide selection, sealed intake and outbox, publication fallback and ambiguous POST replay',async()=>{
+ const f=await fixture({pilot:true});
+ Object.assign(f.environment,{OBRASAAS_META_IDENTITY_GUIDE_RELEASE:'mi-identidad-v1',OBRASAAS_META_IDENTITY_GUIDE_ORGANIZATION_ID:f.project.organizationId});
+ const document=await readFile(new URL('../docs/production/whatsapp-flows/mi-identidad.json',import.meta.url),'utf8');
+ let published=false,loseAck=false;const wires=[];
+ f.controls.guideGraph=async(url,options)=>{
+  const parsed=new URL(url),edge=parsed.pathname.slice('/v25.0/'.length);
+  if(parsed.hostname==='scontent.test.fbcdn.net')return new Response(document);
+  if(edge===IDENTITY_GUIDE.id+'/assets')return Response.json({data:[{name:'flow.json',asset_type:'FLOW_JSON',download_url:'https://scontent.test.fbcdn.net/m1/fixture'}]});
+  if(edge===IDENTITY_GUIDE.id)return Response.json({id:edge,name:IDENTITY_GUIDE.name,status:published?'PUBLISHED':'DRAFT',validation_errors:[],
+    whatsapp_business_account:{id:IDENTITY_GUIDE.waba},application:{id:f.p.policy.appId},json_version:'7.3'});
+  if(options.method==='POST'&&edge.endsWith('/messages')){
+   const wire=JSON.parse(options.body);wires.push(wire);
+   if(loseAck&&wire.interactive?.type==='flow')throw new Error('synthetic loss after POST');
+  }
+ };
+ const select=async value=>{
+  const state=f.state(),index=state.choices.findIndex(choice=>choice.value===value);
+  assert.notEqual(index,-1);
+  return f.execute({type:'interactive',interactive:{list_reply:{id:'intake:'+state.nonce+':'+index}}});
+ };
+ await f.configure();await f.execute('HOLA');await select('JOIN_WORKSITE');await f.execute('Persona Sintética');
+ await select('OWNER');await f.execute('person@example.invalid');await select('CONFIRM');
+ const application=f.state();
+ const admitted=await f.ownStore.save(f.session,f.command('ADMIT_EMPLOYEE_INTAKE',{applicationId:application.applicationId,expectedRevision:application.revision,job:'WORKER',permissions:{attendance:false,report:false},confirmed:true}));
+ const worker=f.workers.get(admitted.workerId);
+ await f.store.save(f.session,f.command('ASSIGN_EXISTING',{workerId:worker.id,revision:worker.revision,membershipId:'person-member',reason:'Asignación de prueba'}));
+ const before=structuredClone(worker),auditBefore=structuredClone([...f.audits]);
+ await f.execute('HOLA');const draft=await select('IDENTITY_GUIDANCE');
+ assert.equal(draft.result.reply.type,'text');assert.ok(wires.at(-1).text.body.includes('seccion=identidad'));
+ published=true;await f.execute('HOLA');const accepted=await select('IDENTITY_GUIDANCE');
+ assert.equal(accepted.result.reply.type,'pilot_identity_guide');assert.equal(wires.at(-1).interactive.type,'flow');
+ assert.equal(f.outbounds.get(customerOutboundId(accepted.context.eventId)).outcome.state,'SENT');
+ await f.execute('HOLA');loseAck=true;const lost=await select('IDENTITY_GUIDANCE'),count=wires.length;
+ assert.equal(f.outbounds.get(customerOutboundId(lost.context.eventId)).outcome.state,'SEND_UNKNOWN');
+ const replay=await f.bridge.execute(lost.context);assert.deepEqual(replay,lost.result);
+ const observed=await f.outbound.send(lost.context,replay.reply,{purpose:'EMPLOYEE_INTAKE'});assert.equal(observed.replayed,true);assert.equal(wires.length,count);
+ assert.deepEqual(worker,before);assert.deepEqual([...f.audits],auditBefore);
+});
 test('real intake planner and vaulted outbox continue after five hours/future SHA without creating a person, KYC or field permission',async()=>{
- const f=await fixture();await f.configure();const first=await f.execute('HOLA');assert.equal(f.state().step,'NAME');assert.equal(f.outbounds.get(customerOutboundId(first.context.eventId)).outcome.state,'SENT');
- await f.execute('Persona sintética');assert.equal(f.state().step,'JOB');assert.equal(f.workers.size,0);assert.equal(f.state().consent,false);assert.equal(f.state().admission,undefined);assert.equal(f.controls.providerCalls,0);assert.equal(f.p.calls.filter(c=>c.method==='POST'&&c.path.endsWith('/messages')).length,2);assert.equal(f.p.calls.filter(c=>c.method==='POST'&&!c.path.endsWith('/messages')).length,0);
+ const f=await fixture();await f.configure();const first=await f.execute('HOLA');assert.equal(f.state().step,'NAME');assert.equal(f.outbounds.get(customerOutboundId(first.context.eventId)).outcome.state,'SENT');assert.equal(f.state().entryChoicePending,true);
+ const pending=f.state(),index=pending.choices.findIndex(choice=>choice.value==='JOIN_WORKSITE');assert.ok(index>=0);
+ const joined=await f.execute({type:'interactive',interactive:{list_reply:{id:'intake:'+pending.nonce+':'+index}}});
+ assert.equal(f.state().entryChoicePending,undefined);assert.equal(f.state().step,'NAME');assert.equal(f.workers.size,0);assert.equal(f.outbounds.get(customerOutboundId(joined.context.eventId)).outcome.state,'SENT');
+ await f.execute('Persona sintética');assert.equal(f.state().step,'JOB');assert.equal(f.workers.size,0);assert.equal(f.state().consent,false);assert.equal(f.state().admission,undefined);assert.equal(f.controls.providerCalls,0);assert.equal(f.p.calls.filter(c=>c.method==='POST'&&c.path.endsWith('/messages')).length,3);assert.equal(f.p.calls.filter(c=>c.method==='POST'&&!c.path.endsWith('/messages')).length,0);
 });
 for(const [name,change] of [
  ['revoked runtime',f=>f.connection.metadata.ownCompanyRuntime={...f.connection.metadata.ownCompanyRuntime,state:'REVOKED'}],['expired credential',f=>f.now.setTime(Date.parse(f.connection.metadata.ownCompanyRuntime.validUntil))],['canonical issuer revocation',f=>f.own.issuerActive=false],['canonical declared number revision',f=>f.own.organizationMetadata={companyPhoneDeclaration:{...f.p.declaration,revision:2}}],['missing original activation receipt',f=>f.own.receiptPresent=false],

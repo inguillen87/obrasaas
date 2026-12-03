@@ -1,6 +1,7 @@
 import {createHmac,timingSafeEqual,randomUUID} from 'node:crypto';
 import {WorkspaceError,digest} from './workspace-policy.mjs';
 import {decryptCustomerSecret} from './meta-customer-credentials.mjs';
+import {observeRetiredTransferEvent} from './company-number-transfer-history.mjs';
 import {lockMetaCustomerInboxChannel,metaCustomerContentDigest} from './meta-customer-callback.mjs';
 import {metaCustomerInboxIntent} from './meta-customer-inbox-review.mjs';
 import {customerJobTransaction,recordCustomerOutboundDiagnostic} from './meta-customer-outbound.mjs';
@@ -22,7 +23,8 @@ export function decodeSignedCloudEvent(event,channel,environment,protocol=META_C
   const proof=JSON.parse(decryptCustomerSecret(event.payload.encryptedProof,{...context,purpose:protocol.proofPurpose},environment));
   const payload=JSON.parse(decryptCustomerSecret(event.payload.encryptedPayload,{...context,purpose:protocol.payloadPurpose},environment));
   if(proof.scheme!==protocol.scheme||proof.purpose!==protocol.purpose&&!(protocol===META_CUSTOMER_PROTOCOL&&proof.purpose===undefined)||protocol!==META_CUSTOMER_PROTOCOL&&(proof.grantId!==channel.metadata?.demoPilot?.grantId||event.payload.grantId!==proof.grantId)||proof.appId!==OBRASAAS_META_CHANNEL.appId||proof.channelId!==channel.id||proof.organizationId!==channel.organizationId||proof.payloadDigest!==event.payload.payloadDigest||metaCustomerContentDigest(payload)!==proof.payloadDigest||payload.wabaId!==channel.whatsappBusinessId||payload.phoneNumberId!==null&&payload.phoneNumberId!==channel.phoneNumberId)throw new Error();
-  return payload;
+  const ownership=channel.metadata?.assetOwnership;if(ownership&&(proof.assetOwnership?.transferId!==ownership.transferId||proof.assetOwnership?.generation!==ownership.generation||event.payload.assetOwnership?.transferId!==ownership.transferId||event.payload.assetOwnership?.generation!==ownership.generation))throw new Error();
+   return payload;
  }catch{throw new WorkspaceError('META_CUSTOMER_EVENT_PROOF_REQUIRED',409);}
 }
 export const decodeSignedCustomerEvent=(event,channel,environment)=>decodeSignedCloudEvent(event,channel,environment,META_CUSTOMER_PROTOCOL);
@@ -43,7 +45,8 @@ export function createDevelopmentPilotDispatchGuard({connect,environment=process
 // One production composition shared by the runtime and native regressions.
 // Adapters keep their canonical authorization; this function only preserves
 // dispatch order, recovery order and the exact purpose-specific outbound route.
-export function createMetaCustomerProductionProcessor({connect,environment=process.env,now=()=>Date.now(),onboarding,fieldBridge,kycBridge,kycOutbound,appProjection,companyBridge,fieldOutbound,companyOutbound,isCompany,rejectedKyc,expiredKyc,contextKyc,deferAuthorization,authorizationCodes}){
+export function createMetaCustomerProductionProcessor({connect,environment=process.env,now=()=>Date.now(),onboarding,fieldBridge,kycBridge,kycOutbound,appProjection,companyBridge,fieldOutbound,companyOutbound,isCompany,rejectedKyc,expiredKyc,contextKyc,deferAuthorization,authorizationCodes,officeBridge=null}){
+ if(officeBridge!==null&&['execute','send'].some(key=>typeof officeBridge[key]!=='function'))throw new TypeError('Canonical office navigation bridge required');
  if(typeof connect!=='function'||typeof isCompany!=='function'||typeof deferAuthorization!=='function'||!Array.isArray(authorizationCodes)||[fieldBridge,kycBridge,appProjection,companyBridge].some(adapter=>typeof adapter?.execute!=='function')||typeof kycBridge.executeIntake!=='function'||[fieldOutbound,companyOutbound,kycOutbound,rejectedKyc,expiredKyc,contextKyc].some(adapter=>typeof adapter?.send!=='function')||typeof rejectedKyc.rejection!=='function'||typeof expiredKyc.feedback!=='function'||typeof contextKyc.feedback!=='function')throw new TypeError('Invalid production Meta composition');
  // This remembers only which trusted adapter produced this process context.
  // It is not authority: outbound always re-enters its current canonical resolver.
@@ -51,26 +54,27 @@ export function createMetaCustomerProductionProcessor({connect,environment=proce
  const companyResults=new WeakSet();
  const dispatchCompany=async context=>{const result=await companyBridge.execute(context);if(result)companyResults.add(context);return result;};
  return createMetaCustomerProcessor({connect,environment,now,onboarding,beforeDispatch:createDevelopmentPilotDispatchGuard({connect,environment}),rejectedKyc:rejectedKyc.rejection,expiredKyc:expiredKyc.feedback,contextKyc:contextKyc.feedback,deferAuthorization,authorizationCodes,
-  dispatch:async context=>context.developmentPilot?fieldBridge.execute(context):(await kycBridge.executeIntake(context))||(await kycBridge.execute(context))||(await appProjection.execute(context))||(await dispatchCompany(context))||fieldBridge.execute(context),
-  outbound:{send:async(context,reply,{purpose}={})=>purpose==='KYC_REJECTION'?rejectedKyc.send(context,reply):purpose==='KYC_EXPIRY_FEEDBACK'?expiredKyc.send(context,reply):purpose==='KYC_CONTEXT_FEEDBACK'?contextKyc.send(context,reply):['EMPLOYEE_INTAKE','KYC_CAPTURE'].includes(purpose)?kycOutbound.send(context,reply,{purpose}):(companyResults.has(context)||await isCompany(context))?companyOutbound.send(context,reply):fieldOutbound.send(context,reply),observeStatus:(...args)=>fieldOutbound.observeStatus(...args)}});
+  dispatch:async context=>context.developmentPilot?fieldBridge.execute(context):(officeBridge&&await officeBridge.execute(context))||(await kycBridge.executeIntake(context))||(await kycBridge.execute(context))||(await appProjection.execute(context))||(await dispatchCompany(context))||fieldBridge.execute(context),
+  outbound:{send:async(context,reply,{purpose}={})=>purpose==='OFFICE_CHAT'?officeBridge.send(context,reply):purpose==='KYC_REJECTION'?rejectedKyc.send(context,reply):purpose==='KYC_EXPIRY_FEEDBACK'?expiredKyc.send(context,reply):purpose==='KYC_CONTEXT_FEEDBACK'?contextKyc.send(context,reply):['EMPLOYEE_INTAKE','KYC_CAPTURE'].includes(purpose)?kycOutbound.send(context,reply,{purpose}):(companyResults.has(context)||await isCompany(context))?companyOutbound.send(context,reply):fieldOutbound.send(context,reply),observeStatus:(...args)=>fieldOutbound.observeStatus(...args)}});
 }
 export function createMetaCustomerProcessor({connect,dispatch,outbound,environment=process.env,now=()=>Date.now(),afterClaim=async()=>{},beforeDispatch=async()=>false,deferAuthorization=async()=>false,protocol=META_CUSTOMER_PROTOCOL,lockChannel=lockMetaCustomerInboxChannel,authorizationCodes=[],onboarding=null,rejectedKyc=null,expiredKyc=null,contextKyc=null}){
  resolveMetaCloudProtocol(protocol);
  const within=run=>customerJobTransaction(connect,run);
  const rememberReplyFailure=(context,error)=>within(client=>recordCustomerOutboundDiagnostic(client,{context,phase:'PROCESSING',code:error instanceof WorkspaceError?error.code:null,now:now()})).catch(()=>false);
  async function claim(eventId){return within(async client=>{
-  const row=(await client.query(`SELECT id,"projectId",payload,status::text AS status,"leaseToken","leaseExpiresAt",outcome,attempts FROM public."WebhookEvent" WHERE id=$1 AND provider=$2 FOR UPDATE`,[eventId,protocol.provider])).rows[0];
+  const row=(await client.query(`SELECT id,"projectId",payload,status::text AS status,"leaseToken","leaseExpiresAt"::timestamptz AS "leaseExpiresAt",outcome,attempts FROM public."WebhookEvent" WHERE id=$1 AND provider=$2 FOR UPDATE`,[eventId,protocol.provider])).rows[0];
   if(!row)throw new WorkspaceError('META_CUSTOMER_INBOX_UNAVAILABLE',404);
   if(row.status==='PROCESSED')return {done:true,eventId,businessApplied:row.outcome?.businessApplied===true,replySent:row.outcome?.replySent===true};
   if(row.status!=='PENDING'||row.leaseToken&&new Date(row.leaseExpiresAt).getTime()>now())return {busy:true,eventId};
-  const leaseToken=randomUUID();await client.query(`UPDATE public."WebhookEvent" SET "leaseToken"=$2,"leaseExpiresAt"=$3,attempts=attempts+1,"updatedAt"=clock_timestamp() WHERE id=$1`,[row.id,leaseToken,new Date(now()+60000)]);
+  if(protocol===META_CUSTOMER_PROTOCOL&&row.payload?.retiredObservation){const historical=await observeRetiredTransferEvent(client,row,{environment,protocol,decode:decodeSignedCloudEvent,outbound});if(historical)return historical;}
+  const leaseToken=randomUUID();await client.query(`UPDATE public."WebhookEvent" SET "leaseToken"=$2,"leaseExpiresAt"=$3::timestamptz,attempts=attempts+1,"updatedAt"=clock_timestamp() WHERE id=$1`,[row.id,leaseToken,new Date(now()+60000)]);
   return {eventId:row.id,projectId:row.projectId,channelId:row.payload.channelId,payloadDigest:row.payload.payloadDigest,leaseToken};
  });}
  async function observe(context,code=null){return within(async client=>{
   const candidate=(await client.query(`SELECT "whatsappBusinessId","phoneNumberId" FROM public."WhatsAppConnection" WHERE id=$1 AND "projectId"=$2`,[context.channelId,context.projectId])).rows[0];
   if(!candidate)throw new WorkspaceError('META_CUSTOMER_CALLBACK_SCOPE_REJECTED',403);
   const channel=await lockChannel(client,{wabaId:candidate.whatsappBusinessId,phoneNumberId:candidate.phoneNumberId,projectId:context.projectId});
-  const event=(await client.query(`SELECT id,"projectId",provider,payload,status::text AS status,"leaseToken","leaseExpiresAt" FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 AND provider=$3 FOR UPDATE`,[context.eventId,context.projectId,protocol.provider])).rows[0];
+  const event=(await client.query(`SELECT id,"projectId",provider,payload,status::text AS status,"leaseToken","leaseExpiresAt"::timestamptz AS "leaseExpiresAt" FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 AND provider=$3 FOR UPDATE`,[context.eventId,context.projectId,protocol.provider])).rows[0];
   if(!event||event.leaseToken!==context.leaseToken||event.status!=='PENDING'||new Date(event.leaseExpiresAt).getTime()<=now()||event.payload.payloadDigest!==context.payloadDigest)throw new WorkspaceError('META_CUSTOMER_INBOX_LEASE_CHANGED',409);
   const payload=decodeSignedCloudEvent(event,channel,environment,protocol),intent=metaCustomerInboxIntent(payload);
   if(payload.type==='message_status')await outbound?.observeStatus(client,{event,payload,channel});
@@ -80,7 +84,7 @@ export function createMetaCustomerProcessor({connect,dispatch,outbound,environme
   const outcome=safeOutcome(result);
   // Replaying an uncertain outbound is a terminal observation, not evidence
   // that its first failure disappeared or that a second send occurred.
-  const written=await client.query(`UPDATE public."WebhookEvent" SET status='PROCESSED',outcome=$4::jsonb,"processedAt"=clock_timestamp(),"appliedAt"=CASE WHEN $5 THEN clock_timestamp() ELSE "appliedAt" END,"leaseToken"=NULL,"leaseExpiresAt"=NULL,"lastError"=CASE WHEN $7 THEN "lastError" ELSE NULL END,"updatedAt"=clock_timestamp() WHERE id=$1 AND "projectId"=$2 AND status='PENDING' AND "leaseToken"=$3 AND "leaseExpiresAt">$6`,[context.eventId,context.projectId,context.leaseToken,JSON.stringify(outcome),outcome.businessApplied,new Date(now()),['SEND_STARTED','SEND_UNKNOWN'].includes(outcome.replyState)||outcome.replyObservation==='ORIGINAL_REPLY_OBSERVED']);
+  const written=await client.query(`UPDATE public."WebhookEvent" SET status='PROCESSED',outcome=$4::jsonb,"processedAt"=clock_timestamp(),"appliedAt"=CASE WHEN $5 THEN clock_timestamp() ELSE "appliedAt" END,"leaseToken"=NULL,"leaseExpiresAt"=NULL,"lastError"=CASE WHEN $7 THEN "lastError" ELSE NULL END,"updatedAt"=clock_timestamp() WHERE id=$1 AND "projectId"=$2 AND status='PENDING' AND "leaseToken"=$3 AND "leaseExpiresAt">$6::timestamptz`,[context.eventId,context.projectId,context.leaseToken,JSON.stringify(outcome),outcome.businessApplied,new Date(now()),['SEND_STARTED','SEND_UNKNOWN'].includes(outcome.replyState)||outcome.replyObservation==='ORIGINAL_REPLY_OBSERVED']);
   if(written.rowCount!==1)throw new WorkspaceError('META_CUSTOMER_INBOX_LEASE_CHANGED',409);
   return {eventId:context.eventId,processed:true,...outcome};
  });}
@@ -88,7 +92,7 @@ export function createMetaCustomerProcessor({connect,dispatch,outbound,environme
   // This callback proves an already sealed reservation, never current access.
   // The exact source lease and CAS live in this transaction; retry must still
   // traverse the canonical authorization and outbound reservation guards.
-  const event=(await client.query(`SELECT id,"projectId",provider,payload,status::text AS status,"leaseToken","leaseExpiresAt" FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 AND provider=$3 FOR UPDATE`,[context.eventId,context.projectId,protocol.provider])).rows[0];
+  const event=(await client.query(`SELECT id,"projectId",provider,payload,status::text AS status,"leaseToken","leaseExpiresAt"::timestamptz AS "leaseExpiresAt" FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 AND provider=$3 FOR UPDATE`,[context.eventId,context.projectId,protocol.provider])).rows[0];
   const clock=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now;
   if(!event||event.status!=='PENDING'||event.leaseToken!==context.leaseToken||event.payload?.channelId!==context.channelId||event.payload?.payloadDigest!==context.payloadDigest||!Number.isFinite(Date.parse(event.leaseExpiresAt))||Date.parse(event.leaseExpiresAt)<=clock.getTime())throw new WorkspaceError('META_CUSTOMER_INBOX_LEASE_CHANGED',409);
   if(await deferAuthorization(client,Object.freeze({...context}),code)!==true)return null;
@@ -109,7 +113,7 @@ export function createMetaCustomerProcessor({connect,dispatch,outbound,environme
      if(error instanceof WorkspaceError&&(authorizationObservations.has(error.code)||authorizationCodes.includes(error.code))){const deferred=await deferPrepared(context,error.code);if(deferred)return deferred;if(!context.developmentPilot&&protocol===META_CUSTOMER_PROTOCOL&&error.code==='META_KYC_CHALLENGE_EXPIRED'&&expiredKyc!==null)result=await expiredKyc(context,{code:error.code});if(!result&&!context.developmentPilot&&protocol===META_CUSTOMER_PROTOCOL&&contextKyc!==null)result=await contextKyc(context,{code:error.code});if(!result&&!context.developmentPilot&&protocol===META_CUSTOMER_PROTOCOL&&['META_KYC_CHALLENGE_REJECTED','META_KYC_CHALLENGE_EXPIRED'].includes(error.code)&&rejectedKyc!==null)result=await rejectedKyc(context,{code:error.code});if(!result)result=await observe(context,error.code);}else throw error;
     }
     if(!result)result=await observe(context);
-    if(result.reply){let reply;try{reply=await outbound.send(context,result.reply,{purpose:result.kind==='EMPLOYEE_INTAKE'?'EMPLOYEE_INTAKE':result.kind==='KYC_CHAT'?'KYC_CAPTURE':result.kind==='KYC_REJECTION'?'KYC_REJECTION':result.kind==='KYC_EXPIRY_FEEDBACK'?'KYC_EXPIRY_FEEDBACK':result.kind==='KYC_CONTEXT_FEEDBACK'?'KYC_CONTEXT_FEEDBACK':'FIELD'});}catch(error){await rememberReplyFailure(context,error);if(error instanceof WorkspaceError&&(error.code==='META_CUSTOMER_REPLY_WINDOW_CLOSED'||authorizationObservations.has(error.code)||authorizationCodes.includes(error.code))){const deferred=await deferPrepared(context,error.code,result);if(deferred)return deferred;reply={replySent:false,state:error.code};}else throw error;}result={...result,replySent:reply.replySent,replyState:reply.state,...(reply.observationOnly===true?{replyObservation:'ORIGINAL_REPLY_OBSERVED'}:{})};}
+    if(result.reply){let reply;try{reply=await outbound.send(context,result.reply,{purpose:result.kind==='OFFICE_CHAT'?'OFFICE_CHAT':result.kind==='EMPLOYEE_INTAKE'?'EMPLOYEE_INTAKE':result.kind==='KYC_CHAT'?'KYC_CAPTURE':result.kind==='KYC_REJECTION'?'KYC_REJECTION':result.kind==='KYC_EXPIRY_FEEDBACK'?'KYC_EXPIRY_FEEDBACK':result.kind==='KYC_CONTEXT_FEEDBACK'?'KYC_CONTEXT_FEEDBACK':'FIELD'});}catch(error){await rememberReplyFailure(context,error);if(error instanceof WorkspaceError&&(error.code==='META_CUSTOMER_REPLY_WINDOW_CLOSED'||authorizationObservations.has(error.code)||authorizationCodes.includes(error.code))){const deferred=await deferPrepared(context,error.code,result);if(deferred)return deferred;reply={replySent:false,state:error.code};}else throw error;}result={...result,replySent:reply.replySent,replyState:reply.state,...(reply.observationOnly===true?{replyObservation:'ORIGINAL_REPLY_OBSERVED'}:{})};}
     return finish(context,result);
    }catch(error){
     await within(client=>client.query(`UPDATE public."WebhookEvent" SET "lastError"=$3,"leaseToken"=NULL,"leaseExpiresAt"=NULL,"updatedAt"=clock_timestamp() WHERE id=$1 AND "leaseToken"=$2 AND status='PENDING'`,[context.eventId,context.leaseToken,error instanceof WorkspaceError?error.code:'META_CUSTOMER_PROCESSING_UNCONFIRMED'])).catch(()=>{});throw error;
@@ -119,7 +123,7 @@ export function createMetaCustomerProcessor({connect,dispatch,outbound,environme
    if(!Number.isInteger(limit)||limit<1||limit>20||eventIds!==null&&(!Array.isArray(eventIds)||eventIds.length>20||eventIds.some(id=>!metaCloudEventMatches(protocol,id))))throw new WorkspaceError('META_CUSTOMER_JOB_INPUT_INVALID');
    if(!Number.isInteger(budgetMs)||budgetMs<180000||budgetMs>240000)throw new WorkspaceError('META_CUSTOMER_JOB_INPUT_INVALID');
    const started=Date.now();
-   const ids=eventIds||await within(async client=>(await client.query(`SELECT id FROM public."WebhookEvent" WHERE provider=$4 AND status='PENDING' AND ("leaseToken" IS NULL OR "leaseExpiresAt"<=$1) AND NOT (COALESCE("lastError",'')=ANY($3::text[])) AND ("lastError" IS NULL OR "updatedAt"<$1::timestamp-interval '1 minute') ORDER BY "createdAt",id LIMIT $2`,[new Date(now()),limit,META_CUSTOMER_MANUAL_RECOVERY_CODES,protocol.provider])).rows.map(row=>row.id));
+   const ids=eventIds||await within(async client=>(await client.query(`SELECT id FROM public."WebhookEvent" WHERE provider=$4 AND status='PENDING' AND ("leaseToken" IS NULL OR "leaseExpiresAt"<=$1::timestamptz) AND NOT (COALESCE("lastError",'')=ANY($3::text[])) AND ("lastError" IS NULL OR "updatedAt"<$1::timestamptz-interval '1 minute') ORDER BY "createdAt",id LIMIT $2`,[new Date(now()),limit,META_CUSTOMER_MANUAL_RECOVERY_CODES,protocol.provider])).rows.map(row=>row.id));
    const results=[];for(const id of ids.slice(0,limit)){if(results.length&&Date.now()-started>budgetMs-180000)break;try{results.push(await this.process(id));}catch(error){results.push({eventId:id,processed:false,code:error instanceof WorkspaceError?error.code:'META_CUSTOMER_PROCESSING_UNCONFIRMED'});}}
    const delivery=eventIds===null&&onboarding?await onboarding.recover({limit:3,budgetMs:Math.max(0,budgetMs-(Date.now()-started))}):null;
    return {durable:true,checked:results.length,results,...(delivery?{onboarding:delivery}:{})};

@@ -6,6 +6,7 @@ import {lockPersonWorksiteJourney} from './person-worksite-journey.mjs';
 import {encryptCustomerSecret,decryptCustomerSecret} from './meta-customer-credentials.mjs';
 import {customerOutboundId} from './meta-customer-outbound.mjs';
 import {metaFieldConversationAction,META_FIELD_MEDIA_AUTHORIZATION_VERSION} from './meta-field-conversation.mjs';
+import {isMetaGreeting} from './meta-greeting.mjs';
 import {createMetaFieldBridge,createCompanyMetaFieldIdentityResolver,createMetaFieldReplyAuthority,readMetaFieldConversation,inspectMetaFieldConsumptionRecovery,validateMetaFieldMediaOrigin} from './meta-field-bridge.mjs';
 import {validFieldMediaAnalysisConsent} from './field-media-privacy.mjs';
 import {siteText} from './site-register-policy.mjs';
@@ -68,7 +69,7 @@ export async function companyPreparedMediaRecovery(client,context,{environment=p
 // integrationProject.beforeProject, then the processor checks authority again.
 export async function companyPreparedMediaRecoveryAuthorized(client,admin,{eventId,projectId,environment=process.env,lock=false}={}){
  if(admin?.role!=='ADMIN'||!workspaceId(admin.organizationId)||!workspaceId(projectId)||typeof lock!=='boolean')return false;
- const event=(await client.query(`SELECT * FROM public."WebhookEvent" WHERE id=$1 AND provider='meta-customer-v1'`,[eventId])).rows[0],clock=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now;
+ const event=(await client.query(`SELECT id,"projectId",provider,"externalId","eventType",status::text AS status,payload,outcome,"lastError","leaseToken","leaseExpiresAt"::timestamptz AS "leaseExpiresAt","createdAt" FROM public."WebhookEvent" WHERE id=$1 AND provider='meta-customer-v1'`,[eventId])).rows[0],clock=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now;
  if(!event||event.status!=='PENDING'||event.lastError!=='META_CUSTOMER_PREPARED_MEDIA_AUTHORIZATION_REQUIRED'||event.payload?.organizationId!==admin.organizationId||event.leaseToken&&(!Number.isFinite(Date.parse(event.leaseExpiresAt))||Date.parse(event.leaseExpiresAt)>clock.getTime()))return false;
  const projection=(await client.query(`SELECT * FROM public."WhatsAppCompanyEventRoute" WHERE "sourceEventId"=$1`,[event.id])).rows[0];
  if(projection?.kind!=='FIELD'||projection.organizationId!==admin.organizationId||projection.projectId!==projectId||!await companyPreparedMediaRecovery(client,{eventId:event.id,projectId:event.projectId,channelId:event.payload.channelId,payloadDigest:event.payload.payloadDigest,leaseToken:event.leaseToken},{environment}))return false;
@@ -120,7 +121,7 @@ export async function resolveCompanyEnvelope(client,{eventId,environment=process
  for(const w of workers){const a=(await client.query(`SELECT revision FROM public."WhatsAppChannelProjectAssignment" WHERE "connectionId"=$1 AND "organizationId"=$2 AND "projectId"=$3 AND status='ACTIVE' FOR SHARE`,[connection.id,member.organizationId,w.projectId])).rows[0];if(a?.revision!==w.assignmentRevision)fault('COMPANY_CHANNEL_CONTEXT_CHANGED',409);if(!code)w.channelBinding=await signedBinding(client,w,member,connection,environment,{lockProof:true});}
  const senderHmac=senderKey(connection,proof0.senderE164,environment),routeId='company_route_'+digest([member.organizationId,connection.id,senderHmac]),route=(await client.query(`SELECT * FROM public."WhatsAppCompanyRoute" WHERE id=$1 FOR UPDATE`,[routeId])).rows[0];
  if(route&&(route.actorId!==member.actorId||route.membershipId!==member.membershipId))fault('COMPANY_CHANNEL_IDENTITY_AMBIGUOUS');
- const event=(await client.query(`SELECT * FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 FOR UPDATE`,[eventId,connection.projectId])).rows[0],proof=decodeWorkerChannelProof(event,connection,environment),now=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now;
+ const event=(await client.query(`SELECT id,"projectId",provider,"externalId","eventType",status::text AS status,payload,outcome,"leaseToken","leaseExpiresAt"::timestamptz AS "leaseExpiresAt","createdAt" FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2 FOR UPDATE`,[eventId,connection.projectId])).rows[0],proof=decodeWorkerChannelProof(event,connection,environment),now=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now;
  if(context)sourceLease(event,context,now);if(event.payload.payloadDigest!==initial.payload.payloadDigest||proof.senderE164!==proof0.senderE164)fault('WORKER_CHANNEL_PROOF_INTEGRITY',409);
  const projection=(await client.query(`SELECT * FROM public."WhatsAppCompanyEventRoute" WHERE "sourceEventId"=$1 FOR UPDATE`,[eventId])).rows[0];if(projection&&(projection.payloadDigest!==event.payload.payloadDigest||projection.connectionId!==connection.id||projection.organizationId!==member.organizationId||projection.actorId!==member.actorId||projection.membershipId!==member.membershipId))fault('COMPANY_CHANNEL_SOURCE_REQUIRED');
  return {member,projects,workers,connection,owner,route,routeId,senderHmac,event,proof,projection,now,code,ownCompanyCapability};
@@ -144,7 +145,10 @@ async function selector(client,r,env){
  if(r.projection?.encryptedResult)return {done:unseal(r,'company-source-result',r.event.id,r.projection.encryptedResult,env)};
  if(r.code){await reserve(client,r,'BINDING',r.workers[0]);return {delegate:true};}
  if(r.owner.mode!=='COMPANY'||r.proof.companyRouting?.mode!=='COMPANY')fault('COMPANY_CHANNEL_SOURCE_REQUIRED');
- const rawBody=r.proof.value.type==='text'?r.proof.value.text?.body?.trim().toUpperCase():null,body=rawBody==='MENÚ'?'MENU':rawBody,state=r.route?unseal(r,'company-route',r.routeId,r.route.encryptedState,env):null,active=state&&Date.parse(state.expiresAt)>r.now.getTime(),selected=r.route&&r.workers.find(w=>w.id===r.route.workerId&&w.projectId===r.route.projectId&&w.assignmentRevision===r.route.assignmentRevision&&w.channelBinding.id===r.route.bindingId);
+ const originalBody=r.proof.value.type==='text'?r.proof.value.text?.body:null;
+ const command=originalBody?.trim().toUpperCase();
+ const body=command==='MENÚ'||isMetaGreeting(originalBody)?'MENU':command;
+ const state=r.route?unseal(r,'company-route',r.routeId,r.route.encryptedState,env):null,active=state&&Date.parse(state.expiresAt)>r.now.getTime(),selected=r.route&&r.workers.find(w=>w.id===r.route.workerId&&w.projectId===r.route.projectId&&w.assignmentRevision===r.route.assignmentRevision&&w.channelBinding.id===r.route.bindingId);
  const id=r.proof.value.type==='interactive'?(r.proof.value.interactive?.list_reply?.id||r.proof.value.interactive?.button_reply?.id):null;
  const match=/^empresa:([a-f0-9]{20}):(\d{1,2})$/.exec(id||'');
  const recoveryInput=selected&&['CONSUMO','CANCELAR','OBRA','CAMBIAR OBRA'].includes(body)&&selected.metadata?.fieldConsumptionRecovery?inspectMetaFieldConsumptionRecovery({...r,worker:selected,project:r.projects.get(selected.projectId),channelBinding:selected.channelBinding,sourceProjectId:r.connection.projectId,companyProjection:{projectId:selected.projectId,workerId:selected.id,actorId:r.member.actorId,membershipId:r.member.membershipId,assignmentRevision:selected.assignmentRevision,bindingId:selected.channelBinding.id,routeId:r.routeId,routeEpoch:r.route.epoch}}):null;

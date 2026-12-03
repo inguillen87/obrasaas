@@ -15,7 +15,36 @@ const questions=[
  ['¿Qué pasa si una operación queda sin confirmar?','Podés comprobar el mismo intento y su recibo antes de repetirlo. El sistema conserva la referencia pendiente y no reenvía una operación de obra automáticamente.'],
 ];
 function Arrow({diagonal=false}){return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none"><path d={diagonal?'M6 18 18 6M6 6h12v12':'M4 12h16m-6-6 6 6-6 6'} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>;}
-function ScheduleExample(){return <div className={styles.schedule} data-landing-example="schedule"><div className={styles.scheduleHeader}><strong>Plan de obra</strong><span className={styles.exampleLabel}>Ejemplo ilustrativo</span></div><div className={styles.scheduleWeeks}><span>TAREA</span><span>SEM 01</span><span>SEM 02</span><span>SEM 03</span><span>SEM 04</span></div>{[['Estructura','structure'],['Mampostería','masonry'],['Instalaciones','services']].map(([name,bar])=><div className={styles.scheduleRow} key={bar}><span>{name}</span><div className={styles.scheduleTrack}><span className={styles[bar]}/></div></div>)}<div className={styles.scheduleNote}><span className={styles.pendingTag}>Propuesta pendiente</span><span>El cronograma se actualiza con una decisión autorizada.</span></div></div>;}
+const scheduleTasks = [
+ { name: 'Estructura', firstWeek: 1, lastWeek: 2, color: 'structure' },
+ { name: 'Mampostería', firstWeek: 2, lastWeek: 3, color: 'masonry' },
+ { name: 'Instalaciones', firstWeek: 3, lastWeek: 4, color: 'services' },
+];
+
+function ScheduleExample() {
+ return (
+  <figure className={styles.schedule} data-landing-example="schedule">
+   <figcaption className={styles.scheduleHeader}>
+    <strong>Plan de obra</strong>
+    <span className={styles.exampleLabel}>Ejemplo ilustrativo</span>
+   </figcaption>
+   <div className={styles.scheduleWeeks} aria-hidden="true">
+    <span>Tarea</span>{[1, 2, 3, 4].map(week => <span key={week}>S{week}</span>)}
+   </div>
+   <ul className={styles.scheduleTasks}>
+    {scheduleTasks.map(({name, firstWeek, lastWeek, color}) => (
+     <li className={styles.scheduleRow} key={name}>
+      <div><strong>{name}</strong><small>Semanas {firstWeek} a {lastWeek}</small></div>
+      <div className={styles.scheduleTrack} aria-hidden="true">
+       <span className={styles[color]} style={{gridColumn: `${firstWeek} / ${lastWeek + 1}`}} />
+      </div>
+     </li>
+    ))}
+   </ul>
+   <div className={styles.scheduleNote}><span className={styles.pendingTag}>Propuesta pendiente</span><span>El cronograma se actualiza con una decisión autorizada.</span></div>
+  </figure>
+ );
+}
 
 export default function Home(){return <div className={styles.page}>
  <a className={styles.skipLink} href="#contenido">Saltar al contenido</a>

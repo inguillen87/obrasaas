@@ -9,6 +9,38 @@ export {OWN_TEMPLATE_ACTIONS};
 const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join('|')===keys.slice().sort().join('|');
 const fail=(code='META_OWN_TEMPLATE_CONTEXT_CHANGED',status=409)=>{throw new WorkspaceError(code,status);};
 const hash=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+// The source connection is locked by the caller. A recorded API receipt is
+// not reconciliation: only the current draft's exact, confirmed readback can
+// supersede an older reservation/UNKNOWN of the same immutable submission.
+export function ownCompanyTemplateTransferPending(connection,receipts){
+ const drafts=connection.metadata?.ownCompanyTemplateDrafts||{};
+ // PREPARE only records a local view of an existing draft. It never reserves
+ // a provider effect, even if that view happened to say UNKNOWN at the time.
+ const uncertain=m=>m.state==='PROVIDER_STARTED'||m.action!=='PREPARE_OWN_TEMPLATE'&&['SUBMISSION_STARTED','SUBMISSION_UNKNOWN'].includes(m.submissionState);
+ const records=receipts.map(row=>row.metadata);
+ for(const [key,draft] of Object.entries(drafts)){
+  if(['SUBMISSION_STARTED','SUBMISSION_UNKNOWN'].includes(draft?.state))return true;
+  if(draft?.state!=='SUBMITTED')continue;
+  const observation=draft.lastConfirmedObservation;
+  const current=records.find(m=>m.operationId===draft.observationOperationId&&m.connectionId===connection.id&&m.blueprintKey===key&&m.grantDigest===draft.grantDigest&&m.contentSha256===draft.definition?.contentSha256&&m.state==='RECORDED'&&m.submissionState==='SUBMITTED'&&m.providerConfirmed===true&&m.lastObservation?.providerConfirmed===true&&m.lastObservation.submissionState==='SUBMITTED'&&m.lastObservation.operationId===draft.observationOperationId&&m.lastObservation.observationRevision===draft.observationRevision&&m.lastObservation.providerStatus===observation?.status&&m.lastObservation.observedAt===observation?.recordedAt);
+  if(!current||observation?.source!=='PROVIDER_READBACK'||String(observation.providerId)!==String(draft.providerId)||!Number.isSafeInteger(draft.observationRevision)||draft.observationRevision<1)return true;
+ }
+ for(const m of records.filter(uncertain)){
+  const draft=drafts[m.blueprintKey],latest=draft?.lastConfirmedObservation;
+  if(!draft||draft.state!=='SUBMITTED'||m.connectionId!==connection.id||m.grantDigest!==draft.grantDigest||m.contentSha256!==draft.definition?.contentSha256||latest?.source!=='PROVIDER_READBACK')return true;
+  // A crashed initial submission has no observation revision in old receipts.
+  // A later recovery must name that submission; an orphan recovery reservation
+  // stays on HOLD until that exact operation is recovered canonically.
+  const initial=m.action==='SUBMIT_OWN_TEMPLATE'&&m.operationId===draft.submissionOperationId;
+  const olderObservation=Number.isSafeInteger(m.lastObservation?.observationRevision)&&m.lastObservation.observationRevision<draft.observationRevision;
+  if(!initial&&!olderObservation)return true;
+ }
+ return false;
+}
+export async function assertOwnCompanyTemplatesSettledForTransfer(client,connection,organizationId){
+ const receipts=(await client.query(`SELECT id,metadata FROM public."AuditLog" WHERE "organizationId"=$1 AND action='company.own.template.recorded' AND metadata->>'projectId'=$2 AND metadata->>'connectionId'=$3 ORDER BY id FOR SHARE`,[organizationId,connection.projectId,connection.id])).rows;
+ if(ownCompanyTemplateTransferPending(connection,receipts))throw new WorkspaceError('COMPANY_TRANSFER_PENDING_OPERATIONS',409);
+}
 export function normalizeOwnTemplateCommand(body){
  if(!exact(body,['scope','projectId','action','operationId','payload'])||!workspaceId(body.projectId)||!hash(body.scope)||!operationId(body.operationId)||!OWN_TEMPLATE_ACTIONS.includes(body.action))fail('META_OWN_TEMPLATE_INPUT_INVALID',400);
  const p=body.payload,submit=body.action==='SUBMIT_OWN_TEMPLATE',recover=body.action==='RECOVER_OWN_TEMPLATE';
@@ -104,16 +136,29 @@ export function createOwnCompanyTemplates({workspace,provider,environment=proces
      if(!row||row.metadata.requestDigest!==claim.original.metadata.requestDigest||row.metadata.state!=='PROVIDER_STARTED'||d?.observationOperationId!==input.operationId||d.observationRevision!==claim.observationRevision||d.grantDigest!==a.policy.grantDigest||d.definition.name!==claim.definition.name||d.definition.contentSha256!==claim.definition.contentSha256)fail();
      return a;
     };
-    let a=await fence(),remote=null,code=null;
+    let a=await fence(),remote=null,code=null,createAttempted=false;
     const token=decryptCustomerSecret(a.connection.encryptedAccessToken,{organizationId:member.organizationId,projectId:a.connection.projectId,purpose:'access-token',resourceId:a.connection.phoneNumberId},environment);
     try{
-     const scoped=await provider.forOwnTemplateAdministration({capability:a.capability,connection:a.connection,token,beforeExternal:fence,context:{member,session,project},blueprintKey:claim.definition.blueprintKey});
+     const options={capability:a.capability,connection:a.connection,token,beforeExternal:fence,context:{member,session,project},blueprintKey:claim.definition.blueprintKey};
+     const scoped=recover?await provider.forOwnTemplateRecovery(options):await provider.forOwnTemplateAdministration(options);
      remote=await scoped.findTemplate({token,wabaId:a.connection.whatsappBusinessId,name:claim.definition.name});
      if(remote&&!customerRemoteTemplateMatches(remote,claim.definition))fail('META_CUSTOMER_TEMPLATE_OWNERSHIP_CONFLICT');
-     if(!remote&&!recover){await fence();await scoped.createTemplate({token,wabaId:a.connection.whatsappBusinessId,definition:claim.definition});remote=await scoped.findTemplate({token,wabaId:a.connection.whatsappBusinessId,name:claim.definition.name});}
+     if(!remote&&!recover){await fence();createAttempted=true;await scoped.createTemplate({token,wabaId:a.connection.whatsappBusinessId,definition:claim.definition});remote=await scoped.findTemplate({token,wabaId:a.connection.whatsappBusinessId,name:claim.definition.name});}
      if(!remote||!customerRemoteTemplateMatches(remote,claim.definition))fail('META_CUSTOMER_TEMPLATE_SUBMISSION_UNCONFIRMED',503);
     }catch(error){code=error instanceof WorkspaceError?error.code:'META_CUSTOMER_TEMPLATE_SUBMISSION_UNCONFIRMED';}
-    a=await fence();const current=drafts(a.connection)[claim.definition.blueprintKey],state=code?'SUBMISSION_UNKNOWN':'SUBMITTED';
+    a=await fence();const current=drafts(a.connection)[claim.definition.blueprintKey];
+    // Any read-only failure before createTemplate (except an observed remote
+    // ownership or identity conflict) never sends a POST to Meta. Preserve DRAFT
+    // with a definitive REJECTED receipt so retry re-verifies all authorizations.
+    // Once createAttempted is true, uncertainty stays SUBMISSION_UNKNOWN and
+    // permits GET-only reconciliation only.
+    if(!recover&&!createAttempted&&code&&!['META_CUSTOMER_TEMPLATE_OWNERSHIP_CONFLICT','META_CUSTOMER_TEMPLATE_IDENTITY_CONFLICT'].includes(code)&&current.state==='SUBMISSION_STARTED'&&current.submissionOperationId===input.operationId&&!current.lastConfirmedObservation&&!current.providerId){
+     await saveDraft(client,a,{...current,state:'DRAFT',submissionOperationId:null,lastCode:code,providerId:null,providerStatus:null,providerCategory:null,lastConfirmedObservation:null});
+     const rejectedAt=new Date(a.time).toISOString(),observation={version:1,operationId:input.operationId,requestDigest,action:input.action,observationRevision:claim.observationRevision,providerMutationAuthorized:false,submissionState:null,providerConfirmed:false,providerStatus:null,code,observedAt:rejectedAt};
+     const changed=await client.query(`UPDATE public."AuditLog" SET metadata=metadata||$2::jsonb WHERE id=$1`,[claim.original.id,JSON.stringify({state:'REJECTED',submissionState:null,providerConfirmed:false,providerStatus:null,providerMutationAuthorized:false,code,rejectedAt,lastObservation:observation})]);if(changed.rowCount!==1)fail('META_OWN_TEMPLATE_WRITE_UNCONFIRMED',503);
+     return publicReceipt({...claim.original,metadata:{...claim.original.metadata,state:'REJECTED',submissionState:null,providerConfirmed:false,providerStatus:null,providerMutationAuthorized:false,code,rejectedAt}},member,scope,project.id);
+    }
+    const state=code?'SUBMISSION_UNKNOWN':'SUBMITTED';
     await saveDraft(client,a,{...current,state,lastCode:code,providerId:code?current.providerId||null:String(remote.id),providerStatus:code?null:remote.status,providerCategory:code?null:remote.category,lastConfirmedObservation:code?current.lastConfirmedObservation:{providerId:String(remote.id),status:remote.status,category:remote.category,recordedAt:new Date(a.time).toISOString(),source:'PROVIDER_READBACK'}});
     const observation={version:1,operationId:input.operationId,requestDigest,action:input.action,observationRevision:claim.observationRevision,providerMutationAuthorized:!recover,submissionState:state,providerConfirmed:!code,providerStatus:code?null:remote.status,code,observedAt:new Date(a.time).toISOString()};
     const changed=await client.query(`UPDATE public."AuditLog" SET metadata=metadata||$2::jsonb WHERE id=$1`,[claim.original.id,JSON.stringify({state:'RECORDED',submissionState:state,providerConfirmed:!code,providerStatus:observation.providerStatus,code,lastObservation:observation})]);if(changed.rowCount!==1)fail('META_OWN_TEMPLATE_WRITE_UNCONFIRMED',503);

@@ -615,13 +615,6 @@ function KYCContent() {
                                 </button>
                             </div>
                         )}
-
-                        <div style={{ textAlign: 'center', marginTop: '4px' }}>
-                            <label style={{ fontSize: '0.7rem', color: '#64748b', textDecoration: 'underline', cursor: 'pointer' }}>
-                                O subir selfie desde archivo
-                                <input type="file" accept="image/*" onChange={(e) => handleFileUpload(e, setSelfie)} style={{ display: 'none' }} />
-                            </label>
-                        </div>
                     </div>
                 </div>
             )}

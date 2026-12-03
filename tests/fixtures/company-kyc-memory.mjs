@@ -88,7 +88,7 @@ export async function companyKycMemoryFixture({active=false,grantLifetimeMs=null
   }
   if(sql.startsWith('INSERT INTO public."AuditLog"')&&args.length===6){assert.ok(!f.audits.has(args[0]));f.audits.set(args[0],{id:args[0],organizationId:args[1],actorId:args[2],action:'participant.operation.recorded',entityType:args[3],entityId:args[4],metadata:JSON.parse(args[5])});return rows([]);}
   if(sql.startsWith('SELECT')&&sql.includes('FROM public."WebhookEvent"')){
-   const selection=sql.slice(7,sql.indexOf(' FROM ')).trim(),selected=selection==='*'?null:selection.split(',').map(column=>column.match(/ AS ([A-Za-z][A-Za-z0-9]*)$/)?.[1]||column.replaceAll('"',''));
+   const selection=sql.slice(7,sql.indexOf(' FROM ')).trim(),selected=selection==='*'?null:selection.split(',').map(column=>column.match(/ AS "?([A-Za-z][A-Za-z0-9]*)"?$/)?.[1]||column.replaceAll('"',''));
    const values=sql.includes("outcome->>'messageId'")?[...f.outbounds.values()].filter(e=>e.projectId===args[0]&&e.payload.channelId===args[1]&&e.outcome.messageId===args[2]):[f.events.get(args[0])||f.outbounds.get(args[0])].filter(Boolean);
    return rows(values.map(event=>selected?Object.fromEntries(selected.map(field=>[field,field==='now'?new Date(f.now):event[field]])):event));
   }

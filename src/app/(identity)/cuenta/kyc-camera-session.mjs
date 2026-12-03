@@ -23,21 +23,46 @@ export function createKycCameraSession({
  }
  function close(){generation++;const previous=run;run=null;release(previous);emit('CLOSED');}
  function fail(value,error){if(run!==value){release(value);return;}generation++;run=null;release(value);emit('CLOSED',error);}
- async function open(kind){
+ async function playPreview(value){
+  if(!current(value)||!value.stream||value.playing)return false;
+  value.playing=true;
+  try{
+   await value.video.play();
+   if(!current(value)){if(run===value)close();return false;}
+   value.live=true;emit('LIVE');return true;
+  }catch(error){
+   if(!current(value))return false;
+   if(error?.name==='NotAllowedError'||error?.name==='AbortError'){
+    emit('WAITING_PLAY');return false;
+   }
+   fail(value,'PLAYBACK_FAILED');return false;
+  }finally{value.playing=false;}
+ }
+ function resume(){return run&&!run.live?playPreview(run):Promise.resolve(false);}
+ function onHidden(){
+  // A native permission dialog may briefly hide the page before it grants access.
+  if(run?.stream)fail(run,'HIDDEN');
+ }
+ async function open(kind,deviceId){
   if(!allowed()||run)return false;
   if(!cameraAvailable()){emit('CLOSED','UNAVAILABLE');return false;}
   const value={generation:++generation,stream:null,video:null,capturing:false,kind};run=value;emit('PERMISSION');
   try{
-   const stream=await getUserMedia({audio:false,video:{facingMode:{ideal:kind==='selfie'?'user':'environment'},width:{ideal:1920},height:{ideal:1440}}});
+   const source=deviceId?{deviceId:{exact:deviceId}}:{facingMode:{ideal:kind==='selfie'?'user':'environment'}};
+   const stream=await getUserMedia({audio:false,video:{...source,width:{ideal:1920},height:{ideal:1440}}});
    if(!current(value)){stopTracks(stream);if(run===value)close();return false;}
    value.stream=stream;value.video=getVideo?.();
    if(!value.video){fail(value,'UNAVAILABLE');return false;}
    value.ended=()=>{if(current(value))fail(value,'ENDED');};
    for(const track of stream.getTracks())track.addEventListener?.('ended',value.ended);
-   value.video.srcObject=stream;await value.video.play();
-   if(!current(value)){release(value);if(run===value)close();return false;}
-   value.live=true;emit('LIVE');return true;
-  }catch(error){if(run===value)fail(value,error?.name==='NotAllowedError'||error?.name==='SecurityError'?'PERMISSION_DENIED':'UNAVAILABLE');return false;}
+   if(globalThis.document?.hidden){fail(value,'HIDDEN');return false;}
+   value.video.muted=true;value.video.srcObject=stream;
+   return await playPreview(value);
+  }catch(error){
+   const reasons={NotAllowedError:'PERMISSION_DENIED',SecurityError:'PERMISSION_DENIED',NotFoundError:'NO_DEVICE',NotReadableError:'DEVICE_BUSY',OverconstrainedError:'NO_DEVICE'};
+   if(run===value)fail(value,reasons[error?.name]||'UNAVAILABLE');
+   return false;
+  }
  }
  async function capture(){
   const value=run;if(!value||!current(value)||!value.stream||!value.live||value.capturing)return null;
@@ -58,5 +83,5 @@ export function createKycCameraSession({
   }catch{if(current(value)){value.capturing=false;emit('LIVE','CAPTURE_FAILED');}return null;}
  }
  function dispose(){disposed=true;generation++;const previous=run;run=null;release(previous);}
- return Object.freeze({open,capture,close,dispose});
+ return Object.freeze({open,resume,onHidden,capture,close,dispose});
 }

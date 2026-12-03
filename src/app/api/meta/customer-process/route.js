@@ -3,9 +3,10 @@ import {createMetaCustomerJobHandlers} from '../../../../lib/meta-customer-proce
 import {productionMetaDemoPilot} from '../../../../lib/meta-demo-pilot-runtime.mjs';
 import {createMetaAppRecovery} from '../../../../lib/meta-app-recovery.mjs';
 import {productionParticipantKycPreanalysis} from '../../../../lib/participant-kyc-preanalysis-runtime.mjs';
+import {productionSelfieHandoff} from '../../../../lib/selfie-handoff-runtime.mjs';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const maxDuration=300;
-const handlers=createMetaCustomerJobHandlers({processor:createMetaAppRecovery({customer:productionMetaCustomerProcessor,demo:productionMetaDemoPilot.processor,analysis:productionParticipantKycPreanalysis})});
+const handlers=createMetaCustomerJobHandlers({processor:createMetaAppRecovery({customer:productionMetaCustomerProcessor,demo:productionMetaDemoPilot.processor,analysis:productionParticipantKycPreanalysis,selfieHandoff:productionSelfieHandoff})});
 export const GET=handlers.GET;
 export const POST=handlers.POST;
