@@ -85,3 +85,19 @@
 .structure { background: #264456; }
 .masonry { background: #edb35a; }
 .services { background: #829fa8; }
+
+/* 2026-12-10 · portada: un solo logo, fondo con movimiento, menos scroll y texto legible */
+.heroKicker{display:block;margin-bottom:18px}
+.eyebrow,.sectionKicker{font-size:12px}
+.heroNote,.heroProof{font-size:12px}
+.heroProof strong{font-size:14px}
+.heroAtmosphere{background:none}
+.heroAtmosphere::before{content:'';position:absolute;inset:-5%;background:url('/media/launch/obra-vista-amplia.webp') center 47%/cover no-repeat}
+.heroAtmosphere::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0c2030f7 4%,#0c2030de 45%,#0c2030b8 100%),linear-gradient(0deg,#0c2030 0%,transparent 62%)}
+@keyframes heroDrift{from{transform:scale(1) translate(0,0)}to{transform:scale(1.1) translate(-1.5%,-1%)}}
+@media (prefers-reduced-motion:no-preference){.heroAtmosphere::before{animation:heroDrift 32s ease-in-out infinite alternate}}
+.platform,.start,.faq,.closing{padding-top:56px;padding-bottom:56px}
+.whatsapp,.presentation{padding-top:56px;padding-bottom:56px}
+.sectionHeading{margin-bottom:34px}
+@media(max-width:620px){.hero{padding-top:24px}.heroKicker{margin-bottom:14px}.eyebrow,.sectionKicker{font-size:12px;letter-spacing:.1em}.heroNote{font-size:12px}.heroGrid{gap:20px}.platform,.start,.faq,.closing{padding-top:40px;padding-bottom:40px}.whatsapp,.presentation{padding-top:40px;padding-bottom:40px}.sectionHeading{margin-bottom:24px}}
+@media(max-width:768px){.page .footer{padding-top:12px;padding-bottom:12px}.page .footer .publicIdentity p{line-height:1.36;margin-top:0}.page .footer .publicIdentity .legalOwner{margin-top:6px}.page .footerGrid{gap:6px!important}.page .footerBrand{margin-bottom:2px}}
