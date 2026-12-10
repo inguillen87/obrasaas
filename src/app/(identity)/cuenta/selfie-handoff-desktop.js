@@ -1,5 +1,5 @@
 'use client';
-import {useLayoutEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import QRCode from 'qrcode';
 import {SelfieHandoffContext} from './participant-kyc-capture';
 import {createHandoffKey,decryptHandoffSelfie,makeHandoffFragment} from './kyc-selfie-handoff-crypto.mjs';
@@ -10,14 +10,27 @@ function renderDesktopSelfie({captureKey,...props}){
  return <DesktopSelfieHandoff key={captureKey} {...props}/>;
 }
 
+function formatRemaining(ms){
+ const totalSeconds=Math.max(0,Math.ceil(ms/1000));
+ const minutes=Math.floor(totalSeconds/60);
+ const seconds=totalSeconds%60;
+ return String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0');
+}
+
 export function SelfieHandoffProvider({children}){
  return <SelfieHandoffContext.Provider value={renderDesktopSelfie}>{children}</SelfieHandoffContext.Provider>;
 }
 
 export function DesktopSelfieHandoff({active,locked,projectId,workerId,scope,getSessionToken,selfie,onFile,children}){
- const [phase,setPhase]=useState('local'),[qr,setQr]=useState(''),[message,setMessage]=useState('');
+ const [phase,setPhase]=useState('local'),[qr,setQr]=useState(''),[message,setMessage]=useState(''),[expiresAt,setExpiresAt]=useState(null),[now,setNow]=useState(()=>Date.now());
  const current=useRef(null),accept=useRef(onFile);
  useLayoutEffect(()=>{accept.current=onFile;},[onFile]);
+
+ useEffect(()=>{
+  if(phase!=='waiting'||!expiresAt)return;
+  const tick=setInterval(()=>setNow(Date.now()),1000);
+  return()=>clearInterval(tick);
+ },[phase,expiresAt]);
 
  function release(attempt,cancel){
   if(!attempt)return;
@@ -32,7 +45,7 @@ export function DesktopSelfieHandoff({active,locked,projectId,workerId,scope,get
   const leave=()=>{
    if(current.current){
     if(current.current.accepted)return;
-    release(current.current,true);setQr('');setPhase('local');setMessage('');
+    release(current.current,true);setQr('');setExpiresAt(null);setPhase('local');setMessage('');
    }
   };
   window.addEventListener('pagehide',leave);
@@ -41,7 +54,7 @@ export function DesktopSelfieHandoff({active,locked,projectId,workerId,scope,get
 
  function fail(attempt,notice){
   if(current.current!==attempt)return;
-  release(attempt,true);setPhase('local');setQr('');setMessage(notice);
+  release(attempt,true);setPhase('local');setQr('');setExpiresAt(null);setMessage(notice);
  }
  async function poll(attempt){
   if(current.current!==attempt)return;
@@ -59,7 +72,7 @@ export function DesktopSelfieHandoff({active,locked,projectId,workerId,scope,get
    try{file=await decryptHandoffSelfie({id,key:attempt.key,envelope:result.envelope});}
    catch{return fail(attempt,'No pudimos abrir la foto recibida. Generá otro código y volvé a tomarla.');}
    if(current.current!==attempt)return;
-   setQr('');setMessage('Incorporando tu selfie a esta presentación…');
+   setQr('');setExpiresAt(null);setMessage('Incorporando tu selfie a esta presentación…');
    if(!await accept.current(file,{signal:controller.signal}))return fail(attempt,'El borrador cambió. Podés tomar otra selfie y conservar el documento.');
    if(current.current!==attempt)return;
    attempt.accepted=true;
@@ -78,7 +91,7 @@ export function DesktopSelfieHandoff({active,locked,projectId,workerId,scope,get
  async function start(){
   if(!active||locked||selfie||current.current)return;
   const attempt={controller:new AbortController(),token:getSessionToken};
-  current.current=attempt;setPhase('waiting');setMessage('Preparando el código…');
+  current.current=attempt;setPhase('waiting');setExpiresAt(null);setMessage('Preparando el código…');
   try{
    attempt.key=await createHandoffKey();
    if(current.current!==attempt)return;
@@ -89,25 +102,67 @@ export function DesktopSelfieHandoff({active,locked,projectId,workerId,scope,get
    const fragment=makeHandoffFragment({id:result.id,token:result.mobileToken,key:attempt.key});
    const image=await QRCode.toDataURL(location.origin+'/cuenta/continuar-selfie'+fragment,{errorCorrectionLevel:'M',margin:4,width:320});
    if(current.current!==attempt)return;
-   setQr(image);void poll(attempt);
+   setNow(Date.now());setExpiresAt(attempt.expires);setQr(image);void poll(attempt);
   }catch(error){
    fail(attempt,error.code==='HANDOFF_ACTIVE'?'Ya hay un código activo en otra pestaña. Cancelalo allí o esperá cinco minutos.':'No pudimos preparar el código. Revisá la conexión y volvé a intentarlo.');
   }
  }
- if(phase==='received'&&selfie)return <div className={styles.privacy}>
-  <strong>Selfie tomada con el celular</strong>
+ if(phase==='received'&&selfie)return <section className={styles.qrSuccessCard} aria-label="Selfie recibida desde el celular">
+  <div className={styles.qrSuccessHead}>
+   <span className={styles.qrDoneBadge} aria-hidden="true">✓</span>
+   <div>
+    <strong>Selfie tomada con el celular</strong>
+    <p role="status">{message}</p>
+   </div>
+  </div>
   {/* eslint-disable-next-line @next/next/no-img-element */}
-  <img src={selfie} alt="Tu selfie recibida" style={{display:'block',maxWidth:'100%',maxHeight:220,margin:'12px auto'}}/>
-  <p role="status">{message}</p>
-  <button type="button" disabled={locked} onClick={()=>{onFile(null);setPhase('local');setMessage('');}}>Repetir selfie</button>
- </div>;
- if(phase==='waiting')return <section className={styles.privacy} aria-label="Selfie en otro dispositivo">
-  <strong>Escaneá el código con tu celular</strong>
-  <p>Ingresá con la misma cuenta y empresa. Dejá esta pestaña abierta. El código dura cinco minutos.</p>
-  {/* eslint-disable-next-line @next/next/no-img-element */}
-  {qr&&<img src={qr} width="320" height="320" alt="Código QR para abrir la cámara en tu celular" style={{display:'block',maxWidth:'100%',height:'auto',margin:'12px auto'}}/>}
-  <p role="status" aria-live="polite">{message}</p>
-  <button type="button" disabled={locked} onClick={()=>{release(current.current,true);setQr('');setPhase('local');setMessage('');}}>Cancelar código</button>
+  <img src={selfie} alt="Tu selfie recibida" className={styles.qrSelfiePreview}/>
+  <div className={styles.qrCardActions}>
+   <button type="button" disabled={locked} onClick={()=>{onFile(null);setExpiresAt(null);setPhase('local');setMessage('');}}>Repetir selfie</button>
+  </div>
  </section>;
- return <>{children}{!selfie&&<div className={styles.actions}><button type="button" disabled={locked||!active} onClick={start}>Tomar la selfie en otro dispositivo</button></div>}{message&&<p role="status">{message}</p>}</>;
+ if(phase==='waiting'){
+  const remaining=expiresAt?Math.max(0,expiresAt-now):null;
+  const urgent=remaining!==null&&remaining<=60000;
+  return <section className={styles.qrCard} aria-label="Selfie en otro dispositivo">
+   <div className={styles.qrCardHeader}>
+    <div>
+     <span className={styles.qrEyebrow}>CÁMARA DEL CELULAR · CIFRADO</span>
+     <strong>Escaneá el código con tu celular</strong>
+    </div>
+    {remaining!==null&&<span className={styles.qrTimer} data-urgent={urgent?'true':'false'} aria-label={'Tiempo restante del código: '+formatRemaining(remaining)}>Vence en {formatRemaining(remaining)}</span>}
+   </div>
+   <div className={styles.qrLayout}>
+    <div className={styles.qrStage}>
+     {qr?/* eslint-disable-next-line @next/next/no-img-element */
+      <img src={qr} width="320" height="320" alt="Código QR para abrir la cámara en tu celular" className={styles.qrImage}/>
+      :<div className={styles.qrPlaceholder} aria-hidden="true">Generando QR…</div>}
+    </div>
+    <div className={styles.qrGuide}>
+     <ol className={styles.qrSteps}>
+      <li><span>1</span><p>Apuntá la cámara de tu celular al código QR.</p></li>
+      <li><span>2</span><p>Ingresá con la misma cuenta y empresa, y sacá la selfie.</p></li>
+      <li><span>3</span><p>Dejá esta pestaña abierta: tus fotos del DNI se conservan y la selfie llega sola.</p></li>
+     </ol>
+     <p role="status" aria-live="polite" className={styles.qrStatusPill}><span className={styles.qrPulse} aria-hidden="true"/>{message}</p>
+     <div className={styles.qrCardActions}>
+      <button type="button" disabled={locked} onClick={()=>{release(current.current,true);setQr('');setExpiresAt(null);setPhase('local');setMessage('');}}>Cancelar código</button>
+     </div>
+    </div>
+   </div>
+  </section>;
+ }
+ return <>
+  {!selfie&&<section className={styles.qrInviteCard} aria-label="Pasar la selfie al celular con QR">
+   <div className={styles.qrInviteCopy}>
+    <span className={styles.qrEyebrow}>RECOMENDADO EN COMPUTADORA</span>
+    <strong>¿Preferís usar la cámara del celular?</strong>
+    <p>Generá un código QR para tomar la selfie desde el teléfono sin perder las fotos del DNI.</p>
+   </div>
+   <button type="button" className={styles.qrPrimaryButton} disabled={locked||!active} onClick={start}>Usar el celular con QR</button>
+  </section>}
+  {message&&<p role="status" className={styles.qrNotice}>{message}</p>}
+  {!selfie&&<div className={styles.qrDivider} aria-hidden="true"><span>o usá la cámara de esta computadora</span></div>}
+  {children}
+ </>;
 }

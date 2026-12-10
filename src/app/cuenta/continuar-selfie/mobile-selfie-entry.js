@@ -20,11 +20,22 @@ export function MobileSelfieEntry({publishableKey}){
   return()=>window.removeEventListener('pagehide',forget);
  },[]);
  return <main className={styles.page}><section className={styles.card}>
-  <h1>Selfie con el celular</h1>
-  {!loaded?<p role="status">Abriendo la presentación…</p>
-   :sent?<p role="status"><strong>Selfie enviada.</strong> Volvé a la computadora para revisar y enviar la presentación completa.</p>
-   :!handoff?<p role="alert">Para continuar, escaneá el código QR que aparece en la computadora.</p>
-   :!publishableKey?<p role="alert">El acceso a tu cuenta está temporalmente fuera de servicio.</p>
-   :<Suspense fallback={<p role="status">Abriendo tu cuenta…</p>}><MobileIdentity handoff={handoff} publishableKey={publishableKey} onComplete={()=>{setSent(true);setHandoff(null);}}/></Suspense>}
+  <header className={styles.banner}>
+   <span className={styles.brandBadge}>OBRASAAS · CÁMARA MÓVIL</span>
+   <h1>Selfie con el celular</h1>
+  </header>
+  <div className={styles.body}>
+   {!loaded?<p role="status" className={styles.statusNotice}>Abriendo la presentación…</p>
+    :sent?<div role="status" className={styles.doneCard}>
+      <span className={styles.doneIcon} aria-hidden="true">✓</span>
+      <div>
+       <strong>Selfie enviada.</strong>
+       <p>Volvé a la computadora para revisar y enviar la presentación completa. Ya podés cerrar esta pestaña.</p>
+      </div>
+     </div>
+    :!handoff?<p role="alert" className={styles.alertBox}>Para continuar, escaneá el código QR que aparece en la computadora.</p>
+    :!publishableKey?<p role="alert" className={styles.alertBox}>El acceso a tu cuenta está temporalmente fuera de servicio.</p>
+    :<Suspense fallback={<p role="status" className={styles.statusNotice}>Abriendo tu cuenta…</p>}><MobileIdentity handoff={handoff} publishableKey={publishableKey} onComplete={()=>{setSent(true);setHandoff(null);}}/></Suspense>}
+  </div>
  </section></main>;
 }

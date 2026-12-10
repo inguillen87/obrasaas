@@ -121,6 +121,7 @@ function KycPhotoPreparationInner({kind,disabled,active=true,onChange}){
   requestAnimationFrame(()=>{if(alive.current&&current===generation.current)useButton.current?.focus();});
  }
  const cameraOpen=cameraState.phase!=='CLOSED';
+ const qualityTone=cameraState.phase!=='LIVE'?'neutral':liveQuality?.ok?'ready':!liveQuality||liveQuality.code==='FACE_LOADING'||liveQuality.code==='FACE_UNAVAILABLE'?'neutral':'warn';
  const picker=<>
   <div className={styles.cameraChoices}>
    <button ref={cameraButton} type="button" disabled={disabled||!active||phase==='USING'||phase==='PREPARING'||cameraOpen} onClick={()=>openCamera()}>{photo?'Repetir con cámara':'Usar cámara'}</button>
@@ -138,9 +139,9 @@ function KycPhotoPreparationInner({kind,disabled,active=true,onChange}){
   <p>{documentPhoto?'Mostrá el '+(kind==='back'?'dorso completo':'frente donde aparece tu foto')+'. Apoyá el documento sobre un fondo que contraste y dejá espacio alrededor de sus cuatro bordes. Evitá reflejos.':'Centrá tu rostro completo y mirá a la cámara, con luz de frente. No incluyas el documento ni a otra persona.'}</p>
   {phase!=='ACCEPTED'&&picker}
   <div className={styles.cameraBox} hidden={!cameraOpen} aria-label={'Cámara: '+title.toLowerCase()}>
-   <div className={styles.cameraViewport}><video ref={video} autoPlay playsInline muted className={styles.cameraVideo} data-mirrored={!documentPhoto} aria-label={'Vista previa de cámara: '+title.toLowerCase()}/><span className={documentPhoto?styles.cameraDocumentFrame:styles.cameraFaceFrame} aria-hidden="true"/></div>
+   <div className={styles.cameraViewport} data-quality-state={qualityTone}><video ref={video} autoPlay playsInline muted className={styles.cameraVideo} data-mirrored={!documentPhoto} aria-label={'Vista previa de cámara: '+title.toLowerCase()}/><span className={documentPhoto?styles.cameraDocumentFrame:styles.cameraFaceFrame} aria-hidden="true"/></div>
    <p className={styles.cameraHint}>{cameraState.phase==='PERMISSION'?'Esperando tu permiso de cámara…':cameraState.phase==='CAPTURING'?'Tomando la fotografía…':cameraState.phase==='WAITING_PLAY'?'La cámara está conectada. Iniciá la vista previa para verte.':documentPhoto?'Mostrá los cuatro bordes dentro de la guía, con espacio alrededor.':'Centrá tu rostro completo dentro de la guía y mirá a la cámara.'}</p>
-   {cameraState.phase==='LIVE'&&<p className={styles.photoHint} role="status" aria-live="polite">{liveQuality?.message||'Comprobando luz y nitidez en este dispositivo…'}</p>}
+   {cameraState.phase==='LIVE'&&<p className={styles.cameraLivePill} data-quality-state={qualityTone} role="status" aria-live="polite">{liveQuality?.message||'Comprobando luz y nitidez en este dispositivo…'}</p>}
    {cameraState.phase==='LIVE'&&<label className={styles.consent}><input type="checkbox" checked={automatic} onChange={event=>{const enabled=event.target.checked;liveMonitor.current?.setAutomatic(enabled);setAutomatic(enabled);}}/>{documentPhoto?'Tomar la foto automáticamente cuando los cuatro bordes estén quietos':'Tomar la selfie automáticamente cuando mi rostro esté centrado y quieto'}</label>}
    <p className={styles.photoHint}>La vista previa queda en este dispositivo. Después vas a revisar la fotografía antes de usarla.</p>
    <div className={styles.actions}>{cameraState.phase==='WAITING_PLAY'&&<button type="button" onClick={()=>camera.current?.resume()}>Iniciar vista previa</button>}<button type="button" disabled={disabled||!active||cameraState.phase!=='LIVE'} onClick={captureCamera}>Tomar fotografía</button><button type="button" onClick={closeCamera}>Cerrar cámara</button></div>

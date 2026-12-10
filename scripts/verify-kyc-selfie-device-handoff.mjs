@@ -147,7 +147,7 @@ async function prove({db,dir}){
   await pc.click('[data-kyc-capture-step="2"] label input[type=checkbox]:not(fieldset input)');
   const back=await documentSide(pc,dir,'Dorso del documento','maroon');
   assert.notEqual(front,back);await click(pc,'Continuar a la selfie');
-  await click(pc,'Tomar la selfie en otro dispositivo');
+  await click(pc,'Usar el celular con QR');
   const qr=await pc.waitForSelector('img[alt="Código QR para abrir la cámara en tu celular"]',{visible:true});
   const png=await qr.evaluate(image=>image.src.split(',')[1]);
   const {data,info}=await sharp(Buffer.from(png,'base64')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
