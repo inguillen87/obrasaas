@@ -87,7 +87,7 @@ const roles=[
  {id:'responsable',label:'Responsable',lead:'Revisa lo que llega y decide con la evidencia a la vista.',does:['Revisa la evidencia de cada parte','Aprueba o devuelve las propuestas de avance','Revisa compras y registra entregas'],guard:'Nadie aprueba su propia propuesta.'},
  {id:'empresa',label:'Empresa',lead:'Ordena las obras y define quién puede hacer qué.',does:['Abre obras y prepara tareas y fechas','Suma personas y revisa su identidad','Define los permisos de cada persona por obra'],guard:'La ficha de una persona y su acceso se administran por separado.'},
 ];
-export function LandingRoles({children}){
+export function LandingRoles({children,label}){
  const reduced=useSyncExternalStore(subscribeMotion,motionSnapshot,serverMotion),root=useRef(null);
  const [index,setIndex]=useState(0),[touched,setTouched]=useState(false),[inView,setInView]=useState(true);
  useEffect(()=>{
@@ -100,7 +100,7 @@ export function LandingRoles({children}){
  function advance(event){if(event.target===event.currentTarget&&auto)setIndex(current=>(current+1)%roles.length);}
  return <div ref={root} className={styles.roles} data-landing-roles data-role={role.id} data-roles-auto={auto?'true':'false'} data-roles-view={inView?'true':'false'}>
   <div className={styles.rolesCard}>
-   <span className={styles.cardIndex}>EMPRESA / OBRA / PERSONAS</span>
+   <div className={styles.rolesTop}><span className={styles.cardIndex}>EMPRESA / OBRA / PERSONAS</span>{label}</div>
    <svg className={styles.rolesDiagram} viewBox="0 0 360 236" role="img" aria-label="Esquema: una empresa, sus obras y el equipo de cada obra"><path className={styles.rolesLine} d="M180 48v22M90 70h180M90 70v20M270 70v20M90 130v20M50 150h80M50 150v17M90 150v17M130 150v17M270 130v20M230 150h80M230 150v17M270 150v17M310 150v17"/><g data-part="empresa"><rect className={styles.rolesBox} x="125" y="8" width="110" height="40" rx="8"/><text x="180" y="33">Empresa</text></g><g data-part="obra"><rect className={styles.rolesBox} x="35" y="90" width="110" height="40" rx="8"/><text x="90" y="115">Obra A</text><rect className={styles.rolesBox} x="215" y="90" width="110" height="40" rx="8"/><text x="270" y="115">Obra B</text>{[145,325].map(x=><g key={x}><circle cx={x} cy="90" r="10" fill="#f3b44e"/><path d={`m${x-4.5} 90 3 3 6-6.5`} fill="none" stroke="#0c2030" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></g>)}</g><g data-part="equipo">{[50,90,130,230,270,310].map(x=><g key={x}><circle className={styles.rolesBox} cx={x} cy="184" r="17"/><circle cx={x} cy="179" r="5" fill="#f4f2eb"/><path d={`M${x-8} 193a8 7 0 0 1 16 0`} fill="#f4f2eb"/></g>)}<text x="90" y="226">Equipo</text><text x="270" y="226">Equipo</text></g></svg>
    <h3>Una empresa.<br/>Una vista de cada obra.</h3>
    <Link href="/manual#empezar">Conocer el recorrido <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M6 18 18 6M6 6h12v12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg></Link>
