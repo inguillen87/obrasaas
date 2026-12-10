@@ -27,7 +27,14 @@ export function ownCompanyTemplateTransferPending(connection,receipts){
  }
  for(const m of records.filter(uncertain)){
   const draft=drafts[m.blueprintKey],latest=draft?.lastConfirmedObservation;
-  if(!draft||draft.state!=='SUBMITTED'||m.connectionId!==connection.id||m.grantDigest!==draft.grantDigest||m.contentSha256!==draft.definition?.contentSha256||latest?.source!=='PROVIDER_READBACK')return true;
+  if(!draft||draft.state!=='SUBMITTED'||m.connectionId!==connection.id||m.contentSha256!==draft.definition?.contentSha256||latest?.source!=='PROVIDER_READBACK')return true;
+  // A fresh grant can read back the same submission. A receipt for a
+  // different grant must identify that exact submission and its original grant.
+  if(m.grantDigest!==draft.grantDigest){
+   const initial=m.action==='SUBMIT_OWN_TEMPLATE'&&m.operationId===draft.submissionOperationId&&m.grantDigest===draft.submissionGrantDigest;
+   const sameSubmission=operationId(draft.submissionOperationId)&&hash(draft.submissionGrantDigest)&&m.submissionOperationId===draft.submissionOperationId&&m.submissionGrantDigest===draft.submissionGrantDigest;
+   if(!initial&&!sameSubmission)return true;
+  }
   // A crashed initial submission has no observation revision in old receipts.
   // A later recovery must name that submission; an orphan recovery reservation
   // stays on HOLD until that exact operation is recovered canonically.
@@ -71,6 +78,31 @@ export function createOwnCompanyTemplates({workspace,provider,environment=proces
  const previous=async(client,member,projectId,id,lock=false)=>(await client.query(`SELECT id,metadata FROM public."AuditLog" WHERE id=$1 AND "organizationId"=$2 AND "actorId"=$3 AND action='company.own.template.recorded' ${lock?'FOR UPDATE':''}`,[receiptId(member,projectId,id),member.organizationId,member.actorId])).rows[0]||null;
  const drafts=c=>c.metadata.ownCompanyTemplateDrafts||{};
  function binding(a,input){if(a.connection.id!==input.payload.connectionId||a.connection.ownerRevision!==input.payload.ownerRevision||a.policy.grantDigest!==input.payload.grantDigest)fail();}
+ async function draftGrantCanonical(client,a,member,current){
+  if(!current||!hash(current.grantDigest))return false;
+  if(current.grantDigest===a.policy.grantDigest)return true;
+  const rows=(await client.query(`SELECT id,metadata FROM public."AuditLog" WHERE "organizationId"=$1 AND action='company.own.number.recorded' AND "entityType"='WhatsAppConnection' AND "entityId"=$2 AND metadata->>'state'='RECORDED' AND metadata->>'action'='ACTIVATE_OWN_NUMBER' AND metadata->'runtimeGrant'->>'grantDigest'=$3 LIMIT 2 FOR SHARE`,[member.organizationId,a.connection.id,current.grantDigest])).rows;
+  const audit=rows[0]?.metadata,grant=audit?.runtimeGrant,active=a.connection.metadata.ownCompanyRuntime;
+  if(rows.length!==1||audit?.projectId!==a.connection.projectId||audit.connectionId!==a.connection.id||grant?.version!==2||grant.state!=='ACTIVE'||grant.origin?.receiptId!==rows[0].id||grant.grantDigest!==current.grantDigest)return false;
+  const bindingKeys=['organizationId','actorId','clerkOrganizationId','clerkUserId','projectId','appId','businessId','wabaId','phoneNumberId','expectedPhoneE164','companyPhoneRevision','connectionId'];
+  if(bindingKeys.some(key=>grant[key]!==active[key]))return false;
+  const from=grant.origin.channelRevision,to=active.origin.channelRevision;
+  if(!Number.isSafeInteger(from)||from<1||from>=to)return false;
+  // Prove a direct renewal. An intervening activation, replacement, early
+  // revocation or missing receipt requires a separate reviewed recovery.
+  const history=(await client.query(`SELECT metadata FROM public."AuditLog"
+    WHERE "organizationId"=$1 AND "entityType"='WhatsAppConnection' AND "entityId"=$2
+      AND action IN ('company.channel.recorded','company.own.number.recorded')
+      AND metadata->>'state'='RECORDED' AND metadata->>'action' IN ('SUSPEND','CONNECT_OWN_NUMBER','ACTIVATE_OWN_NUMBER')
+      AND (metadata->'channel'->>'revision')::bigint BETWEEN $3 AND $4
+    ORDER BY (metadata->'channel'->>'revision')::bigint LIMIT 6 FOR SHARE`,[member.organizationId,a.connection.id,from,to])).rows.map(row=>row.metadata);
+  if(history.length>5)return false;
+  const suspends=history.filter(item=>item.action==='SUSPEND'),connects=history.filter(item=>item.action==='CONNECT_OWN_NUMBER'&&item.channel.revision>from);
+  const activations=history.filter(item=>item.action==='ACTIVATE_OWN_NUMBER');
+  if(activations.length!==2||activations[0].runtimeGrant?.grantDigest!==grant.grantDigest||activations[1].runtimeGrant?.grantDigest!==active.grantDigest||suspends.length!==1||connects.length!==1)return false;
+  const suspension=suspends[0],renewal=connects[0],revokedAt=Date.parse(suspension.runtimeRevocation?.revokedAt);
+  return renewal.replacement===false&&renewal.channel.revision===to&&suspension.channel.revision===to-1&&suspension.channel.revision>from&&revokedAt>=Date.parse(grant.validUntil)&&revokedAt<=Date.parse(active.issuedAt);
+ }
  function definitionFor(c,input){return buildCustomerTemplate(c,input.payload.review?.blueprintKey||input.payload.blueprintKey);}
  async function saveDraft(client,a,draft){
   const next={...drafts(a.connection),[draft.definition.blueprintKey]:{...draft,updatedAt:new Date(a.time).toISOString()}},metadata={...a.connection.metadata,ownCompanyTemplateDrafts:next};
@@ -103,17 +135,19 @@ export function createOwnCompanyTemplates({workspace,provider,environment=proces
      if(!recover||input.payload.recoveryOf!==prior.metadata.action||!['SUBMIT_OWN_TEMPLATE','RECOVER_OWN_TEMPLATE'].includes(prior.metadata.action)||prior.metadata.state!=='PROVIDER_STARTED'||prior.metadata.connectionId!==a.connection.id||prior.metadata.grantDigest!==a.policy.grantDigest||prior.metadata.ownerRevision!==a.connection.ownerRevision||prior.metadata.blueprintKey!==key||prior.metadata.contentSha256!==definition.contentSha256)fail('META_OWN_TEMPLATE_OPERATION_CONFLICT');
     }else if(recover&&input.payload.recoveryOf!==null)fail('META_OWN_TEMPLATE_OPERATION_CONFLICT');
     if(input.action==='PREPARE_OWN_TEMPLATE'){
-     if(current&&(current.definition?.contentSha256!==definition.contentSha256||current.grantDigest!==a.policy.grantDigest))fail('META_CUSTOMER_TEMPLATE_VERSION_REVIEW');
+     if(current&&(current.definition?.contentSha256!==definition.contentSha256||!await draftGrantCanonical(client,a,member,current)))fail('META_CUSTOMER_TEMPLATE_VERSION_REVIEW');
      if(!current)await saveDraft(client,a,{definition,state:'DRAFT',createdAt:new Date(a.time).toISOString(),preparedBy:member.actorId,grantDigest:a.policy.grantDigest});
+     else if(current.state==='DRAFT'&&current.grantDigest!==a.policy.grantDigest&&!current.submissionOperationId&&!current.providerId&&!current.lastConfirmedObservation)await saveDraft(client,a,{...current,grantDigest:a.policy.grantDigest});
      const row=await record(client,member,project,input,{version:1,projectId:project.id,operationId:input.operationId,action:input.action,requestDigest,connectionId:a.connection.id,ownerRevision:a.connection.ownerRevision,grantDigest:a.policy.grantDigest,blueprintKey:key,contentSha256:definition.contentSha256,state:'RECORDED',submissionState:current?.state||'DRAFT',providerConfirmed:false});
      return {done:publicReceipt(row,member,scope,project.id)};
     }
-    if(!current||current.definition?.contentSha256!==definition.contentSha256||current.definition.name!==definition.name||current.grantDigest!==a.policy.grantDigest)fail('META_CUSTOMER_TEMPLATE_VERSION_REVIEW');
+    if(!current||current.definition?.contentSha256!==definition.contentSha256||current.definition.name!==definition.name||!await draftGrantCanonical(client,a,member,current))fail('META_CUSTOMER_TEMPLATE_VERSION_REVIEW');
     if(!recover){try{assertTemplateReviewDefinition(input.payload.review,definition);}catch(error){if(error instanceof TemplateReviewError)fail(error.code,error.status);throw error;}if(current.state!=='DRAFT')fail('META_OWN_TEMPLATE_RECOVERY_REQUIRED');}
     else if(!['SUBMISSION_STARTED','SUBMISSION_UNKNOWN','SUBMITTED'].includes(current.state))fail('META_CUSTOMER_TEMPLATE_RECOVERY_UNAVAILABLE');
     const revision=(current.observationRevision||0)+1;if(!Number.isSafeInteger(revision))fail();
-    await saveDraft(client,a,{...current,state:recover?'SUBMISSION_UNKNOWN':'SUBMISSION_STARTED',submissionOperationId:current.submissionOperationId||input.operationId,observationOperationId:input.operationId,observationRevision:revision,lastConfirmedObservation:current.lastConfirmedObservation||null,providerStatus:null,providerCategory:null,lastCode:null});
-    if(!original)original=await record(client,member,project,input,{version:1,projectId:project.id,operationId:input.operationId,action:input.action,requestDigest,connectionId:a.connection.id,ownerRevision:a.connection.ownerRevision,grantDigest:a.policy.grantDigest,blueprintKey:key,contentSha256:definition.contentSha256,state:'PROVIDER_STARTED',submissionState:recover?'SUBMISSION_UNKNOWN':'SUBMISSION_STARTED',providerConfirmed:false,providerMutationAuthorized:!recover,reservedAt:new Date(a.time).toISOString()});
+    await saveDraft(client,a,{...current,grantDigest:a.policy.grantDigest,state:recover?'SUBMISSION_UNKNOWN':'SUBMISSION_STARTED',submissionOperationId:current.submissionOperationId||input.operationId,submissionGrantDigest:current.submissionOperationId?(current.submissionGrantDigest||current.grantDigest):a.policy.grantDigest,observationOperationId:input.operationId,observationRevision:revision,lastConfirmedObservation:current.lastConfirmedObservation||null,providerStatus:null,providerCategory:null,lastCode:null});
+    const reserved=drafts(a.connection)[key];
+    if(!original)original=await record(client,member,project,input,{version:1,projectId:project.id,operationId:input.operationId,action:input.action,requestDigest,connectionId:a.connection.id,ownerRevision:a.connection.ownerRevision,grantDigest:a.policy.grantDigest,blueprintKey:key,contentSha256:definition.contentSha256,submissionOperationId:reserved.submissionOperationId,submissionGrantDigest:reserved.submissionGrantDigest,state:'PROVIDER_STARTED',submissionState:recover?'SUBMISSION_UNKNOWN':'SUBMISSION_STARTED',providerConfirmed:false,providerMutationAuthorized:!recover,reservedAt:new Date(a.time).toISOString()});
     return {input,definition,original,observationRevision:revision,scope,organizationId:member.organizationId,actorId:member.actorId};
    });}catch(error){
     // A definite rejection before any provider reservation has its own receipt.

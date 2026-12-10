@@ -105,7 +105,7 @@ export function createOwnCompanyConnection({workspace,provider,environment=proce
     if((c?.id||null)!==input.payload.connectionId||(c?.revision||0)!==input.payload.revision)fail('META_OWN_COMPANY_REVISION_CHANGED');
     const duplicate=(await client.query(`SELECT EXISTS(SELECT 1 FROM public."WhatsAppConnection" WHERE ("phoneNumberId"=$1 OR "whatsappBusinessId"=$2) AND ($3::text IS NULL OR id<>$3)) AS present`,[auth.policy.phoneNumberId,auth.policy.wabaId,c?.id||null])).rows[0].present;if(duplicate)fail('META_OWN_COMPANY_ASSET_IN_USE');
     const changed=c&&(c.phoneNumberId!==auth.policy.phoneNumberId||c.whatsappBusinessId!==auth.policy.wabaId);let encryptedPrevious=null;
-    if(c)await assertCompanyChannelNoPending(client,c);
+    if(c)await assertCompanyChannelNoPending(client,c,{allowClosedSameChannelReplies:!changed&&(Boolean(c.metadata?.ownCompany)||Object.hasOwn(c.metadata||{},'ownCompanyRuntime')),environment});
     if(changed){if(input.payload.confirmReplacement!==true||c.mode!=='SUSPENDED')fail('META_OWN_COMPANY_REPLACEMENT_REQUIRES_SUSPEND');encryptedPrevious=encryptCustomerSecret(JSON.stringify(c),{organizationId:member.organizationId,projectId:input.projectId,purpose:'own-number-history',resourceId:input.operationId},environment);}
     else if(input.payload.confirmReplacement)fail('META_OWN_COMPANY_REPLACEMENT_NOT_REQUIRED');
     if(c?.metadata?.ownCompanyOperation&&['VERIFYING','PROVIDER_STARTED','PROVIDER_UNKNOWN'].includes(c.metadata.ownCompanyOperation.state))fail('META_OWN_COMPANY_OPERATION_UNCERTAIN');
@@ -182,8 +182,8 @@ export function createOwnCompanyConnection({workspace,provider,environment=proce
    if(input.action==='CONNECT_OWN_NUMBER')connectReserved=await current(session,input,async(client,member,scope,auth)=>{
     const prior=await previous(client,member,input);if(prior){if(prior.metadata.requestDigest!==requestDigest)fail('META_OWN_COMPANY_OPERATION_CONFLICT');return {done:publicResult(prior,member,scope)};}
     const c=await channel(client,member,input.projectId,true);if((c?.id||null)!==input.payload.connectionId||(c?.revision||0)!==input.payload.revision)fail('META_OWN_COMPANY_REVISION_CHANGED');
-    if(c)await assertCompanyChannelNoPending(client,c);
     const changed=c&&(c.phoneNumberId!==auth.policy.phoneNumberId||c.whatsappBusinessId!==auth.policy.wabaId);
+    if(c)await assertCompanyChannelNoPending(client,c,{allowClosedSameChannelReplies:!changed&&(Boolean(c.metadata?.ownCompany)||Object.hasOwn(c.metadata||{},'ownCompanyRuntime')),environment});
     if(changed&&(input.payload.confirmReplacement!==true||c.mode!=='SUSPENDED'))fail('META_OWN_COMPANY_REPLACEMENT_REQUIRES_SUSPEND');
     if(!changed&&input.payload.confirmReplacement)fail('META_OWN_COMPANY_REPLACEMENT_NOT_REQUIRED');
     if(c&&!changed&&c.enabled)fail('META_OWN_COMPANY_ALREADY_CONNECTED');
