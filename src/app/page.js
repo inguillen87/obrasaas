@@ -41,6 +41,10 @@ function ScheduleExample() {
      </li>
     ))}
    </ul>
+   <div className={styles.curve}>
+    <div className={styles.curveLegend}><strong>Curva de avance</strong><span><i className={styles.curvePlanned}/>Previsto</span><span><i className={styles.curveApproved}/>Aprobado</span></div>
+    <svg viewBox="0 0 320 110" role="img" aria-label="Curva de avance ilustrativa: el avance aprobado sigue al previsto hasta la semana tres"><path className={styles.curveGrid} d="M0 27.5H320M0 55H320M0 82.5H320M80 0V110M160 0V110M240 0V110"/><path className={styles.curvePlan} pathLength="1" d="M0 104C70 100 110 78 160 52S250 10 320 6"/><path className={styles.curveReal} pathLength="1" d="M0 104C60 102 100 86 150 62S205 40 232 34"/><circle className={styles.curveDot} cx="232" cy="34" r="5"/></svg>
+   </div>
    <div className={styles.scheduleNote}><span className={styles.pendingTag}>Propuesta pendiente</span><span>El cronograma se actualiza con una decisión autorizada.</span></div>
   </figure>
  );
