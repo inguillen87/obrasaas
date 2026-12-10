@@ -26,13 +26,17 @@ const customerPhoneFields='id,display_phone_number,verified_name,code_verificati
 const customerPhonePageLimit=10,customerPhoneLimit=1000;
 const phoneCursor=value=>typeof value==='string'&&/^[A-Za-z0-9+/_=-]{1,2048}$/.test(value);
 function reportOwnPhoneRejection(stage){try{console.warn(JSON.stringify({event:'META_OWN_COMPANY_PHONE_REJECTED',version:1,stage}));}catch{}}
+function ownExpiryVerified(epoch,policy,now){
+ if(epoch===0)return typeof policy.localGrantUntil==='string'&&Date.parse(policy.expiresAt)>now;
+ return Number.isSafeInteger(epoch)&&Number.isFinite(new Date(epoch*1000).getTime())&&epoch*1000>now+300000&&epoch*1000>=Date.parse(policy.expiresAt);
+}
 function ownTokenVerified(debug,policy,now){
  const scopes=debug?.scopes,grants=debug?.granular_scopes;
  // OWN system-user grants may omit targets. The complete business ownership
  // audit and exact phone inspection remain required; customer OAuth is separate.
- return debug?.is_valid===true&&String(debug.app_id)===policy.appId&&debug.type==='SYSTEM_USER'&&metaAssetId(String(debug.user_id))&&Array.isArray(scopes)&&[3,4].includes(scopes.length)&&new Set(scopes).size===scopes.length&&ownScopes.every(scope=>scopes.includes(scope))&&scopes.every(scope=>ownScopes.includes(scope)||scope==='public_profile')&&Number.isSafeInteger(debug.expires_at)&&Number.isFinite(new Date(debug.expires_at*1000).getTime())&&debug.expires_at*1000>now+300000&&debug.expires_at*1000>=Date.parse(policy.expiresAt)&&Number.isSafeInteger(debug.data_access_expires_at)&&debug.data_access_expires_at>=0&&(!debug.data_access_expires_at||Number.isFinite(new Date(debug.data_access_expires_at*1000).getTime())&&debug.data_access_expires_at*1000>=Date.parse(policy.expiresAt))&&Array.isArray(grants)&&grants.length===3&&new Set(grants.map(grant=>grant?.scope)).size===3&&ownScopes.every(scope=>grants.some(grant=>grant?.scope===scope&&(!Object.hasOwn(grant,'target_ids')||Array.isArray(grant.target_ids)&&new Set(grant.target_ids.map(String)).size===grant.target_ids.length&&grant.target_ids.every(id=>metaAssetId(String(id)))&&(!grant.target_ids.length||grant.target_ids.map(String).includes(policy.wabaId)))));
+ return debug?.is_valid===true&&String(debug.app_id)===policy.appId&&debug.type==='SYSTEM_USER'&&metaAssetId(String(debug.user_id))&&Array.isArray(scopes)&&[3,4].includes(scopes.length)&&new Set(scopes).size===scopes.length&&ownScopes.every(scope=>scopes.includes(scope))&&scopes.every(scope=>ownScopes.includes(scope)||scope==='public_profile')&&ownExpiryVerified(debug.expires_at,policy,now)&&Number.isSafeInteger(debug.data_access_expires_at)&&debug.data_access_expires_at>=0&&(!debug.data_access_expires_at||Number.isFinite(new Date(debug.data_access_expires_at*1000).getTime())&&debug.data_access_expires_at*1000>=Date.parse(policy.expiresAt))&&Array.isArray(grants)&&grants.length===3&&new Set(grants.map(grant=>grant?.scope)).size===3&&ownScopes.every(scope=>grants.some(grant=>grant?.scope===scope&&(!Object.hasOwn(grant,'target_ids')||Array.isArray(grant.target_ids)&&new Set(grant.target_ids.map(String)).size===grant.target_ids.length&&grant.target_ids.every(id=>metaAssetId(String(id)))&&(!grant.target_ids.length||grant.target_ids.map(String).includes(policy.wabaId)))));
 }
-const ownTokenExpiry=debug=>new Date(debug.expires_at*1000).toISOString();
+const ownTokenExpiry=debug=>debug.expires_at===0?null:new Date(debug.expires_at*1000).toISOString();
 const ownDataAccessExpiry=debug=>debug.data_access_expires_at?new Date(debug.data_access_expires_at*1000).toISOString():null;
 const ownRuntimeTokenMatches=(debug,current)=>String(debug.user_id)===current.systemUserId&&ownTokenExpiry(debug)===current.tokenExpiresAt&&ownDataAccessExpiry(debug)===current.dataAccessExpiresAt;
 const customerTokenDigest=token=>createHash('sha256').update(token).digest('hex');
@@ -224,7 +228,7 @@ export function createMetaCustomerProvider({environment=process.env,fetchImpl=fe
    if(result.paging?.next||!Array.isArray(result.data)||result.data.length>100||result.data.some(item=>!metaAssetId(String(item?.id)))||new Set(result.data.map(item=>String(item.id))).size!==result.data.length||!result.data.some(item=>String(item.id)===expected))throw new WorkspaceError('META_OWN_COMPANY_OWNER_UNVERIFIED',403);
    businessAssets[key]=true;
   }
-  const audit=Object.freeze({});ownAudits.set(audit,{policyDigest:current.policyDigest,tokenDigest:customerTokenDigest(token),systemUserId:String(debug.user_id),tokenExpiresAt:ownTokenExpiry(debug),dataAccessExpiresAt:ownDataAccessExpiry(debug),expiresAt:Math.min(Date.parse(current.expiresAt),debug.expires_at*1000,debug.data_access_expires_at?debug.data_access_expires_at*1000:Infinity,now()+60000),businessAssets:Object.freeze(businessAssets)});
+  const audit=Object.freeze({});ownAudits.set(audit,{policyDigest:current.policyDigest,tokenDigest:customerTokenDigest(token),systemUserId:String(debug.user_id),tokenExpiresAt:ownTokenExpiry(debug),dataAccessExpiresAt:ownDataAccessExpiry(debug),expiresAt:Math.min(Date.parse(current.expiresAt),debug.expires_at===0?Infinity:debug.expires_at*1000,debug.data_access_expires_at?debug.data_access_expires_at*1000:Infinity,now()+60000),businessAssets:Object.freeze(businessAssets)});
   if(transportOperation)ownTransportInspections.set(audit,transportOperation);
   return createMetaCustomerProvider({environment,fetchImpl,now,readiness,ownCapability:capability,ownAudit:audit,ownFence:runtime?fence:null,ownTemplateAdministration:templateAdministration,ownDiagnostic:diagnostic,ownParticipantOnboardingScope:onboardingScope});
  }
@@ -486,7 +490,12 @@ export function createMetaCustomerProvider({environment=process.env,fetchImpl=fe
    if(pilotCapability&&(phone.is_on_biz_app!==false||!['CLOUD_API','NOT_APPLICABLE'].includes(phone.platform_type)||phone.platform_type==='NOT_APPLICABLE'&&phone.status==='CONNECTED'||inspectionPhase===META_CUSTOMER_INSPECTION_PHASE.OPERATIONAL&&(phone.platform_type!=='CLOUD_API'||phone.status!=='CONNECTED')))throw new WorkspaceError('META_DEVELOPMENT_PILOT_DEDICATED_UNVERIFIED',403);
    // Phone verification is not the Cloud API registration signal.
    if(pilotCapability&&!developmentPilotPhoneMatches(policy(),phone.display_phone_number))throw new WorkspaceError('META_DEVELOPMENT_PILOT_PHONE_REJECTED',403);
-   const verified={expiresAt:expiresAt?new Date(expiresAt*1000).toISOString():null,scopes:[...META_CUSTOMER_REQUIRED_SCOPES],
+   let verificationExpiresAt=expiresAt?new Date(expiresAt*1000).toISOString():null;
+   if(ownPolicy&&expiresAt===0){
+    const dataAccessEnd=data.data_access_expires_at===0?Infinity:data.data_access_expires_at*1000;
+    verificationExpiresAt=new Date(Math.min(Date.parse(ownPolicy.localGrantUntil),dataAccessEnd)).toISOString();
+   }
+   const verified={expiresAt:verificationExpiresAt,scopes:[...META_CUSTOMER_REQUIRED_SCOPES],
     phoneNumberId:String(phone.id),isOnBizApp:readiness===metaCustomerReadiness?(typeof phone.is_on_biz_app==='boolean'?phone.is_on_biz_app:null):phone.is_on_biz_app===true,platformType:phone.platform_type||null,
     phoneStatus:typeof phone.status==='string'?phone.status:'UNKNOWN',registered:numberMode==='BUSINESS_APP'?phone.is_on_biz_app===true&&phone.platform_type==='CLOUD_API':phone.status==='CONNECTED'&&(readiness!==metaCustomerReadiness||phone.platform_type==='CLOUD_API'),
     displayPhoneNumber:typeof phone.display_phone_number==='string'?phone.display_phone_number.slice(0,64):null,

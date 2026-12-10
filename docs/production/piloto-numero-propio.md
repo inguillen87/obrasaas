@@ -212,3 +212,29 @@ para tomar decisiones. Un CSV de presupuesto no reemplaza un cronograma con fech
 - La decisiÃ³n de identidad no se notifica sola por WhatsApp.
 - El nÃºmero propio sirve para una sola empresa por polÃ­tica. Para clientes generales se usa
   Embedded Signup, con sus propias variables de habilitaciÃ³n.
+
+## Token de sistema con vencimiento «Nunca» para Marcelo y Victoria
+
+Al preparar la política para el canal propio del piloto, agregá
+`--local-system-token` al comando anterior. El generador incorpora al digest
+revisado `localGrantUntil=2026-12-18T02:59:00.000Z` (17 de diciembre a las
+23:59 en Argentina). La autorización queda ligada a la organización, obra,
+administrador, usuario de Clerk, empresa de Meta, WABA y número declarados en
+esa política. La ventana para instalarla sigue siendo de hasta cuatro horas.
+La duración operativa local admite hasta ocho días desde la emisión. Si el
+plazo de acceso a datos de Meta vence antes, ese plazo acorta la vigencia.
+La fecha de cierre del piloto es un límite fijo de esta implementación.
+
+En la inspección, Meta debe informar un usuario de sistema válido con
+`expires_at` numérico igual a cero. Se verifican nuevamente el usuario, las
+pertenencias y el número. La lectura operativa valida el registro de activación y
+el grant local. Ante suspensión, revocación o vencimiento, se detiene el canal.
+Los tokens con fecha siguen su recorrido existente. Las condiciones comerciales,
+los permisos por persona y la aprobación de identidad mantienen sus controles.
+
+Una instalación dentro de la ventana permite operar hasta el primer vencimiento
+aplicable. El vencimiento de las cuatro horas no obliga a reactivar el canal.
+Una nueva revisión de código y política sería necesaria para prolongar este piloto
+más allá del 17/12. Renovar el acceso a datos o reemplazar credenciales revocadas
+requiere una nueva inspección y activación. Esto puede requerir un despliegue de
+configuración en Vercel y lecturas de Meta. La tarifa depende del plan vigente.
