@@ -200,3 +200,27 @@
 .tour[data-tour-still=true] .tourStage *{animation:none}
 }
 @media (prefers-reduced-motion:no-preference) and (hover:hover){.tourChapters button:hover{transform:translateX(3px);border-color:#0c2030}.tourControls button:hover{transform:scale(1.06)}}
+/* Quien hace que: reemplaza a las filas de funciones y al plan, que el recorrido ya explica. */
+.roles{display:grid;grid-template-columns:1fr 1.25fr;gap:48px;align-items:stretch}
+.rolesCard{border-radius:22px;background:linear-gradient(145deg,#0c2030,#244a56);color:#f4f2eb;padding:30px 32px 22px;display:flex;flex-direction:column;box-shadow:0 18px 32px #102a3c14}
+.rolesDiagram{width:100%;max-width:420px;height:auto;display:block;margin:20px auto 18px}.rolesDiagram text{font-family:Inter,Arial,sans-serif;font-size:13px;font-weight:600;fill:#f4f2eb;text-anchor:middle}.rolesDiagram [data-part]{opacity:.4}.rolesLine{fill:none;stroke:#d0d9db8c;stroke-width:1.2;stroke-dasharray:3 5}.rolesBox{fill:#ffffff12;stroke:#d0d9db99;stroke-width:1.2}
+.roles[data-role=equipo] [data-part=equipo],.roles[data-role=responsable] [data-part=obra],.roles[data-role=empresa] [data-part=empresa]{opacity:1}.roles[data-role=equipo] [data-part=equipo] .rolesBox,.roles[data-role=responsable] [data-part=obra] .rolesBox,.roles[data-role=empresa] [data-part=empresa] .rolesBox{stroke:#f3b44e;fill:#f3b44e26}
+.page .rolesCard h3{font-size:30px;margin:auto 0 16px;color:#fffdf6}.rolesCard>a{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:48px;border-top:1px solid #d0d9db36;padding-top:12px;color:#f3b44e;font-size:13px;font-weight:600}
+.rolesPanel{display:flex;flex-direction:column;gap:18px;min-width:0}
+.rolesTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.rolesTabs button{position:relative;overflow:hidden;min-height:52px;border-radius:12px;border:1px solid #d3d9d2;background:#fffdf6;color:#102a3c;font:inherit;font-size:14px;font-weight:700;cursor:pointer;padding:8px 6px}.rolesTabs button[aria-pressed=true]{background:#0c2030;color:#f4f2eb;border-color:#0c2030}.rolesTabs button:focus-visible{outline:3px solid #f28a42;outline-offset:3px}.rolesTabs i{position:absolute;left:0;right:0;bottom:0;height:3px;background:#f3b44e;transform-origin:left center}
+.rolesLead{font-family:Manrope,Inter,Arial,sans-serif;font-size:clamp(22px,2.3vw,28px);font-weight:800;letter-spacing:-.035em;line-height:1.2;color:#102a3c;max-width:540px;min-height:2.4em}
+.rolesBody ol{list-style:none;margin:16px 0 0;padding:0;display:grid}.rolesBody li{display:grid;grid-template-columns:30px 1fr;gap:14px;align-items:baseline;padding:16px 0;border-top:1px solid #ccd2cd;font-size:16px;font-weight:600;color:#102a3c;line-height:1.4}.rolesBody li span{font-size:12px;font-family:monospace;color:#80540f}
+.rolesGuard{display:flex;gap:10px;align-items:center;margin-top:6px;padding:14px 16px;border-radius:12px;background:#0c20300f;border-left:3px solid #f3b44e;font-size:14px;line-height:1.5;color:#203b4a;font-weight:600;min-height:70px}.rolesGuard svg{flex:none;color:#80540f;margin-top:1px}
+.rolesPanel>a{margin-top:0;align-self:flex-start}
+@media(max-width:1000px){.roles{gap:32px}.rolesCard{padding:26px 26px 20px}}
+@media(max-width:820px){.roles{grid-template-columns:1fr;gap:26px}.rolesDiagram{max-width:340px;margin:16px auto 14px}.page .rolesCard h3{margin-top:0}}
+@media(max-width:620px){.rolesCard{border-radius:18px;padding:22px 20px 16px}.page .rolesCard h3{font-size:26px}.rolesTabs{gap:6px}.rolesTabs button{font-size:13px;padding:8px 2px}.rolesBody li{font-size:15px;padding:14px 0;gap:10px;grid-template-columns:26px 1fr}.rolesLead{font-size:21px}}
+@media(max-width:360px){.rolesTabs button{font-size:12px;letter-spacing:-.01em}}
+@keyframes rolesFlow{from{stroke-dashoffset:16}to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:no-preference){
+.rolesDiagram [data-part]{transition:opacity .45s ease}.rolesBox{transition:stroke .45s ease,fill .45s ease}.rolesLine{animation:rolesFlow 1.4s linear infinite}
+.rolesTabs button{transition:background-color .25s,color .25s,border-color .25s}.rolesTabs i{animation:tourFill 6s linear both}
+.rolesLead{animation:tourIn .5s cubic-bezier(.22,1,.36,1) both}.rolesBody li{animation:tourIn .5s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(.12s + var(--tour-step) * .12s)}.rolesGuard{animation:tourIn .5s .5s cubic-bezier(.22,1,.36,1) both}
+.roles[data-roles-view=false] .rolesLine,.roles[data-roles-auto=false] .rolesTabs i{animation-play-state:paused}
+}
+@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:view()){.rolesCard,.rolesPanel{animation:riseIn linear both;animation-timeline:view();animation-range:entry 0% cover 20%}}}

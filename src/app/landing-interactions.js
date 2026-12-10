@@ -82,3 +82,33 @@ export function LandingTour(){
   <div className={styles.tourChapters} role="group" aria-label="Capítulos del recorrido">{tourChapters.map((item,position)=><button key={item.id} type="button" aria-pressed={position===index} onClick={()=>go(position)}><span aria-hidden="true">{'0'+(position+1)}</span><span><strong>{item.label}</strong><small>{item.text}</small></span></button>)}</div>
  </div>;
 }
+const roles=[
+ {id:'equipo',label:'Equipo',lead:'Registra desde el teléfono, en las obras donde participa.',does:['Ficha su entrada y su salida','Envía partes con foto, audio y ubicación','Propone avance y pide materiales'],guard:'Cada persona actúa con su propia identidad, ya revisada.'},
+ {id:'responsable',label:'Responsable',lead:'Revisa lo que llega y decide con la evidencia a la vista.',does:['Revisa la evidencia de cada parte','Aprueba o devuelve las propuestas de avance','Revisa compras y registra entregas'],guard:'Nadie aprueba su propia propuesta.'},
+ {id:'empresa',label:'Empresa',lead:'Ordena las obras y define quién puede hacer qué.',does:['Abre obras y prepara tareas y fechas','Suma personas y revisa su identidad','Define los permisos de cada persona por obra'],guard:'La ficha de una persona y su acceso se administran por separado.'},
+];
+export function LandingRoles({children}){
+ const reduced=useSyncExternalStore(subscribeMotion,motionSnapshot,serverMotion),root=useRef(null);
+ const [index,setIndex]=useState(0),[touched,setTouched]=useState(false),[inView,setInView]=useState(true);
+ useEffect(()=>{
+  const node=root.current,observer=new IntersectionObserver(([entry])=>setInView(entry.isIntersecting),{threshold:.25});
+  if(node)observer.observe(node);
+  return()=>observer.disconnect();
+ },[]);
+ const role=roles[index],auto=!touched&&inView&&reduced!==true;
+ function pick(next){setTouched(true);setIndex(next);}
+ function advance(event){if(event.target===event.currentTarget&&auto)setIndex(current=>(current+1)%roles.length);}
+ return <div ref={root} className={styles.roles} data-landing-roles data-role={role.id} data-roles-auto={auto?'true':'false'} data-roles-view={inView?'true':'false'}>
+  <div className={styles.rolesCard}>
+   <span className={styles.cardIndex}>EMPRESA / OBRA / PERSONAS</span>
+   <svg className={styles.rolesDiagram} viewBox="0 0 360 236" role="img" aria-label="Esquema: una empresa, sus obras y el equipo de cada obra"><path className={styles.rolesLine} d="M180 48v22M90 70h180M90 70v20M270 70v20M90 130v20M50 150h80M50 150v17M90 150v17M130 150v17M270 130v20M230 150h80M230 150v17M270 150v17M310 150v17"/><g data-part="empresa"><rect className={styles.rolesBox} x="125" y="8" width="110" height="40" rx="8"/><text x="180" y="33">Empresa</text></g><g data-part="obra"><rect className={styles.rolesBox} x="35" y="90" width="110" height="40" rx="8"/><text x="90" y="115">Obra A</text><rect className={styles.rolesBox} x="215" y="90" width="110" height="40" rx="8"/><text x="270" y="115">Obra B</text>{[145,325].map(x=><g key={x}><circle cx={x} cy="90" r="10" fill="#f3b44e"/><path d={`m${x-4.5} 90 3 3 6-6.5`} fill="none" stroke="#0c2030" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></g>)}</g><g data-part="equipo">{[50,90,130,230,270,310].map(x=><g key={x}><circle className={styles.rolesBox} cx={x} cy="184" r="17"/><circle cx={x} cy="179" r="5" fill="#f4f2eb"/><path d={`M${x-8} 193a8 7 0 0 1 16 0`} fill="#f4f2eb"/></g>)}<text x="90" y="226">Equipo</text><text x="270" y="226">Equipo</text></g></svg>
+   <h3>Una empresa.<br/>Una vista de cada obra.</h3>
+   <Link href="/manual#empezar">Conocer el recorrido <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M6 18 18 6M6 6h12v12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg></Link>
+  </div>
+  <div className={styles.rolesPanel}>
+   <div className={styles.rolesTabs} role="group" aria-label="Quién hace qué">{roles.map((item,position)=><button key={item.id} type="button" aria-pressed={position===index} onClick={()=>pick(position)}>{item.label}{position===index&&!touched&&<i aria-hidden="true" onAnimationEnd={advance}/>}</button>)}</div>
+   <div className={styles.rolesBody} key={role.id}><p className={styles.rolesLead}>{role.lead}</p><ol>{role.does.map((item,step)=><li key={item} style={{'--tour-step':step}}><span aria-hidden="true">{'0'+(step+1)}</span>{item}</li>)}</ol><p className={styles.rolesGuard}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v5c0 4.6 3 8.2 7 10 4-1.800 7-5.400 7-10V6l-7-3Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"/><path d="m9 12 2.200 2.200L15.200 10" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg><span>{role.guard}</span></p></div>
+   {children}
+  </div>
+ </div>;
+}
