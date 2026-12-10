@@ -112,3 +112,47 @@ export function LandingRoles({children,label}){
   </div>
  </div>;
 }
+const planTasks=[{name:'Preliminares',from:0,to:2,weight:10,cost:8},{name:'Estructura',from:1,to:6,weight:35,cost:40},{name:'Mampostería',from:4,to:8,weight:20,cost:15},{name:'Instalaciones',from:6,to:10,weight:20,cost:22},{name:'Terminaciones',from:8,to:12,weight:15,cost:15}];
+const planFactor=[1,1,1,1,.95,.91,.88,.88,.9,.93,.96,.98,1],planWeeks=Array.from({length:13},(_,week)=>week);
+const planUnit=value=>Math.min(1,Math.max(0,value)),taskPlan=(task,week)=>planUnit((week-task.from)/(task.to-task.from)),taskReal=(task,week)=>week>task.to?1:taskPlan(task,week)*planFactor[week];
+const plannedSeries=planWeeks.map(week=>planTasks.reduce((sum,task)=>sum+task.weight*taskPlan(task,week),0)),realSeries=planWeeks.map(week=>planTasks.reduce((sum,task)=>sum+task.weight*taskReal(task,week),0)),investSeries=planWeeks.map(week=>planTasks.reduce((sum,task)=>sum+task.cost*taskPlan(task,week),0));
+function curvePath(series){
+ const points=series.map((value,week)=>[week*10,100-value]),last=points.length-1;let path=`M${points[0][0]} ${points[0][1].toFixed(2)}`;
+ for(let index=0;index<last;index+=1){const before=points[Math.max(0,index-1)],from=points[index],to=points[index+1],after=points[Math.min(last,index+2)];path+=`C${(from[0]+(to[0]-before[0])/6).toFixed(2)} ${(from[1]+(to[1]-before[1])/6).toFixed(2)} ${(to[0]-(after[0]-from[0])/6).toFixed(2)} ${(to[1]-(after[1]-from[1])/6).toFixed(2)} ${to[0]} ${to[1].toFixed(2)}`;}
+ return path;
+}
+const plannedPath=curvePath(plannedSeries),realPath=curvePath(realSeries),investPath=curvePath(investSeries);
+export function LandingPlan(){
+ const root=useRef(null),timer=useRef(null),run=useRef(null),halt=useRef(null);
+ const [week,setWeek]=useState(8),[mode,setMode]=useState('fisico'),[sweeping,setSweeping]=useState(false);
+ useEffect(()=>{
+  let swept=false,goal=8;
+  const stop=settle=>{if(timer.current){clearTimeout(timer.current);timer.current=null;if(settle)setWeek(goal);}setSweeping(false);};
+  const sweep=target=>{
+   goal=target;if(timer.current)clearTimeout(timer.current);
+   if(motionSnapshot()){timer.current=null;setSweeping(false);setWeek(target);return;}
+   let current=0;setSweeping(true);setWeek(0);
+   const step=function advancePlanWeek(){current+=1;setWeek(current);if(current>=target){timer.current=null;setSweeping(false);}else timer.current=setTimeout(step,400);};
+   timer.current=setTimeout(step,500);
+  };
+  run.current=sweep;halt.current=()=>stop(false);
+  const node=root.current,visibility=()=>{if(document.hidden)stop(true);};
+  const observer=new IntersectionObserver(([entry])=>{if(!entry.isIntersecting){stop(true);return;}if(!swept&&!motionSnapshot()&&!document.hidden){swept=true;sweep(8);}},{threshold:.3});
+  if(node)observer.observe(node);document.addEventListener('visibilitychange',visibility);
+  return()=>{observer.disconnect();document.removeEventListener('visibilitychange',visibility);if(timer.current)clearTimeout(timer.current);timer.current=null;};
+ },[]);
+ const physical=mode==='fisico',planned=Math.round(plannedSeries[week]),real=Math.round(realSeries[week]),gap=real-planned,invest=Math.round(investSeries[week]),month=Math.min(3,Math.floor(Math.max(0,week-1)/4)+1),monthShare=Math.round(investSeries[month*4]-investSeries[(month-1)*4]),value=physical?realSeries[week]:investSeries[week];
+ const kpis=physical?[['Previsto',planned+' %','plain'],['Aprobado',real+' %','main'],['Desvío',gap===0?'En plan':(gap>0?'+':'−')+Math.abs(gap)+' pts',gap<0?'late':'ok']]:[['Previsto a hoy',invest+' %','main'],['Mes '+month,monthShare+' % del total','plain'],['Línea base','Planilla aprobada','text']];
+ const reading=physical?(week===0?'Semana 0: la obra todavía no empezó.':gap<0?`Semana ${week}: la obra va ${-gap} ${gap===-1?'punto':'puntos'} por debajo de lo previsto.`:`Semana ${week}: la obra va según lo previsto.`):`Semana ${week}: la línea base prevé invertido el ${invest} % del presupuesto.`;
+ function choose(event){halt.current?.();setWeek(Number(event.target.value));}
+ return <div ref={root} className={styles.plan} data-landing-example="plan" data-landing-plan data-plan-week={week} data-plan-mode={mode} data-plan-sweeping={sweeping?'true':'false'}>
+  <div className={styles.planBar}><div className={styles.planModes} role="group" aria-label="Qué curva ver"><button type="button" aria-pressed={physical} onClick={()=>setMode('fisico')}>Avance físico</button><button type="button" aria-pressed={!physical} onClick={()=>setMode('inversion')}>Inversión prevista</button></div><span className={styles.exampleLabel}>Ejemplo ilustrativo</span></div>
+  <dl className={styles.planKpis}>{kpis.map(([label,text,tone])=><div key={label} data-tone={tone}><dt>{label}</dt><dd>{text}</dd></div>)}</dl>
+  <div className={styles.planGrid}>
+   <div className={styles.planGantt}><p className={styles.planTitle}>Diagrama de Gantt<span className={styles.planKey}>Hoy: semana {week}</span></p><div className={styles.planWeeks} aria-hidden="true"><span/><div>{planWeeks.slice(1).map(item=><span key={item}>{item}</span>)}</div><span/></div><ul>{planTasks.map(task=>{const share=physical?taskReal(task,week):taskPlan(task,week);return <li key={task.name}><strong>{task.name}</strong><div className={styles.planTrack}><span className={styles.planSpan} style={{left:`${task.from/12*100}%`,width:`${(task.to-task.from)/12*100}%`}}><i style={{transform:`scaleX(${share.toFixed(3)})`}}/></span><b className={styles.planToday} style={{left:`${week/12*100}%`}}/></div><em>{physical?Math.round(share*100):task.cost} %</em></li>;})}</ul><p className={styles.planHint}>{physical?'Relleno y porcentaje: avance aprobado de cada tarea.':'Porcentaje: peso de cada tarea en el presupuesto.'}</p></div>
+   <div className={styles.planCurve}><p className={styles.planTitle}>Curva S<span className={styles.planKey}>{physical?<><span><i data-line="base"/>Previsto</span><span><i/>Aprobado</span></>:<span><i data-line="invest"/>Inversión prevista acumulada</span>}</span></p><div className={styles.planChart}><span className={styles.planAxis} style={{top:0}}>100 %</span><span className={styles.planAxis} style={{top:'50%'}}>50 %</span><span className={styles.planAxis} style={{top:'100%'}}>0</span><svg viewBox="0 0 120 100" preserveAspectRatio="none" aria-hidden="true">{physical?<><path className={styles.planReal} d={realPath}/><rect className={styles.planCover} x="0" y="-4" width="126" height="108" style={{transform:`translateX(${week*10}px)`}}/><path className={styles.planGridLines} d="M0 25H120M0 50H120M0 75H120M40 0V100M80 0V100"/><path className={styles.planBase} d={plannedPath}/></>:<>{[0,1,2].map(item=>{const height=investSeries[(item+1)*4]-investSeries[item*4];return <rect key={item} className={styles.planMonth} x={item*40+4} y={100-height} width="32" height={height}/>;})}<path className={styles.planGridLines} d="M0 25H120M0 50H120M0 75H120M40 0V100M80 0V100"/><path className={styles.planInvest} d={investPath}/></>}</svg><i className={styles.planNow} style={{left:`${week/12*100}%`}}/><b className={styles.planDot} style={{left:`${week/12*100}%`,top:`${(100-value).toFixed(2)}%`}}/></div><div className={styles.planMonths} aria-hidden="true"><span>Mes 1</span><span>Mes 2</span><span>Mes 3</span></div></div>
+  </div>
+  <div className={styles.planControls}><button type="button" onClick={()=>run.current?.(12)}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="m8 5 11 7-11 7V5Z"/></svg>Ver la obra completa</button><label><span>Semana {week} de 12</span><input type="range" min="0" max="12" step="1" value={week} onChange={choose} aria-label="Semana de la obra" aria-valuetext={reading}/></label></div>
+  <p className={styles.planReading}>{reading}</p>
+ </div>;
+}
