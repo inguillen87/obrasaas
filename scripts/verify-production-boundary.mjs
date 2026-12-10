@@ -150,14 +150,11 @@ try {
   await mediaPage.setRequestInterception(true);
   mediaPage.on('request',request=>new URL(request.url()).origin===base?request.continue():request.abort());
   await mediaPage.goto(base+'/',{waitUntil:'networkidle0'});
-  await mediaPage.click('button[aria-label="Reproducir presentación de ObraSaaS, 15 segundos"]');
-  await mediaPage.waitForFunction(()=>{const video=document.querySelector('[data-landing-video] video');return video?.readyState>=2&&video.videoWidth>0&&!video.paused&&video.currentTime>0;},{timeout:15000});
-  const playback=await mediaPage.$eval('[data-landing-video] video',video=>({duration:video.duration,width:video.videoWidth,height:video.videoHeight,error:video.error?.code??null}));
-  assert.ok(playback.duration>=14.8&&playback.duration<=15.3);assert.equal(playback.error,null);
-  await mediaPage.click('button[class*="videoClose"]');
-  assert.equal(await mediaPage.$eval('[data-landing-video] video',video=>video.getAttribute('src')),null);
+  assert.equal(await mediaPage.$$eval('main video',nodes=>nodes.length),0,'The landing must not embed the retired video');
+  assert.equal(await mediaPage.$$eval('[data-landing-tour] [role=group] button',nodes=>nodes.length),6);
+  const playback={retiredFromLanding:true,animatedTourChapters:6};
   await mediaContext.close();
-  launchMediaChecks.push({rangeStatus:206,playback,closedSourceReleased:true});
+  launchMediaChecks.push({rangeStatus:206,playback});
   await page.setJavaScriptEnabled(true);
   await page.goto(base+'/api/health');
   await page.evaluate(async()=>{
