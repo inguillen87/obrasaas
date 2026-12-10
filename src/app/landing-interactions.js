@@ -1,7 +1,6 @@
 'use client';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import {LazyMotion,domAnimation,m,useAnimationControls,useInView} from 'framer-motion';
 import styles from './page.module.css';
 
@@ -32,15 +31,6 @@ export function LandingMotion({children,className,kind='settle'}){
  return <LazyMotion features={domAnimation} strict><m.div ref={element} className={className} initial={false} animate={controls} onAnimationComplete={()=>setFinished(true)} data-landing-motion="assisted" data-landing-transition={kind} data-landing-transition-state={finished?'finished':'idle'}>{children}</m.div></LazyMotion>;
 }
 
-const showcaseImages=[
- {src:'/media/launch/obra-vista-amplia.webp',title:'Tu equipo, en obra',alt:'Imagen ilustrativa de una obra en construcción'},
- {src:'/media/launch/obra-registro-evidencia.webp',title:'Cada parte, con evidencia',alt:'Imagen ilustrativa de registro y seguimiento en una obra'},
- {src:'/media/launch/obra-entrega-materiales.webp',title:'Materiales y seguimiento',alt:'Imagen ilustrativa de materiales para la obra'},
-];
-export function LandingShowcase(){
- const [selected,setSelected]=useState(0),reduced=useSyncExternalStore(subscribeMotion,motionSnapshot,serverMotion),current=showcaseImages[selected];
- return <div className={styles.showcase} data-landing-example="worksite"><div className={styles.showcaseTop}><span>REGISTROS DE CADA OBRA</span><span className={styles.exampleLabel}>Ejemplo ilustrativo</span></div><LazyMotion features={domAnimation} strict><m.figure key={current.src} initial={false} animate={reduced===false?{opacity:[.84,1]}:{opacity:1}} transition={{duration:reduced===false?0.28:0}} className={styles.showcaseImage}><Image src={current.src} alt={current.alt} width={941} height={1672} unoptimized loading={selected===0?'eager':'lazy'} sizes="(max-width: 620px) 100vw, 48vw"/><figcaption><span>OBRASAAS</span><strong>{current.title}</strong></figcaption></m.figure></LazyMotion><div className={styles.showcaseControls} aria-label="Imágenes de presentación">{showcaseImages.map((item,index)=><button key={item.src} type="button" aria-pressed={selected===index} aria-label={item.title} onClick={()=>setSelected(index)}><span aria-hidden="true">0{index+1}</span><span>{item.title}</span></button>)}</div><LandingMotion kind="receipt"><Link href="/demo" className={styles.showcaseLink}><span>Explorá <strong>Torre Palermo Soho</strong><small>Empresa y obra de ejemplo</small></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 18 18 6M6 6h12v12" stroke="currentColor" strokeWidth="1.5"/></svg></Link></LandingMotion></div>;
-}
 const tourChapters=[
  {id:'fichaje',label:'Fichaje',photo:0,title:'Llega a la obra y ficha desde el teléfono.',text:'Entrada y salida con hora y ubicación dentro de la obra.',facts:[['Entrada','07:58 · dentro de la obra'],['Salida','17:04 · 9 h 06 min'],['Presentes hoy','12 personas']]},
  {id:'evidencia',label:'Evidencia',photo:1,title:'Foto y audio quedan como evidencia.',text:'Cada parte se une a la obra, a la tarea y a quien lo envió.',facts:[['Foto','Losa del 2.º piso · 10:42'],['Audio transcripto','«Terminamos el encofrado»'],['Queda en','Estructura · Losa 2']]},
@@ -154,5 +144,26 @@ export function LandingPlan(){
   </div>
   <div className={styles.planControls}><button type="button" onClick={()=>run.current?.(12)}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="m8 5 11 7-11 7V5Z"/></svg>Ver la obra completa</button><label><span>Semana {week} de 12</span><input type="range" min="0" max="12" step="1" value={week} onChange={choose} aria-label="Semana de la obra" aria-valuetext={reading}/></label></div>
   <p className={styles.planReading}>{reading}</p>
+ </div>;
+}
+const channelSteps=[
+ ['Comprobación en Meta','Se verifican la aplicación, la cuenta de WhatsApp y el número de tu empresa.'],
+ ['Conectar','El canal queda preparado, todavía sin mensajes.'],
+ ['Activar','Los mensajes de la obra empiezan a llegar a tu cuenta.'],
+ ['Plantillas','Invitaciones y recordatorios, aprobados por Meta antes de usarse.'],
+];
+export function LandingChannel(){
+ const root=useRef(null),[live,setLive]=useState(null);
+ useEffect(()=>{
+  const node=root.current;let done=false;
+  const observer=new IntersectionObserver(([entry])=>{if(done)return;if(entry.isIntersecting){done=true;setLive('true');observer.disconnect();}else setLive('false');},{threshold:.45});
+  if(node)observer.observe(node);
+  return()=>observer.disconnect();
+ },[]);
+ return <div ref={root} className={styles.channel} data-landing-example="channel" data-landing-channel data-channel-live={live??undefined}>
+  <div className={styles.channelTop}><span>Mi cuenta · Número de la empresa</span><span className={styles.exampleLabel}>Ejemplo ilustrativo</span></div>
+  <ol className={styles.channelSteps}>{channelSteps.map(([title,text],step)=><li key={title} style={{'--tour-step':step}}><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="m5 12.500 4.500 4.500L19 7.500" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/></svg></span><div><strong>{title}</strong><p>{text}</p></div></li>)}</ol>
+  <p className={styles.channelState}><i aria-hidden="true"/>Canal activo<small>API oficial de WhatsApp Business</small></p>
+  <LandingMotion kind="receipt"><Link href="/demo" className={styles.showcaseLink}><span>Explorá <strong>Torre Palermo Soho</strong><small>Empresa y obra de ejemplo</small></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 18 18 6M6 6h12v12" stroke="currentColor" strokeWidth="1.5"/></svg></Link></LandingMotion>
  </div>;
 }
