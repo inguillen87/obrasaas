@@ -1,9 +1,9 @@
 import {WorkspaceError,workspaceId,operationId,digest} from './workspace-policy.mjs';
 import {companyChannelSchemaReady,requireCompanyChannelSchema} from './company-channel-schema.mjs';
-import {assertWorkerCustomerConnection} from './worker-channel-identity.mjs';
+import {assertWorkerCustomerConnection,decodeWorkerChannelProof} from './worker-channel-identity.mjs';
 import {META_KYC_CONVERSATION_TTL_MS} from './meta-kyc-conversation.mjs';
 import {customerLifecycleRecovery} from './meta-customer-coexistence.mjs';
-import {customerChannelActive} from './meta-customer-outbound.mjs';
+import {customerChannelActive,customerOutboundId} from './meta-customer-outbound.mjs';
 import {lockOwnCompanyIssuer,ownCompanyCapabilityKind,revokeOwnCompanyRuntimeGrant,OWN_TEMPLATE_ACTIONS} from './meta-own-company-policy.mjs';
 
 export const COMPANY_CHANNEL_ACTIONS=Object.freeze(['PREPARE','ASSIGN','REVOKE','ACTIVATE','SUSPEND']);
@@ -39,14 +39,37 @@ export function companyChannelKycPending(worker,connection,now){
  if(challenge.version!==1||!['PENDING','CLAIMED'].includes(challenge.status)||!Number.isFinite(expiresAt)||challenge.status==='CLAIMED'&&!Number.isFinite(claimedAt))return true;
  return expiresAt>now&&(challenge.status!=='CLAIMED'||claimedAt+META_KYC_CONVERSATION_TTL_MS>now);
 }
-export async function assertCompanyChannelNoPending(client,c){
+function historicalReplyMatchesChannel(row,connection,environment){
+ const organizationId=connection.metadata?.credentialOrganizationId;
+ if(!organizationId||!row.source||row.id!==customerOutboundId(row.source.id))return false;
+ // The signed source binds the WABA and phone at receipt time. Connection IDs
+ // alone survive an asset replacement and cannot establish this identity.
+ try{
+  decodeWorkerChannelProof(row.source,{...connection,organizationId},environment);
+  return true;
+ }catch{return false;}
+}
+export async function assertCompanyChannelNoPending(client,c,{allowClosedSameChannelReplies=false,environment=process.env}={}){
  const project=(await client.query(`SELECT metadata FROM public."Project" WHERE id=$1`,[c.projectId])).rows[0];
  const signup=project?.metadata?.metaSignup;if(signup&&!['CANCELLED','LINKED_PENDING_ACCEPTANCE'].includes(signup.state))fail('COMPANY_CHANNEL_LEGACY_PENDING');
  // Expiring a local lease cannot prove that an already reserved remote call
  // finished. Keep the original lane available for its canonical reconciliation.
  const activation=c.metadata?.customerActivation,recovery=customerLifecycleRecovery(c),coexistence=c.metadata?.coexistence;
  if(activation&&!['ACTIVE','DEACTIVATED'].includes(activation.state)||recovery&&!['RESTORED','KEPT_DISABLED'].includes(recovery.state)||['contacts','history'].some(kind=>coexistence?.[kind]&&!['NOT_SELECTED','COMPLETED','DECLINED','PROVIDER_COMPLETE_OBSERVED'].includes(coexistence[kind].state))||Object.values(c.metadata?.customerTemplateDrafts||{}).some(draft=>['SUBMISSION_STARTED','SUBMISSION_UNKNOWN'].includes(draft?.state)))fail('COMPANY_CHANNEL_LEGACY_PENDING');
- const events=(await client.query(`SELECT EXISTS(SELECT 1 FROM public."WebhookEvent" WHERE "projectId"=$1 AND ((provider='meta-customer-v1' AND status='PENDING') OR (provider='meta-customer-outbound-v1' AND outcome->>'state' IN ('SEND_STARTED','SEND_UNKNOWN')))) AS pending`,[c.projectId])).rows[0].pending;
+ let events;
+ if(!allowClosedSameChannelReplies){
+  events=(await client.query(`SELECT EXISTS(SELECT 1 FROM public."WebhookEvent" WHERE "projectId"=$1 AND ((provider='meta-customer-v1' AND status='PENDING') OR (provider='meta-customer-outbound-v1' AND outcome->>'state' IN ('SEND_STARTED','SEND_UNKNOWN')))) AS pending`,[c.projectId])).rows[0].pending;
+ }else{
+  const pendingInbound=(await client.query(`SELECT EXISTS(SELECT 1 FROM public."WebhookEvent" WHERE "projectId"=$1 AND provider='meta-customer-v1' AND status='PENDING') AS pending`,[c.projectId])).rows[0].pending;
+  if(pendingInbound)events=true;
+  else{
+   const uncertain=(await client.query(`SELECT o.id,jsonb_build_object('id',s.id,'projectId',s."projectId",'provider',s.provider,'eventType',s."eventType",'externalId',s."externalId",'payload',s.payload) AS source,o."eventType",o.payload->>'channelId' AS "channelId",o.payload->>'organizationId' AS "organizationId",o.payload->>'participantOnboarding' AS "participantOnboarding",o.outcome->>'reservedAt' AS "reservedAt",o."leaseExpiresAt"::timestamptz AS "leaseExpiresAt",s.status::text AS "sourceStatus",clock_timestamp() AS now FROM public."WebhookEvent" o LEFT JOIN public."WebhookEvent" s ON s.id=o.payload->>'eventId' AND s."projectId"=o."projectId" AND s.provider='meta-customer-v1' WHERE o."projectId"=$1 AND o.provider='meta-customer-outbound-v1' AND o.outcome->>'state' IN ('SEND_STARTED','SEND_UNKNOWN')`,[c.projectId])).rows;
+   events=uncertain.some(row=>{
+    const observed=row.now instanceof Date?row.now.getTime():NaN,reservedAt=Date.parse(row.reservedAt),lease=row.leaseExpiresAt===null?null:Date.parse(row.leaseExpiresAt);
+    return !Number.isFinite(observed)||row.eventType!=='reply'||row.participantOnboarding==='true'||row.channelId!==c.id||row.organizationId!==c.metadata?.credentialOrganizationId||row.sourceStatus!=='PROCESSED'||!Number.isFinite(reservedAt)||reservedAt+24*60*60*1000+60000>observed||lease!==null&&(!Number.isFinite(lease)||lease>observed)||!historicalReplyMatchesChannel(row,c,environment);
+   });
+  }
+ }
  const workers=(await client.query(`SELECT id,active,metadata FROM public."Worker" WHERE "projectId"=$1 AND active=true`,[c.projectId])).rows;
  const now=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now.getTime();
  const sessions=workers.some(w=>companyChannelKycPending(w,c,now)||[w.metadata?.fieldChannelConversation,w.metadata?.participant?.channelIdentity?.challenge].some(v=>v&&['PENDING','ACTIVE','PREPARED'].includes(v.status||'ACTIVE')&&(!Number.isFinite(Date.parse(v.expiresAt))||Date.parse(v.expiresAt)>now)));
@@ -94,7 +117,7 @@ export function createCompanyChannelStore({workspace,ownConnection=null,ownTempl
      const action=input.action;
      if(['ASSIGN','ACTIVATE'].includes(action)){const bounded=await channels(client,member,true,null,environment),projectCount=(await client.query(`SELECT count(*)::int AS count FROM public."Project" WHERE "organizationId"=$1 AND status='ACTIVE'`,[member.organizationId])).rows[0].count;if(bounded.truncated||projectCount>100)fail('COMPANY_CHANNEL_CATALOG_REQUIRED');}
      if(action==='PREPARE'){if(owner.mode!=='PROJECT_ONLY')fail('COMPANY_CHANNEL_REVISION_CHANGED');await client.query(`UPDATE public."WhatsAppCompanyChannel" SET mode='PREPARED',revision=revision+1,"updatedAt"=clock_timestamp() WHERE "connectionId"=$1`,[c.id]);}
-      else if(action==='ACTIVATE'){if(!['PREPARED','SUSPENDED'].includes(owner.mode))fail('COMPANY_CHANNEL_REVISION_CHANGED');if(Object.hasOwn(c.metadata||{},'ownCompanyRuntime'))await lockOwnCompanyIssuer(client,c,{environment});await assertCompanyChannelNoPending(client,c);const count=(await client.query(`SELECT count(*)::int AS count FROM public."WhatsAppChannelProjectAssignment" WHERE "connectionId"=$1 AND status='ACTIVE'`,[c.id])).rows[0].count;if(count<1||count>100)fail('COMPANY_CHANNEL_ASSIGNMENT_CONFLICT');await client.query(`UPDATE public."WhatsAppCompanyChannel" SET mode='COMPANY',revision=revision+1,"updatedAt"=clock_timestamp() WHERE "connectionId"=$1`,[c.id]);await client.query(`UPDATE public."WhatsAppConnection" SET metadata=jsonb_set(COALESCE(metadata,'{}'::jsonb),'{companyRoutingVersion}','1'::jsonb) WHERE id=$1`,[c.id]);}
+      else if(action==='ACTIVATE'){if(!['PREPARED','SUSPENDED'].includes(owner.mode))fail('COMPANY_CHANNEL_REVISION_CHANGED');if(Object.hasOwn(c.metadata||{},'ownCompanyRuntime'))await lockOwnCompanyIssuer(client,c,{environment});await assertCompanyChannelNoPending(client,c,{allowClosedSameChannelReplies:Object.hasOwn(c.metadata||{},'ownCompanyRuntime')&&c.metadata?.companyRoutingVersion===1,environment});const count=(await client.query(`SELECT count(*)::int AS count FROM public."WhatsAppChannelProjectAssignment" WHERE "connectionId"=$1 AND status='ACTIVE'`,[c.id])).rows[0].count;if(count<1||count>100)fail('COMPANY_CHANNEL_ASSIGNMENT_CONFLICT');await client.query(`UPDATE public."WhatsAppCompanyChannel" SET mode='COMPANY',revision=revision+1,"updatedAt"=clock_timestamp() WHERE "connectionId"=$1`,[c.id]);await client.query(`UPDATE public."WhatsAppConnection" SET metadata=jsonb_set(COALESCE(metadata,'{}'::jsonb),'{companyRoutingVersion}','1'::jsonb) WHERE id=$1`,[c.id]);}
       else if(action==='SUSPEND'){
        if(!['PROJECT_ONLY','PREPARED','COMPANY'].includes(owner.mode))fail('COMPANY_CHANNEL_REVISION_CHANGED');
        const revoked=revokeOwnCompanyRuntimeGrant(c,{member,projectId:input.projectId,receiptId:receiptId(member,input.projectId,input.operationId),operationId:input.operationId});

@@ -19,7 +19,9 @@ import {prelockReactiveOnboarding,planReactiveOnboarding,reactiveOnboardingAutho
 import {assertEmployeeIntakeChannelContinuity} from './employee-intake-channel-continuity.mjs';
 
 export const EMPLOYEE_INTAKE_ACTIONS=Object.freeze(['CONFIGURE_EMPLOYEE_INTAKE','ADMIT_EMPLOYEE_INTAKE','REJECT_EMPLOYEE_INTAKE']);
-export const EMPLOYEE_INTAKE_AUTHORIZATION_CODES=Object.freeze(['EMPLOYEE_INTAKE_DISABLED','EMPLOYEE_INTAKE_REVOKED','EMPLOYEE_INTAKE_EXPIRED','EMPLOYEE_INTAKE_INTEGRITY','EMPLOYEE_INTAKE_MESSAGE_OUT_OF_ORDER','EMPLOYEE_INTAKE_CONTEXT_REQUIRED']);
+export const EMPLOYEE_INTAKE_AUTHORIZATION_CODES=Object.freeze(['EMPLOYEE_INTAKE_DISABLED','EMPLOYEE_INTAKE_REVOKED','EMPLOYEE_INTAKE_EXPIRED','EMPLOYEE_INTAKE_RATE_LIMITED','EMPLOYEE_INTAKE_INTEGRITY','EMPLOYEE_INTAKE_MESSAGE_OUT_OF_ORDER','EMPLOYEE_INTAKE_CONTEXT_REQUIRED']);
+const intakeMessageLimit=40;
+const admittedWindowMs=60*60*1000;
 const fail=(code,status=409)=>{throw new WorkspaceError(code,status);};
 const eventId=value=>/^customer_webhook_[a-f0-9]{64}$/.test(value||'');
 const namespace='employeeIntake';
@@ -104,6 +106,21 @@ async function isCompanyKycReplyIntent(client,connection,message,environment){
  return true;
 }
 
+async function admittedPolicyContinuity(client,connection,anchor,state,sender){
+ const a=state?.admission;
+ if(state?.status!=='ADMITTED'||state.consent!==true||a?.version!==1||a.applicationId!==anchor.id||!workspaceId(a.workerId)||!workspaceId(a.projectId)||!workspaceId(a.actorId)||!/^participant_[a-f0-9]{64}$/.test(a.receiptId||'')||!/^site_[a-f0-9]{64}$/.test(a.personReceiptId||'')||!a.permissions||Object.keys(a.permissions).sort().join('|')!=='attendance|report'||typeof a.permissions.attendance!=='boolean'||typeof a.permissions.report!=='boolean')return false;
+ const found=(await client.query(`SELECT metadata FROM public."AuditLog" WHERE id=$1 AND "organizationId"=$2 AND "actorId"=$3 AND "entityType"='WebhookEvent' AND "entityId"=$4 AND action='participant.operation.recorded' FOR SHARE`,[a.receiptId,connection.organizationId,a.actorId,anchor.id])).rows;
+ const m=found[0]?.metadata;
+ if(found.length!==1||m?.version!==1||m.kind!=='ADMIT_EMPLOYEE_INTAKE'||m.projectId!==a.projectId||m.connectionId!==connection.id||m.applicationId!==anchor.id||m.workerId!==a.workerId||m.personReceiptId!==a.personReceiptId||m.permissionsGranted!==false||m.approvedPermissionsDigest!==durableDigest(a.permissions))return false;
+ const target=await companyConnectionForProject(client,connection.organizationId,a.projectId,false);
+ if(!target||target.id!==connection.id||target.company.mode!=='COMPANY')return false;
+ const project=(await client.query(`SELECT id FROM public."Project" WHERE id=$1 AND "organizationId"=$2 AND status='ACTIVE'`,[a.projectId,connection.organizationId])).rows;
+ if(project.length!==1)return false;
+ const workers=(await client.query(`SELECT id,"projectId",phone,active,metadata FROM public."Worker" WHERE id=$1 AND "projectId"=$2`,[a.workerId,a.projectId])).rows;
+ const worker=workers[0];
+ return workers.length===1&&worker.active===true&&worker.phone===sender&&durableDigest(worker.metadata?.employeeIntakeAdmission)===durableDigest(a);
+}
+
 // Limited signed intake authority: never a participant, Clerk actor or FIELD route.
 export async function resolveEmployeeIntakeAuthority(client,request,{environment=process.env,outbound=false}={}){
  if(!eventId(request?.eventId))fail('EMPLOYEE_INTAKE_INTEGRITY');
@@ -166,7 +183,7 @@ export async function resolveEmployeeIntakeAuthority(client,request,{environment
   if(state.sender!==sender||state.senderKey!==key)fail('EMPLOYEE_INTAKE_INTEGRITY');
   await writeState(client,anchor,connection,{...state,revision:state.revision+1,step:'CANCELLED',status:'CANCELLED',cancelReason:Date.parse(state.expiresAt)<=now.getTime()?'EXPIRED':'POLICY_CHANGED'},environment);anchor=event;state=null;
  }
- if(state&&(state.sender!==sender||state.senderKey!==key||state.policyDigest!==durableDigest(policy)))fail('EMPLOYEE_INTAKE_REVOKED');
+ if(state&&(state.sender!==sender||state.senderKey!==key||state.policyDigest!==durableDigest(policy)&&(Boolean(event.payload.employeeIntakeDispatch)||!await admittedPolicyContinuity(client,connection,anchor,state,sender))))fail('EMPLOYEE_INTAKE_REVOKED');
  const r={kind:'LIMITED_PARTICIPANT_INTAKE',member:{...issuer,organizationId:connection.organizationId},project,connection,event,anchor,payload:finalPayload,now,state,sender,key,policy,reactive};
  const dispatch=event.payload.employeeIntakeDispatch;
  if(dispatch){if(dispatch.version!==1||dispatch.payloadDigest!==request.payloadDigest||dispatch.policyDigest!==durableDigest(policy)||dispatch.applicationId!==anchor.id)fail('EMPLOYEE_INTAKE_INTEGRITY');r.recorded=unseal(connection,'employee-intake-dispatch',event.id,dispatch.encryptedResult,environment);if(r.recorded.kind!=='EMPLOYEE_INTAKE'||r.recorded.identityStatus!=='LIMITED_PARTICIPANT_INTAKE'||digest(r.recorded.reply)!==dispatch.replyDigest)fail('EMPLOYEE_INTAKE_INTEGRITY');}
@@ -175,7 +192,16 @@ export async function resolveEmployeeIntakeAuthority(client,request,{environment
  // confirmed-outbox time fence; consent and authority never use that fallback.
  if(state&&!r.recorded&&state.lastEventId!==event.id&&Number(message.timestamp)<state.lastMessageTimestamp)fail('EMPLOYEE_INTAKE_MESSAGE_OUT_OF_ORDER');
  if(state&&!['WAITING_RESPONSIBLE','ADMITTED','REJECTED','CANCELLED'].includes(state.status)&&Date.parse(state.expiresAt)<=now.getTime())fail('EMPLOYEE_INTAKE_EXPIRED');
- if(!r.recorded&&state?.messageCount>=40)fail('EMPLOYEE_INTAKE_EXPIRED');
+ if(!r.recorded&&state?.status==='ADMITTED'){
+  // Admission is durable. Bound new replies per sender on the locked application
+  // using database time. Previously admitted applications start with a fresh window.
+  const history=state.admittedReplyTimes===undefined?[]:state.admittedReplyTimes;
+  if(!Array.isArray(history)||history.length>intakeMessageLimit||!history.every(Number.isSafeInteger))fail('EMPLOYEE_INTAKE_INTEGRITY');
+  const time=now.getTime();
+  const recent=history.filter(stamp=>stamp>time-admittedWindowMs);
+  if(recent.length>=intakeMessageLimit)fail('EMPLOYEE_INTAKE_RATE_LIMITED',429);
+  r.admittedReplyTimes=[...recent,time];
+ }else if(!r.recorded&&state?.messageCount>=intakeMessageLimit)fail('EMPLOYEE_INTAKE_EXPIRED');
  if(outbound&&(!r.recorded||state?.lastEventId!==event.id))fail('EMPLOYEE_INTAKE_CONTEXT_REQUIRED');
  if(r.recorded?.reactiveOnboarding){const p=r.recorded.reactiveOnboarding,a=await reactiveOnboardingAuthority(client,r,reactive,{environment,proof:p.kind==='KYC_START'?p:null});if(!a||p.authorityDigest!==a.authorityDigest||p.eventId!==event.id||p.applicationId!==anchor.id||durableDigest(state.reactiveOnboarding)!==durableDigest(p)||Date.parse(p.expiresAt)<=a.now.getTime())fail('EMPLOYEE_INTAKE_CONTEXT_REQUIRED');}
  if(r.recorded?.reactiveKycStatus)await assertReactiveParticipantStatusResult(client,r,reactive,r.recorded,{environment});
@@ -313,6 +339,7 @@ export function createEmployeeIntakeBridge({connect,provider,environment=process
    catch(error){if(error?.code==='META_CUSTOMER_INBOX_LEASE_CHANGED')throw error;}
   }
   const state={...plan.state,applicationId:r.anchor.id,organizationId:r.connection.organizationId,connectionId:r.connection.id,sender:r.sender,senderKey:r.key,policyDigest:durableDigest(r.policy),revision:(r.state?.revision||0)+1,status:plan.state.step,lastEventId:r.event.id,lastMessageTimestamp:Number(r.payload.value.timestamp),messageCount:(r.state?.messageCount||0)+1,expiresAt:r.state?.expiresAt||new Date(r.now.getTime()+META_KYC_CONVERSATION_TTL_MS).toISOString(),createdAt:r.state?.createdAt||r.now.toISOString(),...(plan.state.consent===true?{submittedAt:r.state?.submittedAt||r.now.toISOString()}: {})};
+  if(r.admittedReplyTimes)state.admittedReplyTimes=r.admittedReplyTimes;
   await writeState(client,r.anchor,r.connection,state,environment);
   const result={kind:'EMPLOYEE_INTAKE',identityStatus:'LIMITED_PARTICIPANT_INTAKE',reviewState:'OBSERVED',businessApplied:false,replySent:false,reply:plan.reply,...(plan.reactiveOnboarding?{reactiveOnboarding:plan.reactiveOnboarding}:{}),...(plan.reactiveKycStatus?{reactiveKycStatus:plan.reactiveKycStatus}:{})};
   const dispatch={version:1,applicationId:r.anchor.id,payloadDigest:r.event.payload.payloadDigest,policyDigest:durableDigest(r.policy),replyDigest:digest(result.reply),encryptedResult:seal(r.connection,'employee-intake-dispatch',r.event.id,result,environment)};

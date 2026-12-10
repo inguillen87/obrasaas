@@ -6,6 +6,7 @@ import {
   readOwnCompanyPolicy,
   ownCompanyPolicySourceDigest,
   META_OWN_COMPANY_TTL_MS,
+  OWN_PILOT_RUNTIME_LIMIT,
 } from '../src/lib/meta-own-company-policy.mjs';
 import {OBRASAAS_META_CHANNEL} from '../src/lib/meta-channel-binding.mjs';
 import {normalizeCompanyPhone} from '../src/lib/company-onboarding-policy.mjs';
@@ -24,6 +25,7 @@ const options = {
   'phone-revision': {type: 'string'},
   hours: {type: 'string', default: '4'},
   'issued-at': {type: 'string'},
+  'local-system-token': {type: 'boolean'},
   help: {type: 'boolean', short: 'h'},
 };
 const fail = message => {
@@ -44,7 +46,7 @@ if (values.help) {
   --project-id <Project.id> --business-id <Business ID>
   --waba-id <WABA ID> --phone-number-id <Phone number ID>
   --phone <número E.164> --phone-revision <revisión declarada>
-  [--hours 4] [--issued-at <fecha ISO con zona horaria>]
+  [--local-system-token] [--hours 4] [--issued-at <fecha ISO con zona horaria>]
 
 Valida la política con el reloj actual. Una fecha futura o una ventana vencida
 se rechazan sin imprimir configuración. No lee ni guarda tokens.
@@ -99,6 +101,7 @@ const policy = {
   businessId: text('business-id'), wabaId: text('waba-id'),
   phoneNumberId: text('phone-number-id'), expectedPhoneE164,
   companyPhoneRevision: revision, issuedAt, expiresAt,
+  ...(values['local-system-token'] ? {localGrantUntil: OWN_PILOT_RUNTIME_LIMIT} : {}),
 };
 if (policy.wabaId === OBRASAAS_META_CHANNEL.wabaId || policy.phoneNumberId === OBRASAAS_META_CHANNEL.phoneNumberId) {
   fail('la WABA y el número deben ser los de la empresa, no los del número de prueba de ObraSaaS.');

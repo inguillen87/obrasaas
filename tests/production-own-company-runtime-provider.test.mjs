@@ -9,9 +9,10 @@ import {ownCompanyFixture} from './fixtures/own-company-meta.mjs';
 
 const operation='11111111-1111-4111-8111-111111111111',mediaId='270000001';
 const reply=f=>({token:f.token,phoneNumberId:f.policy.phoneNumberId,to:'5491100001111',replyTo:'wamid.syntheticincoming12345',correlationId:'customer_outbound_'+'b'.repeat(64),message:{type:'text',body:'Synthetic canonical runtime reply'}});
-async function fixture({dataAccessHours=null,omittedTargets=false}={}){
- const f=ownCompanyFixture({time:Date.parse('2026-10-09T12:00:00.000Z')});
+async function fixture({dataAccessHours=null,omittedTargets=false,localWindow=false,debugPatch={}}={}){
+ const f=ownCompanyFixture({time:Date.parse(localWindow?'2026-12-10T12:00:00.000Z':'2026-10-09T12:00:00.000Z'),patch:localWindow?{localGrantUntil:'2026-12-18T02:59:00.000Z'}:{}});
  f.token=f.environment.META_OWN_COMPANY_ACCESS_TOKEN;f.debug.expires_at=(f.time+48*3600000)/1000;f.debug.data_access_expires_at=dataAccessHours===null?0:(f.time+dataAccessHours*3600000)/1000;
+ Object.assign(f.debug,debugPatch);
  if(omittedTargets)for(const grant of f.debug.granular_scopes)delete grant.target_ids;
  const bytes=Buffer.from('synthetic bounded own-company media'),sha256=createHash('sha256').update(bytes).digest('hex');
  f.media={bytes,sha256,afterMetadata:null,afterAttachment:null,afterChunk:null};
@@ -262,4 +263,46 @@ test('expired transport rechecks the final send boundary and never retries an un
  await assert.rejects(scoped.sendReply({...reply(f),beforeExternal:async()=>{f.canonical.connection.enabled=false;}}),{code:'META_OWN_COMPANY_UNAVAILABLE'});assert.equal(f.calls.length,0);
  f.canonical.connection.enabled=true;f.state.failPost=f.policy.phoneNumberId+'/messages';
  await assert.rejects(scoped.sendReply(reply(f)),{code:'META_CUSTOMER_PROVIDER_UNCONFIRMED'});assert.equal(f.calls.filter(call=>call.method==='POST').length,1);assert.deepEqual(f.connection,before);
+});
+
+test('SYSTEM_USER with numeric zero requires reviewed local window and fresh authority',async()=>{
+ const f=await fixture({localWindow:true,debugPatch:{expires_at:0}});
+ const grant=f.connection.metadata.ownCompanyRuntime;
+ assert.equal(grant.tokenExpiresAt,null);
+ assert.equal(grant.validUntil,f.policy.localGrantUntil);
+ assert.equal(f.inspection.expiresAt,grant.validUntil);
+ f.afterAdministrativeExpiry();
+ await f.runtime();
+ f.debug.user_id='240000002';
+ await assert.rejects(f.runtime);
+ f.debug.user_id=grant.systemUserId;
+ f.time=Date.parse(grant.validUntil);
+ await assert.rejects(f.capability);
+});
+test('local token policy rejects malformed expiry, short data access and user tokens',async()=>{
+ await assert.rejects(()=>fixture({debugPatch:{expires_at:0}}));
+ for(const patch of [{expires_at:'0'},{expires_at:null},{expires_at:undefined},{expires_at:-1},
+  {expires_at:0,type:'USER'},{expires_at:0,data_access_expires_at:1}]){
+  await assert.rejects(()=>fixture({localWindow:true,debugPatch:patch}));
+ }
+});
+
+test('data access can end the local grant before the signed pilot deadline',async()=>{
+ const f=await fixture({localWindow:true,debugPatch:{expires_at:0},dataAccessHours:8});
+ const grant=f.connection.metadata.ownCompanyRuntime;
+ assert.equal(grant.validUntil,grant.dataAccessExpiresAt);
+ assert.equal(f.inspection.expiresAt,grant.validUntil);
+ f.time=Date.parse(grant.validUntil);
+ await assert.rejects(f.capability);
+});
+
+test('the reviewed pilot authority cannot be extended by changing configuration or the stored receipt',async()=>{
+ const f=await fixture({localWindow:true,debugPatch:{expires_at:0}});
+ for(const until of ['2026-12-18T02:59:00.001Z',f.policy.expiresAt,null]){
+  const altered={...f.policy,localGrantUntil:until};
+  const env={...f.environment,OBRASAAS_META_OWN_COMPANY_POLICY:JSON.stringify(altered),OBRASAAS_META_OWN_COMPANY_POLICY_REVIEW_SHA256:digest(altered)};
+  assert.throws(()=>createOwnCompanyCapability(f.context,env,f.time));
+ }
+ f.canonical.connection.metadata.ownCompanyRuntime.localGrantUntil=f.policy.expiresAt;
+ await assert.rejects(f.capability);
 });

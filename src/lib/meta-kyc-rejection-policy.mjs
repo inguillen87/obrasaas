@@ -16,7 +16,8 @@ export function metaKycRejectionAuthorityDigest(value){if(!authorities.has(value
 export async function inspectMetaKycRejectionSource(client,context,{environment=process.env,replyWindow=true}={}){
  if(!/^customer_webhook_[a-f0-9]{64}$/.test(context?.eventId||'')||!workspaceId(context.projectId)||!workspaceId(context.channelId)||!operationId(context.leaseToken)||!/^[a-f0-9]{64}$/.test(context.payloadDigest||''))fail();
  const initial=(await client.query(`SELECT id,"projectId",provider,"eventType",status::text AS status,payload,"leaseToken","leaseExpiresAt"::timestamptz AS "leaseExpiresAt" FROM public."WebhookEvent" WHERE id=$1 AND "projectId"=$2`,[context.eventId,context.projectId])).rows;
- if(initial.length!==1||initial[0].provider!=='meta-customer-v1'||initial[0].eventType!=='message'||initial[0].payload?.channelId!==context.channelId||initial[0].payload?.payloadDigest!==context.payloadDigest)fail();
+ if(initial.length!==1||initial[0].provider!=='meta-customer-v1'||initial[0].payload?.channelId!==context.channelId||initial[0].payload?.payloadDigest!==context.payloadDigest)fail();
+ if(initial[0].eventType!=='message')return null;
  const discovered=(await client.query(`SELECT c.*,p."organizationId" FROM public."WhatsAppConnection" c JOIN public."Project" p ON p.id=c."projectId" WHERE c.id=$1 AND c."projectId"=$2 AND p.status='ACTIVE'`,[context.channelId,context.projectId])).rows;
  if(discovered.length!==1)fail();const raw=discovered[0];
  if(raw.metadata?.developmentPilot||raw.whatsappBusinessId===OBRASAAS_META_CHANNEL.wabaId||raw.phoneNumberId===OBRASAAS_META_CHANNEL.phoneNumberId||raw.metadata?.credentialFormat!=='tenant-aad-v2'||raw.metadata.credentialOrganizationId!==raw.organizationId)fail();

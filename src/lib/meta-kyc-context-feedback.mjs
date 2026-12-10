@@ -27,9 +27,11 @@ export function createMetaKycContextFeedback({connect,provider,environment=proce
   const {feedbackSourceEventId,feedbackSourceProjectId,feedbackSourceProvider,feedbackSourceStatus,feedbackSourcePayload,feedbackSourceLeaseToken,feedbackSourceLeaseExpiresAt,feedbackSourceNow,...connection}=rows[0];
   const event={id:feedbackSourceEventId,projectId:feedbackSourceProjectId,provider:feedbackSourceProvider,status:feedbackSourceStatus,payload:feedbackSourcePayload,leaseToken:feedbackSourceLeaseToken,leaseExpiresAt:feedbackSourceLeaseExpiresAt};
   if(event.provider!=='meta-customer-v1'||event.payload?.channelId!==context.channelId||event.payload.payloadDigest!==context.payloadDigest)fail();
-  if(connection.metadata?.developmentPilot||connection.whatsappBusinessId===OBRASAAS_META_CHANNEL.wabaId||connection.phoneNumberId===OBRASAAS_META_CHANNEL.phoneNumberId||connection.metadata?.credentialFormat!=='tenant-aad-v2'||connection.metadata.credentialOrganizationId!==connection.organizationId)fail();
+  if(connection.whatsappBusinessId===OBRASAAS_META_CHANNEL.wabaId||connection.phoneNumberId===OBRASAAS_META_CHANNEL.phoneNumberId||connection.metadata?.credentialFormat!=='tenant-aad-v2'||connection.metadata.credentialOrganizationId!==connection.organizationId)fail();
   const payload=decodeSignedCustomerEvent(event,connection,environment),now=feedbackSourceNow;
-  if(payload.type!=='message'||!(now instanceof Date)||!Number.isFinite(now.getTime())||event.status!=='PENDING'||event.leaseToken!==context.leaseToken||!Number.isFinite(Date.parse(event.leaseExpiresAt))||Date.parse(event.leaseExpiresAt)<=now.getTime())fail();
+  if(!(now instanceof Date)||!Number.isFinite(now.getTime())||event.status!=='PENDING'||event.leaseToken!==context.leaseToken||!Number.isFinite(Date.parse(event.leaseExpiresAt))||Date.parse(event.leaseExpiresAt)<=now.getTime())fail();
+  if(payload.type!=='message')return null;
+  if(connection.metadata?.developmentPilot)fail();
   return {connection,event,payload,now};
  }
  async function recorded(client,r){
@@ -56,7 +58,7 @@ export function createMetaKycContextFeedback({connect,provider,environment=proce
   async feedback(context,{recoverOnly=false,code=null,staleOnly=false}={}){
    if(!recoverOnly&&code!==null&&!['META_KYC_CHALLENGE_EXPIRED','META_KYC_COMPANY_CONTEXT_REQUIRED','META_KYC_MESSAGE_OUT_OF_ORDER','META_KYC_CHALLENGE_REJECTED','META_KYC_CURRENT_IMAGE_REJECTED','META_KYC_CURRENT_IMAGE_ORDER'].includes(code))return null;
    return within(async client=>{
-    if(recoverOnly){const observed=await source(client,context),previous=await recorded(client,observed);if(!previous)return null;
+    if(recoverOnly){const observed=await source(client,context);if(!observed)return null;const previous=await recorded(client,observed);if(!previous)return null;
      try{const current=await inspect(client,context);assertCustomerReplyWindow(current.r.payload,current.r.now.getTime());return previous.value;}catch(error){if(!(error instanceof WorkspaceError))throw error;return observation(client,observed,previous);}
     }
     let r;try{r=await resolve(client,context);}catch(error){if(error instanceof WorkspaceError)return null;throw error;}
