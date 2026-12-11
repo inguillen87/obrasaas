@@ -14,3 +14,8 @@
 .billing{margin-top:.45rem;padding-top:.45rem}
 .help{margin-top:.65rem}
 @media(max-width:1099px){.navigation{padding:.65rem .85rem}.mobilePicker select{background:#112336;border-color:#3a5570}}
+
+/* Configuración agrupada: tres bloques con nombre en lugar de catorce enlaces seguidos. */
+.group{display:grid;gap:.1rem}
+.group+.group{margin-top:.35rem;padding-top:.35rem;border-top:1px solid #1f3346}
+.groupLabel{margin:.35rem 0 .1rem;padding:0 .7rem;font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8fa8be}
