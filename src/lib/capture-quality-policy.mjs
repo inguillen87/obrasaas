@@ -2,7 +2,7 @@
 export const CAPTURE_QUALITY_NOTICE='Antes de guardar la presentación comprobamos la calidad y el encuadre de las imágenes. Si una foto necesita corrección, te indicamos qué repetir. Si el control no está disponible, conservá las imágenes y reintentá más tarde. Estos controles no aprueban tu identidad ni comprueban que el documento sea auténtico.';
 const kinds=Object.freeze({DOCUMENT_FRONT:'el frente del documento',DOCUMENT_BACK:'el dorso del documento',SELFIE:'la selfie'});
 const messages=Object.freeze({
- DOCUMENT_FRAME_UNCONFIRMED:'No pudimos distinguir el documento completo. Apoyalo sobre un fondo que contraste y fotografiá sus cuatro bordes.',
+ DOCUMENT_FRAME_UNCONFIRMED:'No pudimos distinguir el documento completo. Sacá una foto nueva con la cámara, con el documento apoyado sobre un fondo que contraste y sus cuatro bordes a la vista. Un escaneo o una imagen recortada al borde del documento no sirve.',
  DOCUMENT_OUT_OF_FRAME:'Parte del documento quedó fuera de la foto. Incluí los cuatro bordes.',
  DOCUMENT_TOO_SMALL:'El documento se ve demasiado pequeño. Acercá la cámara sin recortar sus bordes.',
  DOCUMENT_PORTRAIT_UNCONFIRMED:'No pudimos distinguir con claridad la foto del rostro en el frente del documento. Usá el lado que tiene tu foto, acercá la cámara sin cortar los bordes y evitá reflejos.',

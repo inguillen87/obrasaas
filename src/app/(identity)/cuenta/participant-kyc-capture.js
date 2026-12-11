@@ -51,6 +51,7 @@ export function ParticipantKycCapture({active=true,step,onStep,captureRetakes={}
    <p className={styles.note}>Las fotografías siguen en esta pantalla. No hace falta volver a cargarlas todas.</p>
   </div>}
   <div hidden={step!==0}>
+   {!value.front&&renderSelfie.phoneInvite?.({active:active&&step===0,locked,projectId})}
    <KycPhotoPreparation key={'front:'+(captureRetakes.front||0)} kind="front" active={active&&step===0} disabled={locked} onChange={(file,options)=>onFile('front',file,options)}/>
    <details className={styles.privacy}><summary>Cómo se tratan mis imágenes</summary><p>{notices.privacyNotice.text}</p><a href="/privacidad" target="_blank" rel="noopener noreferrer">Política de privacidad ↗</a></details>
    <div className={styles.actions}><button type="button" className={styles.primaryStep} disabled={locked||!value.front} onClick={()=>onStep(retake?.readyForReview?2:1)}>{retake?.readyForReview?'Revisar presentación':'Continuar al dorso'}</button></div>
