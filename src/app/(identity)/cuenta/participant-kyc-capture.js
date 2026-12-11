@@ -69,7 +69,7 @@ export function ParticipantKycCapture({active=true,step,onStep,captureRetakes={}
   <div hidden={step!==2}>
    <div className={styles.stepTopBar}>
     <button type="button" disabled={locked} onClick={()=>onStep(1)}>Volver al dorso</button>
-    {!value.selfie&&<p className={styles.stepHint}><strong>Falta tu selfie.</strong> Elegí usar el celular con QR o abrí la cámara local.</p>}
+    {!value.selfie&&<p className={styles.stepHint}><strong>Falta tu selfie.</strong> Es el último paso antes de enviar.</p>}
    </div>
    {renderSelfie({
     captureKey:value.workerId+':'+(captureRetakes.selfie||0),active:active&&step===2,locked,

@@ -96,3 +96,7 @@
  .form .sourceReference{font-size:.7rem;color:#5a6f8a}
  .form textarea{min-height:84px}
 }
+
+/* Teléfonos: el formulario de presentación usa menos margen para que la cámara y el envío
+   queden más arriba. */
+@media (max-width:760px){.form{gap:10px;padding:14px 12px}.form>p{margin:0}}

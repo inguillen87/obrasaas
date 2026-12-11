@@ -200,7 +200,7 @@ export function DesktopSelfieHandoff({active,locked,projectId,workerId,scope,get
   </section>;
  }
  return <>
-  {!selfie&&<section className={styles.qrInviteCard} aria-label="Pasar la selfie al celular con QR">
+  {!selfie&&<section className={styles.qrInviteCard} aria-label="Pasar la selfie al celular con QR" data-selfie-qr-invite>
    <div className={styles.qrInviteCopy}>
     <span className={styles.qrEyebrow}>RECOMENDADO EN COMPUTADORA</span>
     <strong>¿Preferís usar la cámara del celular?</strong>
