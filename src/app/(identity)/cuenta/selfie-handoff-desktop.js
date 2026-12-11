@@ -23,9 +23,11 @@ function formatRemaining(ms){
 function PhoneCaptureInvite({active,locked,projectId}){
  const [wide,setWide]=useState(false),[qr,setQr]=useState(''),[failed,setFailed]=useState(false);
  useEffect(()=>{
-  const query=window.matchMedia('(pointer:fine) and (min-width:900px)'),update=()=>setWide(query.matches);
-  update();query.addEventListener('change',update);
-  return()=>query.removeEventListener('change',update);
+  // A wide screen whose main pointer is not a finger. Some desktop browsers report
+  // no pointer at all, so the rule excludes touch instead of requiring a mouse.
+  const width=window.matchMedia('(min-width:900px)'),touch=window.matchMedia('(pointer:coarse)'),update=()=>setWide(width.matches&&!touch.matches);
+  update();width.addEventListener('change',update);touch.addEventListener('change',update);
+  return()=>{width.removeEventListener('change',update);touch.removeEventListener('change',update);};
  },[]);
  if(!wide||!active||typeof projectId!=='string'||!projectId)return null;
  async function show(){
