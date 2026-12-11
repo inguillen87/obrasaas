@@ -66,3 +66,11 @@
 /* La revisión no altera la grilla de la ficha fuera del teléfono. */
 .review{display:contents}
 .retake{display:none}
+/* Resultado de la presentación: se lee antes que cualquier detalle. */
+.identityStatus{margin:10px 0 4px;padding:14px 16px;border-radius:12px;border:1px solid #c9d8ee;border-left-width:5px;background:#f1f6fe;color:#14294a}
+.identityStatus strong{display:block;font-size:1.02rem;line-height:1.3}
+.identityStatus p{margin:6px 0 0;font-size:.92rem;line-height:1.5}
+.identityStatus[data-tone=wait]{border-color:#e3c27a;background:#fff8e8;color:#4d3608}
+.identityStatus[data-tone=ok]{border-color:#8fcfae;background:#ebf8f1;color:#124a30}
+.identityStatus[data-tone=fix]{border-color:#e8a98f;background:#fff1ea;color:#6a2a10}
+.profileDetail{display:grid;gap:12px;padding-bottom:6px}
