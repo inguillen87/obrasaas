@@ -74,3 +74,25 @@
 .identityStatus[data-tone=ok]{border-color:#8fcfae;background:#ebf8f1;color:#124a30}
 .identityStatus[data-tone=fix]{border-color:#e8a98f;background:#fff1ea;color:#6a2a10}
 .profileDetail{display:grid;gap:12px;padding-bottom:6px}
+/* Revisión de identidad: las imágenes juntas y a una altura que entra en pantalla;
+   el seguimiento de WhatsApp queda debajo de la decisión, que es lo que importa. */
+.viewAll{width:100%;margin-top:14px;background:#173f73!important;border-color:#173f73!important;color:#fff!important}
+.evidenceGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}
+.evidenceGrid>.evidence{margin-top:14px;min-width:0}
+.evidenceGrid .evidence img{width:100%;max-height:340px}
+.evidenceGrid .evidence button{width:100%}
+.card[data-kyc-status=PENDING_REVIEW]{display:flex;flex-direction:column}
+.card[data-kyc-status=PENDING_REVIEW]>.chatStatus{order:8}
+.card[data-kyc-status=PENDING_REVIEW]>.options{order:9}
+.reasonChips{display:grid;gap:8px}
+.reasonChips p{margin:0;font-size:.85rem;font-weight:400;color:#425873}
+.reasonChips button{width:100%;text-align:left;font-weight:500;background:#f6f9fd}
+.reasonChips button[aria-pressed=true]{background:#e3f0ff;border-color:#246ade;color:#0f2c57}
+@media (max-width:760px){
+ .evidenceGrid{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-6px;padding:0 6px 8px;overscroll-behavior-x:contain}
+ .evidenceGrid>.evidence{flex:0 0 84%;scroll-snap-align:center}
+ .evidenceGrid[data-evidence-count="1"]>.evidence{flex-basis:100%}
+ .evidenceGrid .evidence img{max-height:46vh}
+ .form .sourceReference{font-size:.7rem;color:#5a6f8a}
+ .form textarea{min-height:84px}
+}
