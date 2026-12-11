@@ -17,6 +17,53 @@ function formatRemaining(ms){
  return String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0');
 }
 
+// Camino recomendado en computadora: toda la presentación en el celular, con la
+// cámara del teléfono y fotos del momento. El enlace no lleva claves ni datos
+// personales: abre la sección de identidad y el ingreso habitual hace el resto.
+function PhoneCaptureInvite({active,locked,projectId}){
+ const [wide,setWide]=useState(false),[qr,setQr]=useState(''),[failed,setFailed]=useState(false);
+ useEffect(()=>{
+  // A wide screen whose main pointer is not a finger. Some desktop browsers report
+  // no pointer at all, so the rule excludes touch instead of requiring a mouse.
+  const width=window.matchMedia('(min-width:900px)'),touch=window.matchMedia('(pointer:coarse)'),update=()=>setWide(width.matches&&!touch.matches);
+  update();width.addEventListener('change',update);touch.addEventListener('change',update);
+  return()=>{width.removeEventListener('change',update);touch.removeEventListener('change',update);};
+ },[]);
+ if(!wide||!active||typeof projectId!=='string'||!projectId)return null;
+ async function show(){
+  setFailed(false);
+  try{setQr(await QRCode.toDataURL(location.origin+'/cuenta?seccion=identidad&obra='+encodeURIComponent(projectId)+'#participant-title',{errorCorrectionLevel:'M',margin:4,width:320}));}
+  catch{setFailed(true);}
+ }
+ if(!qr)return <section className={styles.qrInviteCard} aria-label="Hacer toda la presentación desde el celular" data-phone-capture-invite>
+  <div className={styles.qrInviteCopy}>
+   <span className={styles.qrEyebrow}>RECOMENDADO · FOTOS DEL MOMENTO</span>
+   <strong>Hacé toda la presentación desde el celular</strong>
+   <p>Frente, dorso y selfie con la cámara del teléfono. Evita los rechazos de imágenes escaneadas, recortadas o editadas.</p>
+   {failed&&<p role="alert">No pudimos generar el código. Abrí obrasaas.com en el celular, ingresá con tu cuenta y entrá a «Equipo e identidad».</p>}
+  </div>
+  <button type="button" className={styles.qrPrimaryButton} disabled={locked} onClick={show}>Continuar en el celular</button>
+ </section>;
+ return <section className={styles.qrCard} aria-label="Presentación completa en el celular" data-phone-capture-invite="open">
+  <div className={styles.qrCardHeader}><div><span className={styles.qrEyebrow}>CÁMARA DEL CELULAR · FOTOS DEL MOMENTO</span><strong>Escaneá el código con tu celular</strong></div></div>
+  <div className={styles.qrLayout}>
+   <div className={styles.qrStage}>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={qr} width="320" height="320" alt="Código QR para abrir tu identidad en el celular" className={styles.qrImage}/>
+   </div>
+   <div className={styles.qrGuide}>
+    <ol className={styles.qrSteps}>
+     <li><span>1</span><p>Apuntá la cámara del celular al código e ingresá con tu misma cuenta.</p></li>
+     <li><span>2</span><p>Tocá «Presentar mi identidad» y sacá frente, dorso y selfie con la cámara del teléfono.</p></li>
+     <li><span>3</span><p>Al enviar desde el celular, volvé acá, elegí «Cancelar» y después «Consultar participantes» para ver la presentación.</p></li>
+    </ol>
+    <div className={styles.qrCardActions}><button type="button" disabled={locked} onClick={()=>setQr('')}>Seguir en esta computadora</button></div>
+   </div>
+  </div>
+ </section>;
+}
+renderDesktopSelfie.phoneInvite=props=><PhoneCaptureInvite {...props}/>;
+
 export function SelfieHandoffProvider({children}){
  return <SelfieHandoffContext.Provider value={renderDesktopSelfie}>{children}</SelfieHandoffContext.Provider>;
 }

@@ -6,7 +6,7 @@ import {canonicalParticipantKycReviewedSourceHash} from '../scripts/fixtures/can
 
 const pins=[
  {path:'scripts/lib/synthetic-capture-quality.mjs',bytes:658,sha256:'ca3114f1c6ffd88d321b1251ef1c502765b4ccb2c0be54915f0ee83e0668e420',gitOid:'f99ed76a76f732512270d1781ee8a16241064f95'},
- {path:'src/lib/capture-quality-policy.mjs',bytes:3418,sha256:'bd35af59f0ae4331255a2ff6b7636e1b29e035688baf4aa2f1c9acff1972cc39',gitOid:'7b2180f1e64bc3ae75e3d023d39e3561f60d7f52'}
+ {path:'src/lib/capture-quality-policy.mjs',bytes:3538,sha256:'530b002e7ca29a27c91b009f78d9c27fcbb103389c1b3dcc3e7f36efd9d7722f',gitOid:'9a2f7d9950ed822964ab64301707406ef877d264'}
 ];
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const lfSource=pin=>{

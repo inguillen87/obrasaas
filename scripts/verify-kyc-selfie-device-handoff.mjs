@@ -40,6 +40,7 @@ async function writeApp(dir,db){
  const membership={organization};
  export const useAuth=()=>({isLoaded:true,isSignedIn:true,userId:${JSON.stringify(db.mobile.userId)},sessionId:${JSON.stringify(db.mobile.sessionId)},orgId:organization.id,getToken});
  export const useOrganizationList=()=>({isLoaded:true,userMemberships:{data:[membership],hasNextPage:false}});
+ export const useClerk=()=>({openSignIn(){throw new Error('The synthetic session is already signed in');}});
  `);
  await writeFile(path.join(dir,'next.config.mjs'),`export default {devIndicators:false,turbopack:{root:${JSON.stringify(root)}},webpack(config){config.resolve.alias['@clerk/nextjs$']=${JSON.stringify(clerk)};return config;}};`);
  await writeFile(path.join(app,'layout.js'),`export default function Layout({children}){return <html lang="es"><body>{children}</body></html>}`);
@@ -142,6 +143,18 @@ async function prove({db,dir}){
   await pc.setViewport({width:1280,height:900});await phone.setViewport({width:390,height:844,isMobile:true});
   await pc.goto(origin,{waitUntil:'domcontentloaded',timeout:120000});
   await click(pc,'Presentar mi identidad');
+  // The whole-presentation phone invite is a plain deep link: no key, token or person.
+  await click(pc,'Continuar en el celular');
+  const invite=await pc.waitForSelector('[data-phone-capture-invite="open"] img',{visible:true});
+  const invitePng=await invite.evaluate(image=>image.src.split(',')[1]);
+  const inviteRaw=await sharp(Buffer.from(invitePng,'base64')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  const inviteScan=jsQR(Uint8ClampedArray.from(inviteRaw.data),inviteRaw.info.width,inviteRaw.info.height);
+  assert.ok(inviteScan,'The whole-presentation QR must be decodable');
+  const inviteAddress=new URL(inviteScan.data);
+  assert.equal(inviteAddress.origin,origin);assert.equal(inviteAddress.pathname,'/cuenta');assert.equal(inviteAddress.hash,'#participant-title');
+  assert.deepEqual([...inviteAddress.searchParams],[['seccion','identidad'],['obra',db.context.projectId]]);
+  await click(pc,'Seguir en esta computadora');
+  await pc.waitForSelector('[data-phone-capture-invite]:not([data-phone-capture-invite="open"])',{visible:true});
   const front=await documentSide(pc,dir,'Frente del documento','navy');
   await click(pc,'Continuar al dorso');
   await pc.click('[data-kyc-capture-step="2"] label input[type=checkbox]:not(fieldset input)');

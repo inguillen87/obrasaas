@@ -1,6 +1,6 @@
 'use client';
 import {useCallback,useState} from 'react';
-import {ClerkProvider,useAuth,useOrganizationList} from '@clerk/nextjs';
+import {ClerkProvider,useAuth,useClerk,useOrganizationList} from '@clerk/nextjs';
 import {esES} from '@clerk/localizations';
 import {MobileSelfieCapture} from './mobile-selfie-capture';
 
@@ -12,14 +12,15 @@ export default function MobileIdentity({handoff,publishableKey,onComplete}){
 }
 
 function Account({handoff,refresh,onComplete}){
- const {isLoaded,isSignedIn,userId,orgId,sessionId,getToken}=useAuth();
+ const {isLoaded,isSignedIn,userId,orgId,sessionId,getToken}=useAuth(),clerk=useClerk();
  const {isLoaded:organizationsReady,userMemberships,setActive}=useOrganizationList({userMemberships:{infinite:true,pageSize:100}});
  const token=useCallback(()=>getToken({skipCache:true}),[getToken]);
  const [switching,setSwitching]=useState(false),[error,setError]=useState('');
  if(!isLoaded)return <p role="status">Comprobando tu sesión…</p>;
  if(!isSignedIn)return <>
-  <p>Ingresá con la misma cuenta que usaste en la computadora. Luego volvé a esta pestaña.</p>
-  <a href="/sign-in" target="_blank" rel="noopener noreferrer">Ingresar a ObraSaaS</a>
+  <p>Ingresá con la misma cuenta que usaste en la computadora. El ingreso se abre en esta misma pantalla para no perder el código.</p>
+  <button type="button" onClick={()=>{const here=window.location.pathname;clerk.openSignIn({forceRedirectUrl:here,signUpForceRedirectUrl:here});}}>Ingresar a ObraSaaS</button>
+  <p>Si ingresás con Google u otra cuenta externa, la página se recarga: al terminar, volvé a escanear el código de la computadora.</p>
   <button type="button" onClick={refresh}>Ya ingresé, continuar</button>
  </>;
  async function select(event){
