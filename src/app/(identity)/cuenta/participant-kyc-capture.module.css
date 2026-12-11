@@ -71,3 +71,15 @@
 @media(max-width:640px){.qrLayout{grid-template-columns:1fr}.qrStage{justify-self:center;width:min(100%,220px)}.qrPrimaryButton{width:100%}}
 @media(max-width:540px){.steps{gap:.3rem}.steps li{flex-direction:column;align-items:flex-start;font-size:.7rem;gap:.3rem}.actions>button,.stepTopBar>button{width:100%}}
 @media(prefers-reduced-motion:reduce){.qrPulse{animation:none}}
+
+/* Teléfonos: cuando el paso ya se puede continuar, el botón queda a la vista al pie
+   de la pantalla en lugar de al final de la página. */
+@media (max-width:760px){
+ .actions:has(>.primaryStep:not(:disabled)){position:sticky;bottom:0;z-index:5;margin:.6rem -12px 0;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px);background:#fffffff2;border-top:1px solid #d7dee8;box-shadow:0 -8px 18px #0f20330f}
+ .actions:has(>.primaryStep:not(:disabled))>.primaryStep{min-height:54px;font-size:1.02rem}
+ .steps strong{font-size:.72rem;line-height:1.2}
+}
+/* El paso siguiente es la acción principal: se distingue del resto en cualquier pantalla. */
+.capture .actions>.primaryStep:not(:disabled){background:#173f73;border-color:#173f73;color:#fff}
+.capture .actions>.primaryStep:hover:not(:disabled){background:#1f5293;border-color:#1f5293}
+@media (max-width:760px){.actions:has(>.primaryStep:not(:disabled))>button{width:auto;flex:1 1 0}.actions:has(>.primaryStep:not(:disabled))>.primaryStep{flex:2 1 0}}

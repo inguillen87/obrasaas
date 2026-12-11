@@ -190,7 +190,16 @@ def _capture_pixels(gray):
         reasons.append("IMAGE_TOO_BRIGHT")
     if spread < 7:
         reasons.append("IMAGE_LOW_CONTRAST")
-    if float(cv2.Laplacian(gray, cv2.CV_64F).var()) < 12:
+    # Laplacian variance falls as resolution grows for the same optical focus.
+    # Measure detail at the 640 px sampling scale of the on-device live guide so
+    # a frame the guide accepted is not rejected only for being larger.
+    detail = gray
+    longest = max(gray.shape[:2])
+    if longest > 640:
+        scale = 640.0 / longest
+        detail = cv2.resize(gray, (max(3, round(gray.shape[1] * scale)), max(3, round(gray.shape[0] * scale))),
+                            interpolation=cv2.INTER_AREA)
+    if float(cv2.Laplacian(detail, cv2.CV_64F).var()) < 12:
         reasons.append("IMAGE_BLURRED")
     return reasons
 

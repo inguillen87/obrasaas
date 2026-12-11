@@ -98,6 +98,24 @@ class CaptureQualityTest(unittest.TestCase):
                 self.assertIn(reason, result["reasonCodes"])
             loader.assert_not_called()
 
+    def test_detail_is_measured_at_the_live_guide_scale_not_at_native_resolution(self):
+        # The same synthetic card as a phone would send it: 3x larger, with the
+        # mild softness of a video frame. Native-resolution variance is below the
+        # floor although the card is as legible as the 800 px original.
+        large = synthetic_card().resize((2400, 1800), Image.LANCZOS).filter(ImageFilter.GaussianBlur(2.2))
+        import cv2
+        native = cv2.Laplacian(np.asarray(large.convert("L")), cv2.CV_64F).var()
+        self.assertLess(native, 12)
+        with patch("api._biometric_core.load_quality_detector") as loader, patch("api._biometric_core.load_models") as paired:
+            request = payload(large, "DOCUMENT_BACK")
+            self.assert_result(evaluate_capture_quality(request), request, "QUALITY_PASS")
+            # Real defocus still fails at the guide scale.
+            request = payload(synthetic_card().resize((2400, 1800), Image.LANCZOS).filter(ImageFilter.GaussianBlur(40)), "DOCUMENT_BACK")
+            result = evaluate_capture_quality(request)
+            self.assertNotEqual(result["state"], "QUALITY_PASS")
+            loader.assert_not_called()
+            paired.assert_not_called()
+
     def test_undecodable_and_tiny_images_cannot_pass(self):
         request = payload(Image.new("RGB", (120, 100), "gray"))
         result = evaluate_capture_quality(request)
