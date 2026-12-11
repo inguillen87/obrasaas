@@ -1,6 +1,6 @@
 # Presentación de identidad desde el teléfono
 
-El participante abre **Equipo e identidad** de su obra. Para el frente puede usar la cámara trasera o elegir un archivo. En el segundo paso, **Agregar foto del dorso** permite incluir el reverso con su aviso y consentimiento. Para la selfie usa la cámara frontal o la webcam y confirma con **Usar fotografía revisada**. Si empieza en la computadora, **Tomar la selfie en otro dispositivo** le permite usar el celular y terminar en la pestaña donde ya cargó el documento. Otro responsable autorizado de la empresa revisa las imágenes presentadas y registra su decisión.
+El participante abre **Equipo e identidad** de su obra. Para el frente puede usar la cámara trasera o elegir un archivo. En el segundo paso, **Agregar foto del dorso** permite incluir el reverso con su aviso y consentimiento. Para la selfie usa la cámara frontal o la webcam y confirma con **Usar fotografía revisada**. Si empieza en la computadora, **Usar el celular con QR** le permite usar el celular y terminar en la pestaña donde ya cargó el documento. Otro responsable autorizado de la empresa revisa las imágenes presentadas y registra su decisión.
 
 La lectura asistida y la comparación facial privada son opcionales y requieren autorizaciones independientes. Presentar imágenes no ejecuta esos análisis ni aprueba la identidad. Las señales obtenidas no acreditan prueba de vida, autenticidad documental ni identidad civil. El dorso no se envía a OpenAI ni se usa para comparación facial.
 

@@ -55,7 +55,7 @@ try{
   }
    if(route==='/manual'&&agent===agents[0]){
      const guide=await page.$eval('#equipo',section=>section.innerText);
-     for(const action of ['Consultar identidad','Agregar foto del dorso','Usar fotografía revisada','Tomar la selfie en otro dispositivo','Comprobar el mismo intento'])assert.ok(guide.includes(action),'Missing identity guidance: '+action);
+     for(const action of ['Consultar identidad','Agregar foto del dorso','Usar fotografía revisada','Usar el celular con QR','Comprobar el mismo intento'])assert.ok(guide.includes(action),'Missing identity guidance: '+action);
      checks.push({route,privateIdentityJourney:true});
    }
    if(route==='/'||legalPaths.includes(route))for(const path of legalPaths)assert.ok(parsed.footerLinks.includes(path),'Missing legal footer link: '+route+' → '+path);
