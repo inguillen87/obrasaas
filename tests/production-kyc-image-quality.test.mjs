@@ -99,17 +99,31 @@ test('missing model gives manual framing guidance while document previews do not
  const selfie=monitorFixture({kind:'selfie',createWorker});selfie.monitor.start();selfie.tick();selfie.monitor.dispose();
  assert.equal(attempts,1);assert.equal(selfie.results.at(-1).code,'FACE_UNAVAILABLE');
 });
-function cardFrame(width,height,{dx=0,angle=0,contrast=155}={}){
+// A printed card: text-like rows inside the outline, as a focused document shows.
+// `print:false` leaves the same outline with a featureless face, like a card whose
+// edges are visible while its content is out of focus.
+function cardFrame(width,height,{dx=0,angle=0,contrast=155,print=true}={}){
  const bg=50,frame=pixels(width,height,bg),halfW=width*.33,halfH=halfW/1.58;
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   const cx=x-width/2-dx,cy=y-height/2;
   const u=cx*Math.cos(angle)+cy*Math.sin(angle),v=cy*Math.cos(angle)-cx*Math.sin(angle);
   if(Math.abs(u)>halfW||Math.abs(v)>halfH)continue;
-  const at=(y*width+x)*4;
-  frame.data[at]=frame.data[at+1]=frame.data[at+2]=bg+contrast;
+  const at=(y*width+x)*4,ink=print&&Math.abs(u)<halfW*.8&&Math.abs(v)<halfH*.75&&Math.floor((v+halfH)/5)%2===0&&Math.floor((u+halfW)/7)%3!==0;
+  frame.data[at]=frame.data[at+1]=frame.data[at+2]=bg+contrast-(ink?90:0);
  }
  return frame;
 }
+test('a card whose edges are visible but whose face has no detail asks for focus and never auto-captures',()=>{
+ for(const kind of ['front','back']){
+  let captures=0;
+  const renderer=canvasFixture((w,h)=>cardFrame(w,h,{print:false}));
+  const f=monitorFixture({kind,createCanvas:renderer.createCanvas,onStable:()=>captures++});
+  f.monitor.start();f.monitor.setAutomatic(true);
+  for(let time=1;time<6;time++){f.video.currentTime=time;f.tick();}
+  assert.equal(f.results.at(-1).code,'DOCUMENT_FOCUS');assert.equal(f.results.at(-1).ok,false);assert.equal(captures,0);
+  f.monitor.dispose();
+ }
+});
 test('both sides require four visible edges and two stable frames after opt-in; manual remains available with poor contour',()=>{
  for(const kind of ['front','back']){
   let captures=0,options={angle:.10};

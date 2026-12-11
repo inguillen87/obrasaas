@@ -148,6 +148,26 @@ function documentContour({width,height,data}){
  return corners.flatMap(([x,y])=>[x/width,y/height]);
 }
 
+// Detail inside the card only, at the sampling scale the capture control uses
+// after the photo is taken. A sharp background must not hide a soft document.
+export const KYC_DOCUMENT_DETAIL_FLOOR=16;
+export function documentDetail({data,width,height},corners){
+ const xs=[0,2,4,6].map(index=>corners[index]*width),ys=[1,3,5,7].map(index=>corners[index]*height);
+ // Stay clear of the outline itself: the located edge can sit a few pixels off the
+ // real one, and the card border is always sharp enough to mask a soft face.
+ const inset=Math.max(5,Math.round(.05*Math.min(Math.min(xs[1],xs[2])-Math.max(xs[0],xs[3]),Math.min(ys[2],ys[3])-Math.max(ys[0],ys[1]))));
+ const x0=Math.max(1,Math.ceil(Math.max(xs[0],xs[3]))+inset),x1=Math.min(width-2,Math.floor(Math.min(xs[1],xs[2]))-inset);
+ const y0=Math.max(1,Math.ceil(Math.max(ys[0],ys[1]))+inset),y1=Math.min(height-2,Math.floor(Math.min(ys[2],ys[3]))-inset);
+ if(!(x1-x0>=24&&y1-y0>=24))return null;
+ const luma=(x,y)=>{const at=4*(y*width+x);return .299*data[at]+.587*data[at+1]+.114*data[at+2];};
+ let count=0,total=0,squares=0;
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+  const value=luma(x-1,y)+luma(x+1,y)+luma(x,y-1)+luma(x,y+1)-4*luma(x,y);
+  total+=value;squares+=value*value;count++;
+ }
+ return Math.max(0,squares/count-(total/count)**2);
+}
+
 // A small luminance grid measures frame-to-frame movement. It stays in this
 // monitor only until the next sample, failed check or end of the camera session.
 function motionSample({data,width,height}){
@@ -226,7 +246,8 @@ export function createKycQualityMonitor({kind,getVideo,isAllowed=()=>true,onResu
      if(kind==='selfie')sendFrame(frame);
      if(isDocument){
       const corners=documentContour(frame);
-      documentFrame={corners,motion:corners&&automatic?motionSample(frame):null};
+      const detail=corners?documentDetail(frame,corners):null;
+      documentFrame={corners,soft:detail!==null&&detail<KYC_DOCUMENT_DETAIL_FLOOR,motion:corners&&automatic?motionSample(frame):null};
      }
     }});
    }catch{quality=result('UNAVAILABLE');}
@@ -236,9 +257,10 @@ export function createKycQualityMonitor({kind,getVideo,isAllowed=()=>true,onResu
    if(allowed()){
     if(kind==='selfie'&&clearFrame)publishHint();
     else if(documentFrame){
-     const {corners,motion}=documentFrame;
-     onResult({ok:Boolean(corners),code:corners?'DOCUMENT_READY':'DOCUMENT_EDGES',message:corners?'Se ven los cuatro bordes. Mantené el documento quieto.':'Luz y nitidez adecuadas. Centrá el documento con sus cuatro bordes sobre un fondo que contraste.'});
-     if(corners)recordStable(motion,corners);else previous=null;
+     const {corners,motion,soft}=documentFrame;
+     if(corners&&soft){previous=null;onResult({ok:false,code:'DOCUMENT_FOCUS',message:'Se ven los bordes, pero el documento está fuera de foco. Alejá un poco el teléfono, esperá a que enfoque y mantenelo quieto.'});}
+     else onResult({ok:Boolean(corners),code:corners?'DOCUMENT_READY':'DOCUMENT_EDGES',message:corners?'Se ven los cuatro bordes. Mantené el documento quieto.':'Luz y nitidez adecuadas. Centrá el documento con sus cuatro bordes sobre un fondo que contraste.'});
+     if(corners&&!soft)recordStable(motion,corners);else previous=null;
     }else onResult(quality);
    }
   }else{previous=null;sequence++;}

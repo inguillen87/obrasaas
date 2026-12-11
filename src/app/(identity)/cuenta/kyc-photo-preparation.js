@@ -148,7 +148,7 @@ function KycPhotoPreparationInner({kind,disabled,active=true,onChange}){
   </div>
   <p role="status" aria-live="polite">{cameraState.error?cameraMessages[cameraState.error]:notice|| (phase==='PREPARING'?'Preparando una copia en este dispositivo…':phase==='USING'?'Leyendo la copia revisada… Todavía no se presentó.':phase==='ACCEPTED'?'Foto preparada. El encuadre y la calidad se comprobarán al enviar.':'')}</p>
   {phase==='PREPARING'&&<button type="button" disabled={disabled} onClick={reset}>Cancelar preparación</button>}
-  {photo&&<>
+  {photo&&<div className={styles.review} data-photo-review={phase}>
    {/* Only browser-local object URLs are shown; these images are not uploaded here. */}
    {/* eslint-disable-next-line @next/next/no-img-element */}
    <img className={styles.photoPreview} src={photo.preview} alt={'Vista previa privada: '+title.toLowerCase()}/>
@@ -156,9 +156,10 @@ function KycPhotoPreparationInner({kind,disabled,active=true,onChange}){
    {phase!=='ACCEPTED'&&<label className={styles.consent}><input ref={reviewChoice} disabled={disabled||phase==='USING'} type="checkbox" checked={reviewed} onChange={event=>setReviewed(event.target.checked)}/>{documentPhoto?'Revisé la orientación y los cuatro bordes. Los datos se leen con claridad.':'Revisé la orientación y que mi rostro se vea completo y con claridad.'}</label>}
    {phase==='ACCEPTED'?<details className={styles.photoDetails}><summary>Cambiar fotografía</summary>{picker}<div className={styles.actions}>{editing}</div></details>:<div className={styles.actions}>
     {phase==='USING'&&<button type="button" onClick={cancelAcceptance}>Cancelar lectura local</button>}
-    {phase!=='ACCEPTED'&&<button ref={useButton} type="button" disabled={disabled||phase==='USING'||!reviewed} onClick={accept}>{documentPhoto?'Usar documento revisado':'Usar fotografía revisada'}</button>}
+    {phase!=='ACCEPTED'&&<button ref={useButton} type="button" className={styles.usePhoto} disabled={disabled||phase==='USING'||!reviewed} onClick={accept}>{documentPhoto?'Usar documento revisado':'Usar fotografía revisada'}</button>}
+    {phase==='READY'&&<button type="button" className={styles.retake} disabled={disabled||!active} onClick={()=>openCamera()}>Repetir foto</button>}
     {editing}
    </div>}
-  </>}
+  </div>}
  </fieldset>;
 }
