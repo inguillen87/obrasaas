@@ -84,17 +84,14 @@
 .capture .actions>.primaryStep:hover:not(:disabled){background:#1f5293;border-color:#1f5293}
 @media (max-width:760px){.actions:has(>.primaryStep:not(:disabled))>button{width:auto;flex:1 1 0}.actions:has(>.primaryStep:not(:disabled))>.primaryStep{flex:2 1 0}}
 /* Teléfonos: la cámara ya es la del celular, así que no se ofrece el QR para pasar la
-   selfie a otro dispositivo. El último paso queda corto y el envío, a la vista. */
+   selfie a otro dispositivo. El último paso queda corto. */
 @media (max-width:760px),(pointer:coarse) and (max-width:1024px){
  .qrInviteCard[data-selfie-qr-invite],.qrDivider{display:none}
 }
 @media (max-width:760px){
  .stepTopBar{margin-bottom:.4rem;gap:.4rem}
  .stepTopBar>button{width:auto;min-height:40px;padding:.35rem .75rem;font-size:.82rem;background:transparent}
- .submitBox:has(.submitChoices>button:not(:disabled)){position:sticky;bottom:0;z-index:5;margin:.6rem -12px 0;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px);border-radius:14px 14px 0 0;background:#fffffff5;box-shadow:0 -8px 18px #0f20330f}
- .submitBox:has(.submitChoices>button:not(:disabled)) .checklist{margin-bottom:.35rem}
- .submitBox:has(.submitChoices>button:not(:disabled)) .note{font-size:.74rem!important;line-height:1.4!important}
- .submitBox:has(.submitChoices>button:not(:disabled)) .submitChoices{margin-top:.5rem;gap:.45rem}
- .submitBox:has(.submitChoices>button:not(:disabled)) .submitChoices>button:first-child{min-height:52px;font-size:1.02rem}
+ .submitBox{scroll-margin-bottom:12px}
+ .submitChoices>button:first-child{min-height:52px;font-size:1.02rem}
 }
 
