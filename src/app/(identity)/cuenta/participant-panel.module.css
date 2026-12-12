@@ -103,3 +103,7 @@
 /* Teléfonos: «Usar el celular como cámara» es un camino de computadora; en el propio
    teléfono no se ofrece. */
 @media (max-width:760px),(pointer:coarse) and (max-width:1024px){.photoDetails[data-linked-camera]{display:none}}
+/* Antes de la primera consulta la sección está vacía: el aviso dice qué tocar y el botón se
+   distingue como la acción principal. */
+.emptyHint{margin:12px 0;padding:12px 14px;border:1px dashed #9db4d3;border-radius:12px;background:#f4f8fe;color:#173f73;font-weight:600}
+.heading>button[data-first-consult]:not(:disabled){background:#173f73;border-color:#173f73;color:#fff}
