@@ -100,3 +100,6 @@
 /* Teléfonos: el formulario de presentación usa menos margen para que la cámara y el envío
    queden más arriba. */
 @media (max-width:760px){.form{gap:10px;padding:14px 12px}.form>p{margin:0}}
+/* Teléfonos: «Usar el celular como cámara» es un camino de computadora; en el propio
+   teléfono no se ofrece. */
+@media (max-width:760px),(pointer:coarse) and (max-width:1024px){.photoDetails[data-linked-camera]{display:none}}
