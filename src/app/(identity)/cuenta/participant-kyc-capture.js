@@ -1,5 +1,5 @@
 'use client';
-import {createContext,useContext} from 'react';
+import {createContext,useContext,useEffect,useRef} from 'react';
 import {KycPhotoPreparation} from './kyc-photo-preparation';
 import {CAPTURE_QUALITY_NOTICE} from '../../../lib/capture-quality-policy.mjs';
 import styles from './participant-kyc-capture.module.css';
@@ -37,6 +37,13 @@ export function participantKycSubmitIntent(value,notices,mode,{step=2,locked=fal
 }
 export function ParticipantKycCapture({active=true,step,onStep,captureRetakes={},value,notices,backAvailable,locked,onFile,onBackConsent,onEdit,onSubmitChoice,submitBlocked=false,projectId,scope,getSessionToken}){
  const renderSelfie=useContext(SelfieHandoffContext);
+ const submitBox=useRef(null),hadSelfie=useRef(Boolean(value.selfie));
+ // En teléfonos, cuando la selfie queda lista llevamos la vista al envío: es lo único que falta.
+ // No se fija al pie para no tapar los controles de la fotografía.
+ useEffect(()=>{
+  const ready=Boolean(value.selfie),arrived=ready&&!hadSelfie.current;hadSelfie.current=ready;
+  if(arrived&&active&&step===2&&window.matchMedia('(max-width:760px)').matches)submitBox.current?.scrollIntoView({block:'end'});
+ },[value.selfie,active,step]);
  const localSelfie=<KycPhotoPreparation key={'selfie:'+(captureRetakes.selfie||0)} kind="selfie" active={active&&step===2} disabled={locked} onChange={(file,options)=>onFile('selfie',file,options)}/>;
  const precommit=value.biometricNoticeVersion===precommitFacialNotice,matchingBiometricNotice=notices.privateBiometricNotice?.version===value.biometricNoticeVersion?notices.privateBiometricNotice:null;
  const backReady=value.backConsent!==true||Boolean(value.back),retake=locked?null:participantCaptureRetakeView(value,captureRetakes,step);
@@ -69,14 +76,14 @@ export function ParticipantKycCapture({active=true,step,onStep,captureRetakes={}
   <div hidden={step!==2}>
    <div className={styles.stepTopBar}>
     <button type="button" disabled={locked} onClick={()=>onStep(1)}>Volver al dorso</button>
-    {!value.selfie&&<p className={styles.stepHint}><strong>Falta tu selfie.</strong> Elegí usar el celular con QR o abrí la cámara local.</p>}
+    {!value.selfie&&<p className={styles.stepHint}><strong>Falta tu selfie.</strong> Es el último paso antes de enviar.</p>}
    </div>
    {renderSelfie({
     captureKey:value.workerId+':'+(captureRetakes.selfie||0),active:active&&step===2,locked,
     projectId,scope,workerId:value.workerId,getSessionToken,selfie:value.selfie,
     onFile:(file,options)=>onFile('selfie',file,options),children:localSelfie
    })}
-   <div className={styles.submitBox}>
+   <div className={styles.submitBox} ref={submitBox}>
     <div className={styles.checklist} aria-label="Imágenes preparadas"><span data-ready={Boolean(value.front)}>{value.front?'✓':'○'} Frente</span><span data-ready={value.backConsent===true?Boolean(value.back):true}>{value.backConsent===true?(value.back?'✓ Dorso':'○ Dorso'):'Dorso omitido'}</span><span data-ready={Boolean(value.selfie)}>{value.selfie?'✓':'○'} Selfie</span></div>
     <p className={styles.note}>Tu presentación queda en «Equipo e identidad» para que otra persona de administración o dirección la revise. «Enviar para verificar» autoriza comparación facial opcional; también podés solicitar revisión manual. Esto no habilita acceso automáticamente.</p>
     <div className={styles.actions+' '+styles.submitChoices}><button type="button" disabled={locked||submitBlocked||!submitReady} onClick={event=>onSubmitChoice(event,'ASSISTED')}>Enviar para verificar</button><button type="button" disabled={locked||submitBlocked||!submitReady} onClick={event=>onSubmitChoice(event,'MANUAL')}>Solicitar revisión sin comparación facial</button></div>

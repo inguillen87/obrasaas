@@ -379,7 +379,7 @@ export function createMetaFieldBridge({connect,environment=process.env,resolveId
  }
  async function prepareResolved(client,r){
   const previous=await saved(client,r);if(previous)return {done:previous};
-  if(r.kind==='CHANNEL_BOUND')return {done:await record(client,r,result(r,'CHANNEL_BOUND',text('Tu canal quedó vinculado a esta participación. Escribí MENU para continuar cuando el responsable active la conexión de la empresa.')),null)};
+  if(r.kind==='CHANNEL_BOUND')return {done:await record(client,r,result(r,'CHANNEL_BOUND',text('Tu canal quedó vinculado a esta participación. Escribí MENU para continuar.')),null)};
   if(plans.configured&&canImportPlan(r.member.role)){const previousPlan=await plans.recover(client,r);if(previousPlan)return previousPlan;}
   const key='meta_field_media_'+digest(r.event.id),previousMedia=(await client.query(`SELECT metadata FROM public."AuditLog" WHERE id=$1 AND "organizationId"=$2 AND "actorId"=$3 AND "entityId"=$4 AND action='meta.field.media.prepared'`,[key,r.member.organizationId,r.member.actorId,r.worker.id])).rows[0];
   // A later conversation must not erase a durable upload already requested by

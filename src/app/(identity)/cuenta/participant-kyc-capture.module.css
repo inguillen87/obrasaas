@@ -83,3 +83,15 @@
 .capture .actions>.primaryStep:not(:disabled){background:#173f73;border-color:#173f73;color:#fff}
 .capture .actions>.primaryStep:hover:not(:disabled){background:#1f5293;border-color:#1f5293}
 @media (max-width:760px){.actions:has(>.primaryStep:not(:disabled))>button{width:auto;flex:1 1 0}.actions:has(>.primaryStep:not(:disabled))>.primaryStep{flex:2 1 0}}
+/* Teléfonos: la cámara ya es la del celular, así que no se ofrece el QR para pasar la
+   selfie a otro dispositivo. El último paso queda corto. */
+@media (max-width:760px),(pointer:coarse) and (max-width:1024px){
+ .qrInviteCard[data-selfie-qr-invite],.qrDivider{display:none}
+}
+@media (max-width:760px){
+ .stepTopBar{margin-bottom:.4rem;gap:.4rem}
+ .stepTopBar>button{width:auto;min-height:40px;padding:.35rem .75rem;font-size:.82rem;background:transparent}
+ .submitBox{scroll-margin-bottom:12px}
+ .submitChoices>button:first-child{min-height:52px;font-size:1.02rem}
+}
+

@@ -12,7 +12,7 @@ const body=ast.program.body.filter(node=>node.type!=='ImportDeclaration').map(no
 const compiled=babel.core().transformSync(body,{configFile:false,babelrc:false,presets:[[babel.presetReact(),{runtime:'classic'}]]}).code;
 const Photo=()=>null;
 const {renderToStaticMarkup}=require('react-dom/server');
-const {ParticipantKycCapture,participantCaptureRetakeView}=Function('React','createContext','useContext','KycPhotoPreparation','CAPTURE_QUALITY_NOTICE','styles',compiled+'\nreturn {ParticipantKycCapture,participantCaptureRetakeView};')(React,React.createContext,React.useContext,Photo,'Aviso sintético de calidad',new Proxy({},{get:(_target,key)=>String(key)}));
+const {ParticipantKycCapture,participantCaptureRetakeView}=Function('React','createContext','useContext','useEffect','useRef','KycPhotoPreparation','CAPTURE_QUALITY_NOTICE','styles',compiled+'\nreturn {ParticipantKycCapture,participantCaptureRetakeView};')(React,React.createContext,React.useContext,React.useEffect,React.useRef,Photo,'Aviso sintético de calidad',new Proxy({},{get:(_target,key)=>String(key)}));
 const fields=['front','back','selfie'],all={front:'synthetic-front',back:'synthetic-back',selfie:'synthetic-selfie',backConsent:true,consent:true,biometricNoticeVersion:'participant-private-biometric-v3',biometricMode:'ASSISTED',biometricConsent:true,ocrConsent:true};
 function nodes(tree,predicate,visible=true,result=[]){
  for(const node of React.Children.toArray(tree)){

@@ -39,7 +39,7 @@ function LinkedCameraPicker({disabled,onOpen}){
    setDevices([]);setSelected('');setMessage('El navegador no pudo listar tus cámaras. Revisá el permiso de cámara y volvé a buscar.');
   }
  }
- return <details className={styles.photoDetails}>
+ return <details className={styles.photoDetails} data-linked-camera>
   <summary>Usar el celular como cámara</summary>
   <p>Dejá esta presentación abierta en la computadora. Si tu celular está vinculado como cámara, podés tomar la selfie con él y conservar las fotos del DNI en esta pestaña.</p>
   <p className={styles.photoHint}>En Windows 11, activá «Usar como cámara conectada» para tu Android en Bluetooth y dispositivos → Dispositivos móviles. En Mac, usá un iPhone compatible con Cámara de Continuidad.</p>
