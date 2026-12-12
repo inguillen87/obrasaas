@@ -12,6 +12,7 @@ export const META_KYC_CONVERSATION_TTL_MS=30*60*1000;
 export const EMPLOYEE_INTAKE_NOTICE_VERSION='employee-intake-v1';
 export const EMPLOYEE_INTAKE_NOTICE='Tu nombre, oficio solicitado, correo y teléfono se guardarán en privado para que el responsable de esta empresa revise tu solicitud y pueda invitarte a una obra. La solicitud no concede acceso ni verifica tu identidad. No envíes documentos todavía.';
 const intakeText=body=>({type:'text',body});
+const intakeChoiceText=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
 const entryRows=[['CREATE_COMPANY','Crear mi empresa'],['JOIN_WORKSITE','Sumarme a una obra'],['ACCOUNT','Ya tengo cuenta']];
 function intakeEntryPrompt(state,eventId){
  const nonce=digest(['employee-intake-entry-v1',eventId]).slice(0,20);
@@ -72,8 +73,10 @@ export function planEmployeeIntakeConversation({message,state,eventId,promptConf
   return intakePrompt({...next,email:body.toLowerCase(),step:'CONFIRM'},eventId);
  }
  const selection=message.interactive?.list_reply?.id||message.interactive?.button_reply?.id,match=/^intake:([a-f0-9]{20}):(\d{1,2})$/.exec(selection||'');
- if(!match||match[1]!==state.nonce||!state.choices?.[Number(match[2])])return intakePrompt(state,eventId);
- const selected=state.choices[Number(match[2])].value;
+ // A person may type the option exactly as the list shows it instead of opening the list.
+ const typedChoice=!selection&&message.type==='text'&&typeof body==='string'&&Array.isArray(state.choices)?state.choices.findIndex(choice=>intakeChoiceText(choice.title)===intakeChoiceText(body)):-1;
+ if(typedChoice<0&&(!match||match[1]!==state.nonce||!state.choices?.[Number(match[2])]))return intakePrompt(state,eventId);
+ const selected=state.choices[typedChoice>=0?typedChoice:Number(match[2])].value;
  if(state.step==='JOB'&&Object.hasOwn(SITE_ROLES,selected))return intakePrompt({...next,job:selected,step:'EMAIL'},eventId);
  if(state.step==='CONFIRM'&&selected==='CONFIRM')return intakePrompt({...next,consent:true,step:'WAITING_RESPONSIBLE',confirmationEventId:eventId},eventId);
  if(state.step==='CONFIRM'&&selected==='CANCEL')return intakePrompt({...next,consent:false,step:'CANCELLED'},eventId);
