@@ -103,7 +103,14 @@
 /* Teléfonos: «Usar el celular como cámara» es un camino de computadora; en el propio
    teléfono no se ofrece. */
 @media (max-width:760px),(pointer:coarse) and (max-width:1024px){.photoDetails[data-linked-camera]{display:none}}
-/* Antes de la primera consulta la sección está vacía: el aviso dice qué tocar y el botón se
-   distingue como la acción principal. */
-.emptyHint{margin:12px 0;padding:12px 14px;border:1px dashed #9db4d3;border-radius:12px;background:#f4f8fe;color:#173f73;font-weight:600}
-.heading>button[data-first-consult]:not(:disabled){background:#173f73;border-color:#173f73;color:#fff}
+/* Solicitudes de WhatsApp: cuántas esperan revisión, las pendientes resaltadas y las ya
+   registradas en una fila corta. */
+.intakeSummary{margin:10px 0 4px;padding:10px 14px;border-radius:12px;border:1px solid #c9d8ee;background:#f1f6fe;color:#14294a}
+.intakeSummary[data-intake-pending]:not([data-intake-pending="0"]){border-color:#e3c27a;background:#fff8e8;color:#4d3608}
+.card[data-intake-row=pending]{border-left:5px solid #d19741}
+.card[data-intake-row=pending] button:first-of-type{background:#173f73;border-color:#173f73;color:#fff}
+.card[data-intake-row=registered]{display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:center;padding:12px 16px}
+.card[data-intake-row=registered]>*{grid-column:1;margin:0}
+.card[data-intake-row=registered]>button{grid-column:2;grid-row:1/span 4}
+.card[data-intake-row=registered]>p{font-size:.88rem;color:#425873}
+@media (max-width:760px){.card[data-intake-row=registered]{grid-template-columns:1fr}.card[data-intake-row=registered]>button{grid-column:1;grid-row:auto;margin-top:8px}}
