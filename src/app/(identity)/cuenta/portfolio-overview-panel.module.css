@@ -4,3 +4,14 @@
 .body{margin-top:.75rem}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1rem}.card{min-width:0;padding:1rem;border:1px solid #d5e1e8;border-radius:.8rem;background:#f9fbfd}.card h4{margin:0 0 .9rem;font-size:1rem;line-height:1.5;overflow-wrap:anywhere}.card dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:0}.card dt{font-size:.75rem;color:#526a7b;line-height:1.4}.card dd{margin:.2rem 0 0;font-size:1.05rem;font-weight:700}.attention dd{color:#8f5200}.date{font-size:.75rem;color:#526a7b;line-height:1.5;margin:1rem 0}.date strong{display:block;color:#163347;font-size:.85rem}.card button{width:100%;justify-content:space-between;text-align:left}.more{margin-top:1rem}.loading{display:flex;align-items:center;gap:.4rem;color:#526a7b}.notice{padding:.75rem;border:1px solid #e5c692;border-radius:.6rem;background:#fff7e8;color:#704709;font-size:.85rem;line-height:1.55}
 @media(max-width:650px){.heading{flex-direction:column}.heading button{width:100%}.grid{grid-template-columns:1fr}.panel{padding:1rem}}
 @media(prefers-color-scheme:dark){.panel{background:#102438;color:#e4edf4;border-color:#314b60}.card{background:#142b40;border-color:#314b60}.heading p,.caption,.card dt,.date,.loading{color:#b4c7d5}.date strong{color:#e4edf4}.panel button{background:#19364d;border-color:#48677d;color:#e4edf4}.attention dd{color:#ffc66b}.notice{background:#332b1e;border-color:#70522c;color:#ffcf86}}
+/* Estado de cada obra: verde completa, azul en curso, ámbar por planificar, rojo con bloqueos, gris sin cronograma. */
+.card[data-portfolio-status]{border-left:5px solid var(--status-line,#9fb3c3)}
+.card[data-portfolio-status=done]{--status-line:#2e9a68;--status-bg:#e3f5ec;--status-text:#17573a}
+.card[data-portfolio-status=active]{--status-line:#3b82c4;--status-bg:#e6f0fb;--status-text:#164a7c}
+.card[data-portfolio-status=plan]{--status-line:#d1952e;--status-bg:#fdf1dc;--status-text:#6b4510}
+.card[data-portfolio-status=blocked]{--status-line:#cf5a45;--status-bg:#fde8e4;--status-text:#7a2416}
+.card[data-portfolio-status=empty]{--status-line:#9fb3c3;--status-bg:#edf2f6;--status-text:#3f5668}
+.cardHeading{display:flex;align-items:flex-start;justify-content:space-between;gap:.6rem;margin:0 0 .9rem}
+.cardHeading h4{margin:0}
+.status{flex:0 0 auto;padding:.2rem .6rem;border-radius:999px;background:var(--status-bg);color:var(--status-text);font-size:.74rem;font-weight:700;line-height:1.4}
+@media(prefers-color-scheme:dark){.card[data-portfolio-status=done]{--status-bg:#12382a;--status-text:#9be3bf}.card[data-portfolio-status=active]{--status-bg:#13304b;--status-text:#a9cdef}.card[data-portfolio-status=plan]{--status-bg:#3a2a0e;--status-text:#f6cf86}.card[data-portfolio-status=blocked]{--status-bg:#40181a;--status-text:#f5b1a5}.card[data-portfolio-status=empty]{--status-bg:#1c3247;--status-text:#b4c7d5}}

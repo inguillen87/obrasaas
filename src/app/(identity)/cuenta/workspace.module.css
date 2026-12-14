@@ -118,3 +118,18 @@
 .decisionCards>article:not([data-empty])>strong{color:#f6cf86}
 @media(max-width:600px){.setup{padding:.75rem}.setupLegend{width:100%}.setupSteps a{gap:.6rem;padding:.6rem .7rem}.setupSteps a>svg:first-of-type{display:none}.setupBadge{font-size:.68rem;padding:.15rem .5rem}}
 @media(prefers-reduced-motion:reduce){.setupSteps a{transition:none}}
+/* Celular: cada cola de «Por revisar» en una fila: nombre, cantidad y enlace. */
+@media(max-width:600px){
+ .decisionCards{gap:.45rem}
+ .decisionCards>article{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.15rem .7rem;padding:.65rem .8rem}
+ .decisionCards>article>p{margin:0;font-weight:650}
+ .decisionCards>article>strong{grid-column:2;grid-row:1;font-size:1.35rem;line-height:1.2}
+ .decisionCards>article>span{display:none}
+ .decisionCards>article>dl{grid-column:1/-1;margin:.2rem 0 0}
+ .decisionCards>article>a{grid-column:1/-1;padding-top:.35rem;margin-top:.2rem}
+}
+/* Comprobación de cambios del cronograma: una línea discreta, no un bloque destacado. */
+.liveLine{margin:.2rem 0 .7rem}
+.liveLine>div{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.liveLine p{margin:0;font-size:.78rem;line-height:1.4;color:#9fb6cb}
+.liveLine button{min-height:34px;padding:.3rem .7rem;font-size:.76rem}

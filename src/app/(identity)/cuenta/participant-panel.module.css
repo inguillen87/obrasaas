@@ -120,3 +120,14 @@
 .addPerson a:hover{background:#1f5293}
 .addPerson a:focus-visible{outline:3px solid #246ade;outline-offset:3px}
 .addPerson span{flex:1 1 240px;font-size:.88rem;color:#425873;line-height:1.45}
+/* Celular: una solicitud ya registrada ocupa dos líneas y su botón. */
+@media (max-width:760px){
+ .card[data-intake-row=registered]{padding:10px 12px;gap:2px}
+ .card[data-intake-row=registered]>p:nth-of-type(2){display:none}
+ .card[data-intake-row=registered]>button{min-height:40px;margin-top:6px}
+}
+/* Primera consulta en curso: un renglón claro en lugar de una sección vacía. */
+.loadingHint{display:flex;align-items:center;gap:10px;margin:12px 0;padding:12px 14px;border-radius:12px;background:#f1f6fe;border:1px solid #c9d8ee;color:#173f73;font-weight:600}
+.loadingDot{width:10px;height:10px;border-radius:50%;background:#246ade;animation:participantsPulse 1.1s ease-in-out infinite}
+@keyframes participantsPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+@media(prefers-reduced-motion:reduce){.loadingDot{animation:none}}
