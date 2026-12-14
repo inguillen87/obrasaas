@@ -5,6 +5,14 @@ import {useWorkspaceRequest} from './workspace-request-lifecycle';
 import {portfolioDateLabel,portfolioOverviewMatches,mergePortfolioPages} from './portfolio-overview-view.mjs';
 import styles from './portfolio-overview-panel.module.css';
 
+// Status is derived only from the counts in this response; it never marks an obra as approved.
+export function portfolioProjectStatus(project) {
+  if (!project.totalTasks) return {tone:'empty',label:'Sin cronograma'};
+  if (project.blockedTasks > 0) return {tone:'blocked',label:project.blockedTasks===1?'1 tarea bloqueada':project.blockedTasks+' tareas bloqueadas'};
+  if (project.completedTasks === project.totalTasks) return {tone:'done',label:'Tareas completas'};
+  if (project.unscheduledTasks > 0) return {tone:'plan',label:'Fechas por definir'};
+  return {tone:'active',label:'En curso'};
+}
 export function PortfolioOverviewPanel(props) {
   return <PortfolioOverviewContent key={`${props.scope}:${props.role}`} {...props}/>;
 }
@@ -45,8 +53,8 @@ function PortfolioOverviewContent({scope,role,getSessionToken,onOpenProject,onAc
       <div role="status" aria-live="polite">{notice&&<p className={styles.notice}>{notice}</p>}{loading&&<p className={styles.loading}><LoaderCircle size={17} aria-hidden="true"/>Consultando obras autorizadas…</p>}</div>
       {snapshot&&<><p className={styles.caption}>{snapshot.projects.length} {snapshot.projects.length===1?'obra consultada':'obras consultadas'}{snapshot.nextCursor?' · Hay más obras para consultar':''}. Estado de las tareas al consultar.</p>
         {!snapshot.projects.length&&<p>No hay obras activas disponibles con tus permisos actuales.</p>}
-        <div className={styles.grid}>{snapshot.projects.map(project=><article className={styles.card} key={project.id}>
-          <h4>{project.name}</h4>
+        <div className={styles.grid}>{snapshot.projects.map(project=><article className={styles.card} key={project.id} data-portfolio-status={portfolioProjectStatus(project).tone}>
+          <div className={styles.cardHeading}><h4>{project.name}</h4><span className={styles.status}>{portfolioProjectStatus(project).label}</span></div>
           <dl><div><dt>Tareas completadas</dt><dd>{project.completedTasks} de {project.totalTasks}</dd></div><div><dt>En ejecución</dt><dd>{project.inProgressTasks}</dd></div><div className={project.blockedTasks?styles.attention:undefined}><dt>Bloqueadas</dt><dd>{project.blockedTasks}</dd></div><div className={project.unscheduledTasks?styles.attention:undefined}><dt>Por planificar</dt><dd>{project.unscheduledTasks}</dd></div></dl>
           <p className={styles.date}>Próximo fin previsto<strong>{portfolioDateLabel(project.nextEndsOn)}</strong></p>
           <button type="button" disabled={locked||loading} onClick={()=>openProject(project)}>Abrir {project.name}<ArrowUpRight size={16} aria-hidden="true"/></button>

@@ -51,3 +51,7 @@
 @media(max-width:500px){.overview{padding:1rem}.overviewHeading{align-items:flex-start;flex-direction:column;gap:.55rem}.toolbar{grid-template-columns:1fr}.toolbar .search{grid-column:auto}.range{grid-template-columns:1fr}.range small{grid-column:auto}.taskHeading{flex-direction:column}.listHeading{align-items:flex-start;flex-direction:column;gap:.7rem}.metric{padding:.75rem}.metric dt{font-size:.72rem;gap:.35rem}.metric dd{font-size:1.6rem}.taskActions button{width:100%}.task{padding:1rem}}
 @media(max-width:500px){.gantt{padding:.75rem;--gantt-label-width:144px}.ganttHeading{align-items:flex-start;flex-direction:column}.calendarNavigation{flex-wrap:wrap}.calendarNavigation p{order:-1;flex-basis:100%;margin-bottom:.2rem}.calendarNavigation button{flex:1}.zoom{width:100%}.zoom button{flex:1}.ganttLabel,.ganttLabelHeader{padding-inline:.5rem}}
 @media(prefers-reduced-motion:reduce){.workbench *{scroll-behavior:auto;transition:none}.gantt button{transition:none}}
+/* Indicadores que piden acción: mismo ámbar que «Falta» en el resumen de obra. */
+.metric[data-needs-action=true]{border-color:#9e7b47;border-left:4px solid #e0a43a;background:linear-gradient(120deg,#2a2412,#0e1e30)}
+.metric[data-needs-action=true] dt,.metric[data-needs-action=true] dt svg{color:#f6cf86}
+.metric[data-needs-action=true] dd{color:#f6cf86}

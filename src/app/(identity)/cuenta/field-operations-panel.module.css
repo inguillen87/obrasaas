@@ -7,3 +7,10 @@
 .measuredProposal{border:1px solid #638e94;background:#102b33;border-radius:12px;padding:1rem;margin:.5rem 0;min-width:0;overflow-wrap:anywhere}.measuredProposal h4{margin:0 0 .7rem}.measurementPreview{border:1px solid #577d78;border-radius:10px;background:#0b232b;padding:.9rem;margin:.8rem 0}.measurementPreview dl{display:grid;grid-template-columns:1fr 1fr;gap:.85rem;margin:0}.measurementPreview dl div{min-width:0}.measurementPreview dt{font-size:.78rem;color:#bbd4dc;line-height:1.5}.measurementPreview dd{margin:.25rem 0 0;font-variant-numeric:tabular-nums;color:#e8f4ee;font-size:.95rem;font-weight:600}.measurementPreview p{font-size:.8rem;line-height:1.6;margin:.8rem 0 0;color:#cedcdd}@media(max-width:500px){.measurementPreview dl{grid-template-columns:1fr}.measuredProposal{padding:.85rem}}
 .form .check{min-height:44px}.form .measuredProposal{color:#e7f2f2}.form .measuredProposal label,.form .measuredProposal p{color:#d4e5e9}.form .measuredProposal h4{color:#f1f8f6}
 .mediaCapture .localReview .actions button{flex:1 1 10rem;min-width:44px;min-height:44px;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:normal;word-break:normal}
+/* Primer paso faltante en ámbar, con su acción como botón principal; motivo visible de los fichajes deshabilitados. */
+.empty[data-first-step]{border:1px solid #e3c27a;border-left:5px solid #d19741;background:#fff8e8;color:#4d3608}
+.empty[data-first-step] button{background:#173f73;border-color:#173f73;color:#fff;font-weight:650;min-height:46px}
+.empty[data-first-step] button:hover:not(:disabled){background:#1f5293;border-color:#1f5293}
+.stepBadge{display:inline-block;margin:0 0 6px;padding:2px 10px;border-radius:999px;background:#f5dfb9;color:#5d3c13;font-size:.74rem;font-weight:700}
+.empty[data-first-step]>strong{display:block}
+.clockHint{margin:6px 0 10px;padding:8px 12px;border-radius:10px;background:#f1f6fe;border:1px solid #c9d8ee;color:#173f73;font-size:.86rem;line-height:1.45}
