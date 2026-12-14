@@ -53,27 +53,42 @@ function Decisions({projectId,scope,active,allowed,blocked,observationKey,getSes
   status.state==='HIDDEN'?'La consulta de pendientes está en pausa mientras esta pestaña no está visible.':
   ['STALE','LIMITED','ACCESS'].includes(status.state)?status.message:busy?'Consultando pendientes…':'';
  const open=(event,eventName)=>{if(!data||!usable({owner,request})){event.preventDefault();return;}window.dispatchEvent(new CustomEvent(eventName,{detail:{projectId,scope}}));};
- return <section className={styles.decisions} aria-labelledby="home-decisions-title">
+ const pendingTotal=data?data.evidence.pending+data.proposals.pending+counts.consumptions+counts.adjustments:null;
+  return <section className={styles.decisions} aria-labelledby="home-decisions-title" data-decisions-clear={pendingTotal===0?'true':undefined}>
   <div className={styles.decisionsHeading}><h4 id="home-decisions-title">Por revisar</h4><button type="button" onClick={refresh.check} disabled={busy||paused||rejected}><RefreshCw size={15} aria-hidden="true"/>{data?'Actualizar pendientes':'Consultar pendientes'}</button></div>
   <p role="status" aria-live="polite" className={styles.caption}>{notice}</p>
-  {data&&<><div className={styles.decisionCards}>
-   <article><p>Evidencias</p><strong>{data.evidence.pending}</strong><span>archivos pendientes de revisión</span><a href="#field-title" aria-disabled={paused} onClick={event=>open(event,FIELD_EVIDENCE_PENDING_EVENT)}>Revisar evidencias <ArrowUpRight size={16} aria-hidden="true"/></a></article>
-   <article><p>Avances de obra</p><strong>{data.proposals.pending}</strong><span>propuestas pendientes</span><a href="#field-title" aria-disabled={paused} onClick={event=>open(event,FIELD_PROGRESS_PENDING_EVENT)}>Revisar avances <ArrowUpRight size={16} aria-hidden="true"/></a></article>
-   <article><p>Materiales</p><dl><div><dt>Consumos pendientes</dt><dd>{counts.consumptions}</dd></div><div><dt>Existencias pendientes</dt><dd>{counts.adjustments}</dd></div></dl><a href="#inventory-title" aria-disabled={paused} onClick={event=>open(event,INVENTORY_PENDING_EVENT)}>Revisar materiales <ArrowUpRight size={16} aria-hidden="true"/></a></article>
+  {data&&<><p className={styles.decisionsSummary} data-pending={pendingTotal>0?'true':'false'}>{pendingTotal===0?'Todo al día: no hay evidencias, avances ni materiales esperando tu revisión.':pendingTotal===1?'1 registro espera tu revisión.':pendingTotal+' registros esperan tu revisión.'}</p><div className={styles.decisionCards}>
+   <article data-empty={data.evidence.pending===0?'true':undefined}><p>Evidencias</p><strong>{data.evidence.pending}</strong><span>archivos pendientes de revisión</span><a href="#field-title" aria-disabled={paused} onClick={event=>open(event,FIELD_EVIDENCE_PENDING_EVENT)}>Revisar evidencias <ArrowUpRight size={16} aria-hidden="true"/></a></article>
+   <article data-empty={data.proposals.pending===0?'true':undefined}><p>Avances de obra</p><strong>{data.proposals.pending}</strong><span>propuestas pendientes</span><a href="#field-title" aria-disabled={paused} onClick={event=>open(event,FIELD_PROGRESS_PENDING_EVENT)}>Revisar avances <ArrowUpRight size={16} aria-hidden="true"/></a></article>
+   <article data-empty={counts.consumptions+counts.adjustments===0?'true':undefined}><p>Materiales</p><dl><div><dt>Consumos pendientes</dt><dd>{counts.consumptions}</dd></div><div><dt>Existencias pendientes</dt><dd>{counts.adjustments}</dd></div></dl><a href="#inventory-title" aria-disabled={paused} onClick={event=>open(event,INVENTORY_PENDING_EVENT)}>Revisar materiales <ArrowUpRight size={16} aria-hidden="true"/></a></article>
   </div><p className={styles.decisionsObserved}>Consultado {new Date(data.observedAt).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',hourCycle:'h23'})} (hora de Argentina). Las colas comprueban nuevamente los registros al abrirlas.</p></>}
+ </section>;
+}
+const setupLabels={ok:'Listo',todo:'Falta',open:'Disponible'};
+// Only the schedule has a completion fact in this view; the other steps say they are open.
+export function workspaceSetupSteps(overview,canPlan){
+ const tasks=n=>n+' '+(n===1?'tarea cargada':'tareas cargadas'),partial=overview.partial?' (vista parcial)':'';
+ const schedule=overview.loaded===0?{tone:'todo',text:canPlan?'Todavía no hay tareas. Importá tu Excel o PDF, o cargalas a mano.':'Todavía no hay tareas cargadas en esta obra.'}:
+  overview.missingDates>0?{tone:'todo',text:tasks(overview.loaded)+partial+' · '+overview.missingDates+' sin fechas'}:{tone:'ok',text:tasks(overview.loaded)+partial+', todas con fechas'};
+ return [
+  {target:'schedule-title',title:'Cronograma',icon:CalendarDays,...schedule},
+  {target:'participant-title',title:'Equipo e identidad',icon:UsersRound,tone:'open',text:'Agregá a las personas, invitalas y revisá su identidad.'},
+  {target:'field-title',title:'Jornada y avances',icon:HardHat,tone:'open',text:'Registrá jornada, fotos y avances, desde acá o por WhatsApp.'},
+  {target:'inventory-title',title:'Materiales',icon:Package,tone:'open',text:'Cargá el catálogo y controlá consumos y existencias.'}
+ ];
+}
+function SetupSteps({overview,canPlan}){
+ return <section className={styles.setup} aria-labelledby="home-setup-title">
+  <div className={styles.setupHeading}><h4 id="home-setup-title">Puesta en marcha</h4><ul className={styles.setupLegend} aria-label="Qué indica cada color">{Object.entries(setupLabels).map(([tone,label])=><li key={tone} data-tone={tone}>{label}</li>)}</ul></div>
+  <ol className={styles.setupSteps}>{workspaceSetupSteps(overview,canPlan).map((step,index)=>{const Icon=step.icon;return <li key={step.target} data-tone={step.tone}><a href={'#'+step.target}><span className={styles.setupNumber} aria-hidden="true">{index+1}</span><Icon size={20} aria-hidden="true"/><span className={styles.setupText}><strong>{step.title}</strong><small>{step.text}</small></span><span className={styles.setupBadge}>{setupLabels[step.tone]}</span><ArrowUpRight size={16} aria-hidden="true"/></a></li>;})}</ol>
  </section>;
 }
 export function WorkspaceOverview({project,tasks,totalTasks,nextCursor,roleLabel,canPlan,scope,active=false,blocked=false,observationKey=0,canManageDecisions=false,getSessionToken,onAccessRejected}){
  const overview=loadedScheduleOverview(tasks,totalTasks,nextCursor);
  return <section aria-labelledby="workspace-home-title" className={styles.overview}>
-  <div className={styles.overviewHeading}><p className={styles.eyebrow}>RESUMEN DE LA OBRA</p><h3 id="workspace-home-title">{project.name}</h3><p>Elegí una tarea para continuar.</p></div>
+  <div className={styles.overviewHeading}><p className={styles.eyebrow}>RESUMEN DE LA OBRA</p><h3 id="workspace-home-title">{project.name}</h3><p>Seguí los pasos en orden. El color indica qué está listo y qué falta.</p></div>
+  <SetupSteps overview={overview} canPlan={canPlan}/>
   <Decisions key={scope+':'+project.id+':'+observationKey} projectId={project.id} scope={scope} active={active} blocked={blocked} observationKey={observationKey} allowed={canManageDecisions===true} getSessionToken={getSessionToken} onAccessRejected={onAccessRejected}/>
-  <div className={styles.quickActions}>
-   <a className={styles.featuredAction} href="#participant-title"><UsersRound size={23} aria-hidden="true"/><span><strong>Equipo e identidad</strong><small>Continuar una presentación o revisar al equipo</small></span><ArrowUpRight size={18} aria-hidden="true"/></a>
-   <a href="#field-title"><HardHat size={23} aria-hidden="true"/><span><strong>Registrar el trabajo</strong><small>Jornada, fotos y avances de obra</small></span><ArrowUpRight size={18} aria-hidden="true"/></a>
-   <a href="#schedule-title"><CalendarDays size={23} aria-hidden="true"/><span><strong>Ver el cronograma</strong><small>{canPlan?'Consultar tareas y organizar las próximas fechas':'Consultar las tareas de esta obra'}</small></span><ArrowUpRight size={18} aria-hidden="true"/></a>
-   <a href="#inventory-title"><Package size={23} aria-hidden="true"/><span><strong>Consultar materiales</strong><small>Inventario y consumos registrados</small></span><ArrowUpRight size={18} aria-hidden="true"/></a>
-  </div>
   <dl className={styles.overviewMetrics}><div><dt>Tareas cargadas</dt><dd>{overview.loaded}{overview.partial?<small> de {overview.total??'total sin confirmar'}</small>:null}</dd></div><div><dt>Sin fechas previstas</dt><dd>{overview.missingDates}</dd></div><div><dt>Tu acceso</dt><dd className={styles.roleMetric}>{roleLabel}</dd></div></dl>
   {overview.partial&&<p className={styles.caption}>Los indicadores corresponden a las tareas cargadas. Consultá el cronograma para cargar más.</p>}
   {overview.missingDates>0&&<p className={styles.overviewNote}>Hay tareas con fechas pendientes de definir. Podés consultarlas en el cronograma.</p>}

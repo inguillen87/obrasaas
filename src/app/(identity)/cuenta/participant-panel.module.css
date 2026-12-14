@@ -114,3 +114,9 @@
 .card[data-intake-row=registered]>button{grid-column:2;grid-row:1/span 4}
 .card[data-intake-row=registered]>p{font-size:.88rem;color:#425873}
 @media (max-width:760px){.card[data-intake-row=registered]{grid-template-columns:1fr}.card[data-intake-row=registered]>button{grid-column:1;grid-row:auto;margin-top:8px}}
+/* Equipo e identidad: acceso directo para cargar a una persona nueva en la obra. */
+.addPerson{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 14px;padding:12px 14px;border:1px solid #c9d8ee;border-radius:12px;background:#f1f6fe}
+.addPerson a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:#173f73;color:#fff;font-weight:650;text-decoration:none}
+.addPerson a:hover{background:#1f5293}
+.addPerson a:focus-visible{outline:3px solid #246ade;outline-offset:3px}
+.addPerson span{flex:1 1 240px;font-size:.88rem;color:#425873;line-height:1.45}
