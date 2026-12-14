@@ -52,3 +52,7 @@
 /* Borradores: aviso corto sobre los intentos sin confirmar; ayuda del Excel legible. */
 .savedHint{margin:.2rem 0 .5rem;font-size:.8rem;opacity:.85}
 .fileDetails[data-spreadsheet-help] p{margin:.45rem 0;line-height:1.5}
+/* Borradores agrupados por estado; los intentos sin leer quedan atenuados. */
+.draftGroup{margin:.4rem 0 .8rem}
+.groupTitle{margin:.2rem 0 .4rem;font-size:.82rem;font-weight:700;letter-spacing:.02em}
+.draftGroup[data-draft-group=failed] button,.draftGroup[data-draft-group=history] button{opacity:.78}

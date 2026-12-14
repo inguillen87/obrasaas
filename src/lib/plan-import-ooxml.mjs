@@ -122,7 +122,7 @@ async function workbook(bytes,contentType) {
   const stringRel=[...rels.values()].filter(rel=>rel.type===relationshipNS+'/sharedStrings');if(stringRel.length>1)fail();const strings=[];
   if(stringRel.length){const shared=xml(await container.read(stringRel[0].target),'sst',spreadsheetNS,container.check);for(const s of children(shared,'si')){if(strings.length>=PLAN_OOXML_LIMITS.strings)fail();strings.push(richText(s));}}
   let sourceStyles;
-  return {async sheet(name){const sheet=sheets.get(name);if(!sheet?.visible)fail('PLAN_IMPORT_SPREADSHEET_PROFILE_REQUIRED');return sheetCells(await container.read(sheet.target),strings,container.check);},async measurementSheet(name,columns){const sheet=sheets.get(name);if(!sheet?.visible)fail('PLAN_IMPORT_SPREADSHEET_PROFILE_REQUIRED');if(!sourceStyles){const matches=[...rels.values()].filter(rel=>rel.type===relationshipNS+'/styles');if(matches.length>1)fail();sourceStyles=matches.length?measurementStyles(await container.read(matches[0].target),container.check):{formats:new Map(),xfs:[],bases:[]};}return measurementCells(await container.read(sheet.target),strings,sourceStyles,container.check,columns);},has:name=>sheets.has(name),visible:name=>sheets.get(name)?.visible===true,close:container.close};
+  return {async sheet(name){const sheet=sheets.get(name);if(!sheet?.visible)fail('PLAN_IMPORT_SPREADSHEET_PROFILE_REQUIRED');return sheetCells(await container.read(sheet.target),strings,container.check);},async measurementSheet(name,columns){const sheet=sheets.get(name);if(!sheet?.visible)fail('PLAN_IMPORT_SPREADSHEET_PROFILE_REQUIRED');if(!sourceStyles){const matches=[...rels.values()].filter(rel=>rel.type===relationshipNS+'/styles');if(matches.length>1)fail();sourceStyles=matches.length?measurementStyles(await container.read(matches[0].target),container.check):{formats:new Map(),xfs:[],bases:[]};}return measurementCells(await container.read(sheet.target),strings,sourceStyles,container.check,columns);},has:name=>sheets.has(name),visible:name=>sheets.get(name)?.visible===true,visibleNames:()=>[...sheets].filter(([,item])=>item.visible).map(([name])=>name),async textSheet(name){const sheet=sheets.get(name);if(!sheet?.visible)fail();return textCells(await container.read(sheet.target),strings,container.check);},async numberFormats(){const matches=[...rels.values()].filter(rel=>rel.type===relationshipNS+'/styles');if(matches.length>1)fail();return matches.length?textStyles(await container.read(matches[0].target),container.check):{formats:new Map(),xfs:[]};},date1904:['1','true'].includes(attr(child(tree,'workbookPr'),'date1904')),close:container.close};
  }catch(error){container.close();throw error;}
 }
 // Separate, detached provenance for the opt-in physical-quantity profile. The
@@ -391,5 +391,59 @@ export async function extractCypInvestmentOoxml(bytes,contentType){
   const spreadsheet=safeCypInvestmentAnalysis({version:5,profile:PLAN_CYP_INVESTMENT_PROFILE,sourceSha256:createHash('sha256').update(Buffer.from(bytes)).digest('hex'),kind:'PLANNED_MONETARY_INVESTMENT',monthly,weekly,comparison:cypInvestmentComparison(weekly)});
   if(!spreadsheet)fail('PLAN_IMPORT_SPREADSHEET_PROFILE_REQUIRED');
   return {rows:[],spreadsheet,warnings:['Se conservaron las 12 columnas mensuales y las 48 columnas semanales de inversión prevista del archivo original. No se crearon tareas ni se importaron cantidades físicas.','Los períodos son 12 grupos de cuatro semanas ordinales; no son fechas de calendario. La moneda sigue por confirmar. Los cachés guardados no se recalcularon; no se ejecutaron macros ni referencias externas.',...(spreadsheet.comparison.status==='DIFFERENT'?[`La suma semanal y el total guardado difieren exactamente en ${spreadsheet.comparison.differenceDecimalText}. Los valores originales se conservan sin ajustar; requieren revisión explícita.`]:[])]};
+ }catch(error){if(error instanceof WorkspaceError)throw error;fail();}finally{book?.close();}
+}
+
+// Assisted reading of any layout: visible sheets become bounded plain text.
+// Only stored values are read; formulas are not evaluated and macros never run.
+export const PLAN_WORKBOOK_TEXT_LIMIT=60000;
+function textCells(bytes,strings,check){
+ const root=xml(bytes,'worksheet',spreadsheetNS,check),cells=[];
+ if(children(root,'sheetData').length!==1)fail();
+ for(const row of children(child(root,'sheetData'),'row'))for(const cell of children(row,'c')){
+  check();const address=attr(cell,'r');if(!/^[A-Z]{1,3}[1-9]\d{0,5}$/.test(address||'')||cells.length>=PLAN_OOXML_LIMITS.cells)fail();
+  if(['v','is'].some(name=>children(cell,name).length>1))fail();
+  const type=attr(cell,'t')||'n',v=child(cell,'v');let value=v?.value??null;
+  if(type==='s'){const index=number(value);if(!Number.isSafeInteger(index)||index<0||index>=strings.length)fail();value=strings[index];}
+  else if(type==='inlineStr'){const inline=child(cell,'is');value=inline?richText(inline):null;}
+  else if(type==='e')value=null;
+  else if(!['n','str','b','d'].includes(type))fail();
+  cells.push({address,type,value,style:attr(cell,'s')??null});
+ }
+ return cells;
+}
+function textStyles(bytes,check){
+ const root=xml(bytes,'styleSheet',spreadsheetNS,check),formats=new Map(),xfs=[];
+ for(const format of children(child(root,'numFmts'),'numFmt')){const id=attr(format,'numFmtId'),code=attr(format,'formatCode');if(/^\d{1,4}$/.test(id||'')&&typeof code==='string'&&code.length<=500)formats.set(id,code);}
+ for(const xf of children(child(root,'cellXfs'),'xf'))xfs.push(attr(xf,'numFmtId')??'0');
+ return {formats,xfs};
+}
+const builtinDateFormats=new Set(['14','15','16','17','18','19','20','21','22','45','46','47']);
+const dateFormatCode=code=>typeof code==='string'&&/[dy]/i.test(code.replace(/"[^"]*"|\[[^\]]*\]|\\./g,''));
+const workbookCellText=value=>String(value).replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,200);
+export async function extractWorkbookText(bytes,contentType,{limit=PLAN_WORKBOOK_TEXT_LIMIT}={}){
+ let book;
+ try{
+  book=await workbook(bytes,contentType);
+  const styles=await book.numberFormats(),base=book.date1904?Date.UTC(1904,0,1):Date.UTC(1899,11,30);
+  const isDate=style=>{if(style===null||!/^\d{1,5}$/.test(style))return false;const id=styles.xfs[Number(style)];return id!==undefined&&(builtinDateFormats.has(id)||dateFormatCode(styles.formats.get(id)));};
+  const lines=[],sheets=[],skipped=[];let size=0,truncated=false;
+  for(const name of book.visibleNames()){
+   if(truncated){skipped.push(name);continue;}
+   const rows=new Map();
+   for(const cell of await book.textSheet(name)){
+    let value=cell.value;if(value===null||value===undefined)continue;
+    if(cell.type==='n'&&isDate(cell.style)){const serial=Number(value);if(Number.isFinite(serial)&&serial>=1&&serial<2958466)value=new Date(base+Math.floor(serial)*86400000).toISOString().slice(0,10);}
+    else if(cell.type==='b')value=value==='1'?'VERDADERO':'FALSO';
+    const shown=workbookCellText(value);if(!shown)continue;
+    const row=Number(/\d+$/.exec(cell.address)[0]);if(!rows.has(row))rows.set(row,[]);rows.get(row).push(cell.address+'='+shown);
+   }
+   if(!rows.size)continue;
+   const block=['### Hoja: '+workbookCellText(name),...[...rows.keys()].sort((a,b)=>a-b).map(row=>rows.get(row).join(' | '))];
+   let added=0;for(const line of block){if(size+line.length+1>limit){truncated=true;break;}lines.push(line);size+=line.length+1;added++;}
+   if(added>1)sheets.push(name);else if(truncated){lines.length-=added;skipped.push(name);}
+  }
+  if(!lines.length)fail('PLAN_IMPORT_SPREADSHEET_EMPTY');
+  return {text:lines.join('\n'),sheets,skipped,truncated};
  }catch(error){if(error instanceof WorkspaceError)throw error;fail();}finally{book?.close();}
 }
