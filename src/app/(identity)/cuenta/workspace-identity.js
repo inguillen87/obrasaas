@@ -12,6 +12,26 @@ import {OnboardingGuide} from './onboarding-guide';
 import styles from './workspace.module.css';
 import identityStyles from '../identity.module.css';
 import {IdentityLoadingNotice} from '../identity-load-guard';
+// Cada consulta pedía a Clerk un token nuevo (0,6 a 1,5 s cada uno, servicio en EE. UU.)
+// y eso encadenaba esperas al abrir la obra. Un token ya recibido se reutiliza unos
+// segundos: el servidor acepta tokens de hasta 5 minutos y cada cambio de sesión u
+// organización usa su propia memoria. Un pedido pendiente nunca se comparte, así un
+// token demorado o vencido no bloquea el reintento.
+const TOKEN_REUSE_MS=15000,FRESH_SESSION={skipCache:true},FRESH_PROFILE={template:'obrasaas-bootstrap-v1',skipCache:true};
+function useRecentToken(getToken,options,key){
+ const cache=useRef(null),latest=useRef(0);
+ return useCallback(()=>{
+  const entry=cache.current,now=Date.now();
+  if(entry&&entry.key===key&&now>=entry.at&&now-entry.at<TOKEN_REUSE_MS)return Promise.resolve(entry.token);
+  const issued=now,request=++latest.current;
+  return Promise.resolve(getToken(options)).then(token=>{
+   // Sólo el último pedido emitido puede quedar en memoria: uno anterior y demorado no reemplaza al vigente.
+   if(request!==latest.current)return token;
+   if(typeof token==='string'&&token)cache.current={key,at:issued,token};else if(cache.current?.key===key)cache.current=null;
+   return token;
+  },error=>{if(request===latest.current&&cache.current?.key===key)cache.current=null;throw error;});
+ },[getToken,options,key]);
+}
 export function WorkspaceIdentityPanel(){
  const params=useSearchParams(),returnPath=identityAccountReturnPath(params),initialProjectId=identityWorkspaceProjectHint(params),initialPlanId=identityWorkspacePlanHint(params);
  const invitationPending=['participar','oficina','__clerk_ticket','__clerk_status'].some(name=>params.has(name));
@@ -21,8 +41,9 @@ export function WorkspaceIdentityPanel(){
  const clerk=useClerk(),{isLoaded:userLoaded,user}=useUser();
  const openOrganizationCreator=useCallback(()=>clerk.openCreateOrganization({afterCreateOrganizationUrl:returnPath,skipInvitationScreen:true}),[clerk,returnPath]);
  const canOpenCreator=isLoaded&&isSignedIn&&!orgId&&mayEnterFirstProject&&clerk.loaded&&userLoaded&&user?.id===userId&&user?.createOrganizationEnabled===true;
- const sessionToken=useCallback(()=>getToken({skipCache:true}),[getToken]);
- const profileToken=useCallback(()=>getToken({template:'obrasaas-bootstrap-v1',skipCache:true}),[getToken]);
+ const tokenKey=[userId,sessionId,orgId,orgRole].join('|');
+ const sessionToken=useRecentToken(getToken,FRESH_SESSION,tokenKey);
+ const profileToken=useRecentToken(getToken,FRESH_PROFILE,tokenKey);
  const contextKey=JSON.stringify([isLoaded,isSignedIn,userId,orgId,sessionId,orgRole]);
  return <WorkspaceIdentityContext key={contextKey} contextKey={contextKey} returnPath={returnPath} signInPath={identitySignInPath(params)} initialProjectId={initialProjectId} initialPlanId={initialPlanId} mayEnterFirstProject={mayEnterFirstProject} invitationPending={invitationPending} openOrganizationCreator={canOpenCreator?openOrganizationCreator:null} isLoaded={isLoaded} isSignedIn={isSignedIn} userId={userId} sessionId={sessionId} orgId={orgId} orgRole={orgRole} organization={organization} sessionToken={sessionToken} profileToken={profileToken}/>;
 }
