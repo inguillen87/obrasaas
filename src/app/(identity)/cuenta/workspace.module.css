@@ -133,3 +133,4 @@
 .liveLine>div{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
 .liveLine p{margin:0;font-size:.78rem;line-height:1.4;color:#9fb6cb}
 .liveLine button{min-height:34px;padding:.3rem .7rem;font-size:.76rem}
+.versionNotice{position:sticky;top:8px;z-index:30;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#163a2f;border:1px solid #3f8f72;color:#e6f6ef;font-size:.92rem;line-height:1.45}.versionNotice button{min-height:40px;padding:8px 14px;border-radius:9px;border:1px solid #8ad1b3;background:#8ad1b3;color:#0b2a20;font:inherit;font-weight:700;cursor:pointer}.versionNotice button:focus-visible{outline:3px solid #3d90b6;outline-offset:3px}
