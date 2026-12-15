@@ -1,6 +1,7 @@
 {
   "version": 2,
   "framework": "nextjs",
+  "regions": ["gru1"],
   "functions": {
     "src/app/api/meta/customer-callback/route.js": {
       "regions": ["gru1"]
