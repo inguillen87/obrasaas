@@ -1,5 +1,5 @@
 'use client';
-import {useCallback,useLayoutEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {useAuth,useClerk,useOrganization,useUser,OrganizationSwitcher} from '@clerk/nextjs';
 import {useSearchParams} from 'next/navigation';
 import Link from 'next/link';
@@ -31,6 +31,26 @@ function useRecentToken(getToken,options,key){
    return token;
   },error=>{if(request===latest.current&&cache.current?.key===key)cache.current=null;throw error;});
  },[getToken,options,key]);
+}
+// Una pestaña abierta sigue con el código con el que se cargó. Al volver a la pestaña
+// (y cada 10 minutos) comparamos la revisión pública del sitio con la que se compiló
+// este código (variable de sistema de Vercel); si cambió, avisamos para recargar. Sin
+// esa revisión (desarrollo local, pruebas) no se consulta nada. Nunca recargamos solos: así no se pierde
+// un borrador ni un recibo en curso.
+const SITE_REVISION=/^[a-f0-9]{40}$/,REVISION_CHECK_MS=10*60*1000,BUILD_REVISION=process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA||'';
+function VersionWatch(){
+ const [outdated,markOutdated]=useState(false);
+ useEffect(()=>{
+  if(!SITE_REVISION.test(BUILD_REVISION))return;
+  let stopped=false,controller=null;
+  const read=async()=>{controller?.abort();controller=new AbortController();const response=await fetch('/api/health',{cache:'no-store',credentials:'omit',signal:controller.signal});if(!response.ok)return null;const value=(await response.json())?.sourceRevision;return SITE_REVISION.test(value||'')?value:null;};
+  const check=async()=>{if(stopped||document.visibilityState!=='visible')return;try{const current=await read();if(!stopped&&current&&current!==BUILD_REVISION)markOutdated(true);}catch{/* Sin red o cancelado: se reintenta luego. */}};
+  const timer=setInterval(check,REVISION_CHECK_MS);
+  document.addEventListener('visibilitychange',check);
+  return()=>{stopped=true;controller?.abort();clearInterval(timer);document.removeEventListener('visibilitychange',check);};
+ },[]);
+ if(!outdated)return null;
+ return <div className={styles.versionNotice} role="status" data-version-outdated><span>Hay una versión nueva de ObraSaaS. Guardá lo que estés haciendo y actualizá para verla.</span><button type="button" onClick={()=>window.location.reload()}>Actualizar</button></div>;
 }
 export function WorkspaceIdentityPanel(){
  const params=useSearchParams(),returnPath=identityAccountReturnPath(params),initialProjectId=identityWorkspaceProjectHint(params),initialPlanId=identityWorkspacePlanHint(params);
@@ -78,6 +98,7 @@ function WorkspaceIdentityContext({contextKey,returnPath,signInPath,initialProje
  if(!isLoaded)return <IdentityLoadingNotice/>;
  if(!isSignedIn)return <section role="alert"><p>La sesión terminó. Volvé a ingresar antes de consultar una obra.</p><Link href={signInPath} className={identityStyles.home}>Volver a ingresar</Link></section>;
  return <>
+  <VersionWatch/>
   <details className={styles.startGuide} open={!orgId?true:undefined}><summary>Guía de inicio<span>Empresa, equipo y WhatsApp</span></summary><OnboardingGuide key={`guide:${contextKey}`} orgId={orgId} orgRole={orgRole} observation={guideObservation?.contextKey===contextKey?guideObservation.value:null}/></details>
   <ParticipantSelfServicePanel key={`join:${userId}:${orgId||'personal'}:${sessionId}:${orgRole||'personal'}:${returnPath}`} getSessionToken={sessionToken}/>
   <OfficeJoinPanel key={`office:${contextKey}:${returnPath}`} getSessionToken={sessionToken}/>
