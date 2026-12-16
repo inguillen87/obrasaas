@@ -16,7 +16,7 @@ export function portfolioProjectStatus(project) {
 export function PortfolioOverviewPanel(props) {
   return <PortfolioOverviewContent key={`${props.scope}:${props.role}`} {...props}/>;
 }
-function PortfolioOverviewContent({scope,role,getSessionToken,onOpenProject,onAccessRejected,locked=false}) {
+function PortfolioOverviewContent({scope,role,getSessionToken,onOpenProject,onAccessRejected,locked=false,actionPending=false}) {
   const request=useWorkspaceRequest(getSessionToken);
   const [expanded,setExpanded]=useState(false),[snapshot,setSnapshot]=useState(null),[loading,setLoading]=useState(false),[notice,setNotice]=useState('');
   const mounted=useRef(false),generation=useRef(0),controller=useRef(null),latest=useRef(null);
@@ -48,7 +48,7 @@ function PortfolioOverviewContent({scope,role,getSessionToken,onOpenProject,onAc
     onOpenProject?.(project.id,{scope,role,project});
   };
   return <section className={styles.panel} aria-labelledby="portfolio-overview-title" aria-busy={loading}>
-    <div className={styles.heading}><div><h3 id="portfolio-overview-title"><Layers3 size={19} aria-hidden="true"/>Resumen de obras</h3><p>Revisá la planificación y los bloqueos de las obras disponibles para tu cuenta.</p></div><button type="button" disabled={locked||loading} onClick={()=>consult()}><RefreshCw size={16} aria-hidden="true"/>{expanded?'Actualizar resumen':'Consultar resumen'}</button></div>
+    <div className={styles.heading}><div><h3 id="portfolio-overview-title"><Layers3 size={19} aria-hidden="true"/>Resumen de obras</h3><p>Revisá la planificación y los bloqueos de las obras disponibles para tu cuenta.</p></div><button type="button" disabled={locked||loading} onClick={()=>consult()}><RefreshCw size={16} aria-hidden="true"/>{expanded?'Actualizar resumen':'Consultar resumen'}</button></div>{actionPending&&<p className={styles.lockedHint} data-portfolio-locked>Se habilita cuando termines o canceles la acción en curso. La encontrás en “Acciones en curso”, en el menú de la obra.</p>}
     {expanded&&<div className={styles.body}>
       <div role="status" aria-live="polite">{notice&&<p className={styles.notice}>{notice}</p>}{loading&&<p className={styles.loading}><LoaderCircle size={17} aria-hidden="true"/>Consultando obras autorizadas…</p>}</div>
       {snapshot&&<><p className={styles.caption}>{snapshot.projects.length} {snapshot.projects.length===1?'obra consultada':'obras consultadas'}{snapshot.nextCursor?' · Hay más obras para consultar':''}. Estado de las tareas al consultar.</p>
