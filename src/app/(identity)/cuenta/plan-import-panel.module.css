@@ -30,6 +30,10 @@
 .actions .primary{background:#f7b94d;color:#102030;border-color:#f7b94d}
 .receipt,.recovery{padding:.8rem;background:#122e29;color:#c1ece0;border:1px solid #497f71;border-radius:8px;font-size:.85rem;overflow-wrap:anywhere}
 .recovery button{margin:.4rem .4rem 0 0}
+.reading{margin:.5rem 0;padding:.55rem .7rem;border-radius:.5rem;background:#0d2420;border:1px solid #3d90b6;color:#e3f6ff;font-weight:600}
+.reading::after{content:"";display:block;height:3px;margin-top:.45rem;border-radius:2px;background:linear-gradient(90deg,#3d90b6,#7fd0f0);opacity:.55}
+@media (prefers-reduced-motion:no-preference){.reading::after{animation:plan-reading 1.2s ease-in-out infinite alternate}}
+@keyframes plan-reading{from{opacity:.25}to{opacity:1}}
 @media(max-width:540px){.panel{padding:.8rem}.heading{flex-wrap:wrap}.dates{grid-template-columns:1fr}.actions button,.upload>button{width:100%}}
 
 .panel select{min-height:44px}

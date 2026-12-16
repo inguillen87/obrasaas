@@ -12,6 +12,7 @@ import {OnboardingGuide} from './onboarding-guide';
 import styles from './workspace.module.css';
 import identityStyles from '../identity.module.css';
 import {IdentityLoadingNotice} from '../identity-load-guard';
+import {fieldQrFromLink,stashFieldQr} from './field-qr-reader.mjs';
 // Cada consulta pedía a Clerk un token nuevo (0,6 a 1,5 s cada uno, servicio en EE. UU.)
 // y eso encadenaba esperas al abrir la obra. Un token ya recibido se reutiliza unos
 // segundos: el servidor acepta tokens de hasta 5 minutos y cada cambio de sesión u
@@ -51,6 +52,20 @@ function VersionWatch(){
  },[]);
  if(!outdated)return null;
  return <div className={styles.versionNotice} role="status" data-version-outdated><span>Hay una versión nueva de ObraSaaS. Guardá lo que estés haciendo y actualizá para verla.</span><button type="button" onClick={()=>window.location.reload()}>Actualizar</button></div>;
+}
+// Un QR de fichaje escaneado con la cámara del celular abre /cuenta?obra=…#q=…: se guarda
+// sólo en esta pestaña (15 min), se quita de la barra de direcciones y se completa al
+// registrar la entrada o salida en esa obra.
+function FieldQrLinkWatch(){
+ const s=useState(''),notice=s[0],show=s[1];
+ useEffect(()=>{
+  const json=fieldQrFromLink(window.location.href);if(!json)return;
+  const qr=stashFieldQr(json);
+  try{window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search);}catch{/* La dirección queda igual; el QR ya está guardado. */}
+  show(qr?'QR de fichaje leído. En esta obra, abrí la jornada y registrá la entrada o la salida: el sector y el QR se completan solos.':'Este QR de fichaje no se pudo leer. Pedí uno nuevo a la dirección de obra.');
+ },[show]);
+ if(!notice)return null;
+ return <div className={styles.versionNotice} role="status" data-field-qr-link><span>{notice}</span><button type="button" onClick={()=>show('')}>Entendido</button></div>;
 }
 export function WorkspaceIdentityPanel(){
  const params=useSearchParams(),returnPath=identityAccountReturnPath(params),initialProjectId=identityWorkspaceProjectHint(params),initialPlanId=identityWorkspacePlanHint(params);
@@ -98,7 +113,7 @@ function WorkspaceIdentityContext({contextKey,returnPath,signInPath,initialProje
  if(!isLoaded)return <IdentityLoadingNotice/>;
  if(!isSignedIn)return <section role="alert"><p>La sesión terminó. Volvé a ingresar antes de consultar una obra.</p><Link href={signInPath} className={identityStyles.home}>Volver a ingresar</Link></section>;
  return <>
-  <VersionWatch/>
+  <VersionWatch/><FieldQrLinkWatch/>
   <details className={styles.startGuide} open={!orgId?true:undefined}><summary>Guía de inicio<span>Empresa, equipo y WhatsApp</span></summary><OnboardingGuide key={`guide:${contextKey}`} orgId={orgId} orgRole={orgRole} observation={guideObservation?.contextKey===contextKey?guideObservation.value:null}/></details>
   <ParticipantSelfServicePanel key={`join:${userId}:${orgId||'personal'}:${sessionId}:${orgRole||'personal'}:${returnPath}`} getSessionToken={sessionToken}/>
   <OfficeJoinPanel key={`office:${contextKey}:${returnPath}`} getSessionToken={sessionToken}/>
