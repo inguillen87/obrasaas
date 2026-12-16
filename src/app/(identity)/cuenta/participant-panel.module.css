@@ -140,3 +140,7 @@
 .options summary{padding:10px 0}
 .evidenceGrid .evidence{margin-top:8px}
 .card .viewAll{margin-top:8px}
+/* Solicitudes de ingreso: datos de contacto en líneas juntas. */
+.card[data-intake-row] p{margin:2px 0;line-height:1.45}
+.card[data-intake-row] strong{display:block;margin-bottom:4px}
+.card[data-intake-row]>button{margin-top:8px}
