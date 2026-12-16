@@ -4,10 +4,33 @@ const invalidQr=()=>Object.assign(new Error('El QR no corresponde a este sector 
 const boundedContent=value=>typeof value==='string'&&value.length>0&&value.length<=MAX_CONTENT_LENGTH?value:null;
 
 export function parseFieldQr(raw,{projectId,sectorId}={}){
+ const linked=fieldQrFromLink(raw);if(linked)raw=linked;
  if(!boundedContent(raw)||!validId(projectId)||!validId(sectorId))throw invalidQr();
  let value;try{value=JSON.parse(raw);}catch{throw invalidQr();}
  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).sort().join('|')!=='projectId|sectorId|token|version'||value.version!==1||value.projectId!==projectId||value.sectorId!==sectorId||typeof value.token!=='string'||!/^[a-f0-9]{64}$/.test(value.token))throw invalidQr();
  return raw;
+}
+
+// Los QR impresos nuevos son un enlace a ObraSaaS: la cámara del celular los abre
+// directo. El contenido va en el fragmento (#q=…), que el navegador no envía a ningún
+// servidor ni buscador. Los QR viejos (JSON) se siguen aceptando.
+export const FIELD_QR_STASH='obrasaas.field-qr.v1';
+const FIELD_QR_STASH_MS=15*60*1000;
+export function fieldQrFromLink(raw){
+ if(typeof raw!=='string')return null;const text=raw.trim();
+ if(text.length>MAX_CONTENT_LENGTH||!/^https?:\/\/[^/?#]+\/cuenta[?#]/i.test(text))return null;
+ const match=/#q=([A-Za-z0-9_-]{8,2000})$/.exec(text);if(!match)return null;
+ try{const b64=match[1].replace(/-/g,'+').replace(/_/g,'/'),json=atob(b64+'==='.slice((b64.length+3)%4));return /^\{[\x20-\x7e]*\}$/.test(json)?json:null;}catch{return null;}
+}
+export function stashFieldQr(json){
+ try{const value=JSON.parse(json);if(value?.version!==1||!validId(value.projectId)||!validId(value.sectorId)||!/^[a-f0-9]{64}$/.test(value.token||''))return null;
+  sessionStorage.setItem(FIELD_QR_STASH,JSON.stringify({raw:json,projectId:value.projectId,sectorId:value.sectorId,at:Date.now()}));return {projectId:value.projectId,sectorId:value.sectorId};}catch{return null;}
+}
+export function takeStashedFieldQr(projectId,sectorIds){
+ try{const text=sessionStorage.getItem(FIELD_QR_STASH);if(!text)return null;const value=JSON.parse(text);
+  if(!value||typeof value.at!=='number'||Date.now()-value.at>FIELD_QR_STASH_MS||typeof value.raw!=='string'){sessionStorage.removeItem(FIELD_QR_STASH);return null;}
+  if(value.projectId!==projectId||!sectorIds.includes(value.sectorId))return null;
+  sessionStorage.removeItem(FIELD_QR_STASH);return {sectorId:value.sectorId,raw:value.raw};}catch{return null;}
 }
 
 // Camera ownership stays in the component. This reader only inspects a local

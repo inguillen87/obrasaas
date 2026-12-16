@@ -186,10 +186,18 @@ ${names(sectorLines, 99, 25, 32)}
 <text x="32" y="${projectY + 3}" font-size="16">Obra</text>
 ${names(projectLines, projectY + 30, 20, 25)}
 <g transform="translate(60 ${matrixY})">${matrixSvg}</g>
-<text x="240" y="${matrixY + 388}" text-anchor="middle" font-size="18">Para fichar, elegí «Leer QR con cámara».</text>
+<text x="240" y="${matrixY + 388}" text-anchor="middle" font-size="18">Escaneá con la cámara del celular para fichar.</text>
 <text x="240" y="${matrixY + 413}" text-anchor="middle" font-size="14">Referencia · ${reference}</text>
 </g></svg>`;
   return {svg, filename};
+}
+
+// El QR impreso abre ObraSaaS con la cámara del celular (sin elegir antes «Leer QR»).
+// El contenido viaja en el fragmento (#q=…), que el navegador no envía al servidor ni
+// a buscadores; ObraSaaS lo valida igual que el QR leído dentro de la app.
+export function fieldQrLink(payload,origin='https://obrasaas.com'){
+  const {projectId}=JSON.parse(payload);
+  return `${origin}/cuenta?${new URLSearchParams({obra:projectId})}#q=${Buffer.from(payload,'utf8').toString('base64url')}`;
 }
 
 export function createFieldQrHandler({verify,workspace,toSvg}) {
