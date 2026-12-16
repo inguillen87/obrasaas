@@ -24,7 +24,7 @@ export function WorkspaceToolsNavigation({canManageIntegrations=false,canImportP
    {secondary.length>0&&<details className={styles.settings} open={secondary.some(id=>workspaceDestination(id).section===activeSection)||undefined}><summary><Settings2 size={18} aria-hidden="true"/>Configuración</summary><div className={styles.secondary}>{groups.map(([label,ids])=><div key={label} className={styles.group} role="group" aria-label={label}><p className={styles.groupLabel} aria-hidden="true">{label}</p>{ids.map(id=>renderLink(id))}</div>)}</div></details>}
    {role==='ADMIN'&&<div className={styles.billing}>{renderLink('company-subscription-title',CreditCard)}</div>}
   </div>
-  {outstanding.length>0&&<div className={styles.pending} role="status" aria-live="polite"><strong><Clock3 size={16} aria-hidden="true"/>Acciones en curso</strong><p>Tus borradores se conservan en estas secciones.</p>{outstanding.map(id=>renderLink(id))}</div>}
+  {outstanding.length>0&&<div className={styles.pending} id="workspace-pending-actions" role="status" aria-live="polite"><strong><Clock3 size={16} aria-hidden="true"/>Acciones en curso</strong><p>Tus borradores se conservan en estas secciones.</p>{outstanding.map(id=>renderLink(id))}</div>}
   <a className={styles.help} href="/manual" target="_blank" rel="noopener noreferrer">Centro de ayuda ↗</a>
  </nav>;
 }

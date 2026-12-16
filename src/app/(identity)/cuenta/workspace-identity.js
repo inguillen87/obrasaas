@@ -61,8 +61,9 @@ function FieldQrLinkWatch(){
  useEffect(()=>{
   const json=fieldQrFromLink(window.location.href);if(!json)return;
   const qr=stashFieldQr(json);
-  try{window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search);}catch{/* La dirección queda igual; el QR ya está guardado. */}
-  show(qr?'QR de fichaje leído. En esta obra, abrí la jornada y registrá la entrada o la salida: el sector y el QR se completan solos.':'Este QR de fichaje no se pudo leer. Pedí uno nuevo a la dirección de obra.');
+  // Se quita el contenido de la dirección y se va directo a Jornada (el panel se abre solo).
+  try{window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search+(qr?'#field-title':''));window.dispatchEvent(new Event('hashchange'));}catch{/* La dirección queda igual; el QR ya está guardado. */}
+  show(qr?'QR de fichaje leído. Tocá Entrada o Salida en Jornada: el sector y el QR se completan solos.':'Este QR de fichaje no se pudo leer. Pedí uno nuevo a la dirección de obra.');
  },[show]);
  if(!notice)return null;
  return <div className={styles.versionNotice} role="status" data-field-qr-link><span>{notice}</span><button type="button" onClick={()=>show('')}>Entendido</button></div>;
