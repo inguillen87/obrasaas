@@ -2760,3 +2760,11 @@ select.form-input option {
   }
 }
 
+
+/* Transiciones suaves del panel: sólo opacidad (no mueve elementos ni afecta capas fijas como la cámara) y nunca con "reducir movimiento". */
+@media (prefers-reduced-motion: no-preference) {
+  [data-workspace-screen]:not([hidden]) { animation: os-screen-in 0.2s ease-out both; }
+  details[open] > :not(summary) { animation: os-reveal 0.18s ease-out both; }
+}
+@keyframes os-screen-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes os-reveal { from { opacity: 0; } to { opacity: 1; } }
