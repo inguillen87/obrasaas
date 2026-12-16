@@ -55,3 +55,6 @@
 .metric[data-needs-action=true]{border-color:#9e7b47;border-left:4px solid #e0a43a;background:linear-gradient(120deg,#2a2412,#0e1e30)}
 .metric[data-needs-action=true] dt,.metric[data-needs-action=true] dt svg{color:#f6cf86}
 .metric[data-needs-action=true] dd{color:#f6cf86}
+/* Tareas en el celular: título y estado en una línea y los dos botones lado a lado (antes ~400 px por tarea). */
+@media(max-width:640px){.taskHeading{flex-direction:row;flex-wrap:wrap;align-items:center;gap:.5rem}.taskBody{gap:.6rem;margin-top:.7rem}.taskActions{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.7rem;padding-top:.6rem}.taskActions button{width:100%;white-space:normal;line-height:1.25}}
+@media(max-width:330px){.taskActions{grid-template-columns:1fr}}

@@ -40993,7 +40993,7 @@
           },
           {
             "path": "src/app/(identity)/cuenta/schedule-workbench.module.css",
-            "sha256": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18"
+            "sha256": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b"
           },
           {
             "path": "src/app/(identity)/cuenta/site-purchase-panel.js",
@@ -41616,7 +41616,7 @@
           },
           {
             "path": "src/app/(identity)/cuenta/schedule-workbench.module.css",
-            "sha256": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18"
+            "sha256": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b"
           },
           {
             "path": "src/app/(identity)/cuenta/site-purchase-view.mjs",
@@ -43519,7 +43519,7 @@
           },
           {
             "path": "src/app/(identity)/cuenta/schedule-workbench.module.css",
-            "sha256": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18"
+            "sha256": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b"
           },
           {
             "path": "src/app/(identity)/cuenta/selfie-handoff-desktop.js",
@@ -62003,7 +62003,7 @@
             },
             {
               "path": "src/app/(identity)/cuenta/schedule-workbench.module.css",
-              "sha256": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18"
+              "sha256": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b"
             },
             {
               "path": "src/app/(identity)/cuenta/site-purchase-panel.js",
@@ -62713,7 +62713,7 @@
             },
             {
               "path": "src/app/(identity)/cuenta/schedule-workbench.module.css",
-              "sha256": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18"
+              "sha256": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b"
             },
             {
               "path": "src/app/(identity)/cuenta/site-purchase-panel.js",
@@ -69280,7 +69280,7 @@
             },
             {
               "path": "src/app/(identity)/cuenta/schedule-workbench.module.css",
-              "sha256": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18"
+              "sha256": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b"
             },
             {
               "path": "src/app/(identity)/cuenta/session-recovery.js",
@@ -70118,7 +70118,7 @@
             },
             {
               "path": "src/app/(identity)/cuenta/schedule-workbench.module.css",
-              "sha256": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18"
+              "sha256": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b"
             },
             {
               "path": "src/app/(identity)/cuenta/session-recovery.js",
@@ -79460,13 +79460,13 @@
           "path": "src/app/(identity)/cuenta/schedule-workbench.module.css",
           "status": "MODIFIED",
           "previousSha256": "6643a7082034e523d9aaa9ba23195634dbfdd7a37cdf0cb3b9f02cbd13f5e11b",
-          "currentSha256": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18",
+          "currentSha256": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b",
           "previousBytes": 10755,
-          "currentBytes": 11116,
+          "currentBytes": 11604,
           "inverseHunks": [
             {
               "currentOffsetCharacters": 10755,
-              "currentText": "/* Indicadores que piden acción: mismo ámbar que «Falta» en el resumen de obra. */\n.metric[data-needs-action=true]{border-color:#9e7b47;border-left:4px solid #e0a43a;background:linear-gradient(120deg,#2a2412,#0e1e30)}\n.metric[data-needs-action=true] dt,.metric[data-needs-action=true] dt svg{color:#f6cf86}\n.metric[data-needs-action=true] dd{color:#f6cf86}\n",
+              "currentText": "/* Indicadores que piden acción: mismo ámbar que «Falta» en el resumen de obra. */\n.metric[data-needs-action=true]{border-color:#9e7b47;border-left:4px solid #e0a43a;background:linear-gradient(120deg,#2a2412,#0e1e30)}\n.metric[data-needs-action=true] dt,.metric[data-needs-action=true] dt svg{color:#f6cf86}\n.metric[data-needs-action=true] dd{color:#f6cf86}\n/* Tareas en el celular: título y estado en una línea y los dos botones lado a lado (antes ~400 px por tarea). */\n@media(max-width:640px){.taskHeading{flex-direction:row;flex-wrap:wrap;align-items:center;gap:.5rem}.taskBody{gap:.6rem;margin-top:.7rem}.taskActions{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.7rem;padding-top:.6rem}.taskActions button{width:100%;white-space:normal;line-height:1.25}}\n@media(max-width:330px){.taskActions{grid-template-columns:1fr}}\n",
               "previousText": ""
             }
           ]
@@ -91265,7 +91265,7 @@
         {
           "pointer": "/planBudgetCurrentRevision/ownRuntimeDiagnosticAdvance/metadataInverse/30/after/109/sha256",
           "before": "6643a7082034e523d9aaa9ba23195634dbfdd7a37cdf0cb3b9f02cbd13f5e11b",
-          "after": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18"
+          "after": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b"
         },
         {
           "pointer": "/planBudgetCurrentRevision/ownRuntimeDiagnosticAdvance/metadataInverse/30/after/111/sha256",
@@ -91375,7 +91375,7 @@
         {
           "pointer": "/planBudgetCurrentRevision/ownRuntimeDiagnosticAdvance/metadataInverse/30/before/103/sha256",
           "before": "6643a7082034e523d9aaa9ba23195634dbfdd7a37cdf0cb3b9f02cbd13f5e11b",
-          "after": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18"
+          "after": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b"
         },
         {
           "pointer": "/planBudgetCurrentRevision/ownRuntimeDiagnosticAdvance/metadataInverse/30/before/105/sha256",
@@ -91610,7 +91610,7 @@
         {
           "pointer": "/planBudgetCurrentRevision/ownRuntimeDiagnosticAdvance/metadataInverse/62/after/132/sha256",
           "before": "6643a7082034e523d9aaa9ba23195634dbfdd7a37cdf0cb3b9f02cbd13f5e11b",
-          "after": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18"
+          "after": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b"
         },
         {
           "pointer": "/planBudgetCurrentRevision/ownRuntimeDiagnosticAdvance/metadataInverse/62/after/135/sha256",
@@ -91725,7 +91725,7 @@
         {
           "pointer": "/planBudgetCurrentRevision/ownRuntimeDiagnosticAdvance/metadataInverse/62/before/126/sha256",
           "before": "6643a7082034e523d9aaa9ba23195634dbfdd7a37cdf0cb3b9f02cbd13f5e11b",
-          "after": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18"
+          "after": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b"
         },
         {
           "pointer": "/planBudgetCurrentRevision/ownRuntimeDiagnosticAdvance/metadataInverse/62/before/129/sha256",
@@ -93672,7 +93672,7 @@
             },
             {
               "path": "src/app/(identity)/cuenta/schedule-workbench.module.css",
-              "sha256": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18"
+              "sha256": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b"
             },
             {
               "path": "src/app/(identity)/cuenta/site-purchase-panel.js",
@@ -94507,7 +94507,7 @@
             },
             {
               "path": "src/app/(identity)/cuenta/schedule-workbench.module.css",
-              "sha256": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18"
+              "sha256": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b"
             },
             {
               "path": "src/app/(identity)/cuenta/site-purchase-view.mjs",
@@ -103521,7 +103521,7 @@
             },
             {
               "path": "src/app/(identity)/cuenta/schedule-workbench.module.css",
-              "sha256": "6ba5e9917d4fd8423defa5ab172d77c711f23e8c55fb5c287b146146e31b4f18"
+              "sha256": "25b193fa59ca55737de4e4897bd4e8f3817d99c7e8c5a8b65e7acbd812f67e3b"
             },
             {
               "path": "src/app/(identity)/cuenta/selfie-handoff-desktop.js",
