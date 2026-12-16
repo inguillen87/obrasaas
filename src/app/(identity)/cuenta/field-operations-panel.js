@@ -8,7 +8,11 @@ import styles from './field-operations-panel.module.css';
 import {FieldMediaCapture} from './field-media-capture';
 import {FieldMediaPreview} from './field-media-preview';
 import {FieldQrCapture} from './field-qr-capture';
-import {fieldQrFromLink,takeStashedFieldQr} from './field-qr-reader.mjs';
+// QR de fichaje escaneado con la cámara del celular (ver field-qr-reader.mjs): el enlace
+// /cuenta?obra=…#q=… se guarda 15 min en esta pestaña y se usa al registrar entrada o salida.
+const linkedQrKey='obrasaas.field-qr.v1';
+function linkedQrJson(raw){if(typeof raw!=='string')return null;const text=raw.trim(),match=/^https?:\/\/[^/?#]+\/cuenta[?#][^#]*#q=([A-Za-z0-9_-]{8,2000})$/.exec(text);if(!match)return null;try{const b64=match[1].replace(/-/g,'+').replace(/_/g,'/'),json=atob(b64+'==='.slice((b64.length+3)%4));return /^\{[\x20-\x7e]*\}$/.test(json)?json:null;}catch{return null;}}
+function takeLinkedQr(projectId,sectorIds){try{const text=globalThis.sessionStorage?.getItem(linkedQrKey);if(!text)return null;const value=JSON.parse(text);if(!value||typeof value.at!=='number'||Date.now()-value.at>15*60*1000||typeof value.raw!=='string'){sessionStorage.removeItem(linkedQrKey);return null;}if(value.projectId!==projectId||!sectorIds.includes(value.sectorId))return null;sessionStorage.removeItem(linkedQrKey);return {sectorId:value.sectorId,raw:value.raw};}catch{return null;}}
 import {PrivateWorkspaceDownload} from './private-workspace-download';
 import {validateReportedLocation} from '../../../lib/geo.js';
 import {FIELD_MEDIA_PRIVACY_NOTICE,fieldMediaAnalysisConsent,FIELD_VIDEO_PRIVACY_NOTICE,FIELD_VIDEO_PRIVACY_NOTICE_VERSION,FIELD_VIDEO_AUDIO_PRIVACY_NOTICE,fieldVideoAnalysisConsent} from '../../../lib/field-media-privacy.mjs';
@@ -193,7 +197,7 @@ function FieldOperationsPanelInner({projectId,scope,active=false,backgroundBlock
           if(attendanceNeedsLocation(payload.eventType)){
             const feedback=attendanceLocationFeedback(payload.location);
             if(feedback){edit('location',null);throw new Error(feedback);}
-            const raw=(fieldQrFromLink(payload.qrToken)||payload.qrToken)?.trim();
+            const raw=(linkedQrJson(payload.qrToken)||payload.qrToken)?.trim();
             if(raw?.startsWith('{')){const qr=JSON.parse(raw);if(qr.version!==1||qr.projectId!==projectId||qr.sectorId!==payload.sectorId)throw new Error(messages.FIELD_QR_INVALID);payload.qrToken=qr.token;}
             else payload.qrToken=raw||null;
           }else{payload.qrToken=null;payload.location=null;}
@@ -354,7 +358,7 @@ function FieldOperationsPanelInner({projectId,scope,active=false,backgroundBlock
   const attendanceNeedsReview=Boolean(draft?.action==='ATTENDANCE'&&(!attendanceCurrentState||draft.attendanceConflict||p.expectedEventId!==(attendanceCurrent?.id||null)));
   const attendanceUsesLocation=draft?.action==='ATTENDANCE'&&attendanceNeedsLocation(p.eventType);
   const attendanceCanContinue=Boolean(draft?.action==='ATTENDANCE'&&(!draft.attendanceConflict||draft.attendanceConflict.consulted===true)&&attendanceWorkers(p.eventType).some(worker=>worker.id===p.workerId));
-  function startAttendance(eventType){const workerId=attendanceWorkers(eventType)[0]?.id;if(locked||!workerId||!sectorOptions.length)return;const last=journey(workerId);const linked=takeStashedFieldQr(projectId,sectorOptions.map(sector=>sector.id)),key=begin('ATTENDANCE',{workerId,eventType,expectedEventId:last?.id||null,sectorId:linked?.sectorId||sectorOptions[0].id,qrToken:linked?.raw||'',location:null});if(linked&&key)setNotice('QR del sector cargado desde la cámara del celular. Revisá los datos y guardá el fichaje.');}
+  function startAttendance(eventType){const workerId=attendanceWorkers(eventType)[0]?.id;if(locked||!workerId||!sectorOptions.length)return;const last=journey(workerId);const linked=takeLinkedQr(projectId,sectorOptions.map(sector=>sector.id)),key=begin('ATTENDANCE',{workerId,eventType,expectedEventId:last?.id||null,sectorId:linked?.sectorId||sectorOptions[0].id,qrToken:linked?.raw||'',location:null});if(linked&&key)setNotice('QR del sector cargado desde la cámara del celular. Revisá los datos y guardá el fichaje.');}
   const selectWorker=<label>Participante<select required value={draft?.action==='UPLOAD_EVIDENCE'&&!evidenceWorkerAvailable?'':p?.workerId||''} disabled={locked} onChange={e=>{edit('workerId',e.target.value);if(['REPORT_INCIDENT','REQUEST_MATERIAL'].includes(draft.action))edit('evidenceIds',[]);if(draft.action==='ATTENDANCE')edit('expectedEventId',journey(e.target.value)?.id||null);}}><option value="">Elegí tu ficha</option>{(draft?.action==='ATTENDANCE'?attendanceWorkers(p.eventType):draft?.action==='UPLOAD_EVIDENCE'?eligibleEvidenceWorkers:own).map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></label>;
   const selectSector=<label>Sector<select required value={p?.sectorId||''} disabled={locked} onChange={e=>{edit('sectorId',e.target.value);if(draft?.action==='ATTENDANCE')edit('qrToken','');}}><option value="">Elegí el sector</option>{sectorOptions.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>;
   return <section className={styles.panel} aria-labelledby="field-title"><div className={styles.heading}><div><p className={styles.eyebrow}>TRABAJO EN CAMPO</p><h3 id="field-title">Jornada, evidencia y avance</h3></div><button type="button" disabled={busy||mediaBusy||qrBusy||attendanceGpsBusy||Boolean(attempt)} onClick={load}>Abrir operaciones</button></div>
