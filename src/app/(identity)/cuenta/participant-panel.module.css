@@ -132,3 +132,11 @@
 @keyframes participantsPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
 @media(prefers-reduced-motion:reduce){.loadingDot{animation:none}}
 .intakeSteps{margin:4px 0 6px;padding:10px 12px;border-radius:10px;background:#152b3d;border:1px solid #2c4b63;color:#cfe0ee;line-height:1.5}
+/* Ficha más corta: mismos contenidos y botones, menos aire vertical. */
+.progress li{grid-template-columns:auto minmax(0,1fr);align-items:center;justify-items:start;gap:6px;padding-top:6px}
+.nextStep{padding:10px 14px;margin:10px 0}
+.nextStep p{margin:0 0 6px}
+.options{margin-top:4px}
+.options summary{padding:10px 0}
+.evidenceGrid .evidence{margin-top:8px}
+.card .viewAll{margin-top:8px}
