@@ -131,3 +131,4 @@
 .loadingDot{width:10px;height:10px;border-radius:50%;background:#266bde;animation:participantsPulse 1.1s ease-in-out infinite}
 @keyframes participantsPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
 @media(prefers-reduced-motion:reduce){.loadingDot{animation:none}}
+.intakeSteps{margin:4px 0 6px;padding:10px 12px;border-radius:10px;background:#152b3d;border:1px solid #2c4b63;color:#cfe0ee;line-height:1.5}
