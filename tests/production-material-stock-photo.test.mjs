@@ -19,7 +19,7 @@ test('the browser notice and consent match the server notice exactly',()=>{
  assert.ok(panel.includes(MATERIAL_STOCK_PHOTO_NOTICE_SHA256));
  assert.equal(validMaterialStockPhotoConsent(consent),true);
  for(const value of [null,{...consent,allowed:false},{...consent,noticeSha256:'0'.repeat(64)},{...consent,extra:true},{...consent,noticeVersion:'field-media-analysis-v1'}])assert.equal(validMaterialStockPhotoConsent(value),false);
- assert.deepEqual(RESOURCE_USAGE_STAGES.MATERIAL_STOCK_VISION,{resourceType:'Incident',consents:[MATERIAL_STOCK_PHOTO_NOTICE_VERSION],kind:'vision'});
+ assert.deepEqual(RESOURCE_USAGE_STAGES.MATERIAL_STOCK_VISION,{resourceType:'Incident',consents:['material-stock-photo-v1',MATERIAL_STOCK_PHOTO_NOTICE_VERSION],kind:'vision'});
 });
 
 test('provider estimates are accepted only in their exact bounded shape',()=>{

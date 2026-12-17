@@ -9,8 +9,8 @@ import {resourceUsageModel} from '../../../lib/organization-resource-usage-polic
 // en la propuesta pendiente. La sugerencia nunca aprueba ni cambia el saldo: la
 // aprobación sigue siendo de otra persona (control a cuatro ojos). La foto no se
 // guarda; sólo su huella (sha256) y el resultado.
-export const MATERIAL_STOCK_PHOTO_NOTICE_VERSION='material-stock-photo-v1';
-export const MATERIAL_STOCK_PHOTO_NOTICE='La verificación por foto es opcional. Si la autorizás, OpenAI (o Anthropic, si OpenAI no responde) recibe una copia de la foto para sugerir una cantidad aproximada del material. ObraSaaS no guarda la foto, sólo su huella y la sugerencia. La sugerencia puede equivocarse: no aprueba existencias ni cambia el saldo; otra persona decide. No fotografíes personas ni documentos.';
+export const MATERIAL_STOCK_PHOTO_NOTICE_VERSION='material-stock-photo-v2';
+export const MATERIAL_STOCK_PHOTO_NOTICE='La verificación por foto es opcional. Si la autorizás, un servicio externo de inteligencia artificial contratado por ObraSaaS recibe una copia de la foto para sugerir una cantidad aproximada del material. ObraSaaS no guarda la foto, sólo su huella y la sugerencia. La sugerencia puede equivocarse: no aprueba existencias ni cambia el saldo; otra persona decide. No fotografíes personas ni documentos.';
 export const MATERIAL_STOCK_PHOTO_NOTICE_SHA256=createHash('sha256').update(MATERIAL_STOCK_PHOTO_NOTICE,'utf8').digest('hex');
 export const MATERIAL_STOCK_PHOTO_STAGE='MATERIAL_STOCK_VISION';
 export const MATERIAL_STOCK_PHOTO_LIMIT=3*1024*1024;
