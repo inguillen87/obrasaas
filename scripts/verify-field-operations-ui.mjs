@@ -393,7 +393,7 @@ async function scenario(width,mode='normal'){
    await loaded();await click(page,'Evidencia');assert.equal(posts.length,0);await page.reload({waitUntil:'networkidle0'});await click(page,'Abrir operaciones');await loaded();await click(page,'Evidencia');assert.equal(posts.length,0);
    const retryLabel='Preparar otro intento de análisis';
    if(mode==='media-lease-live'){assert.equal(await page.$$eval('button',buttons=>buttons.some(b=>b.textContent=== 'Preparar otro intento de análisis')),false);assert.equal(await page.$("section[aria-labelledby=field-title] > form"),null);}
-   else {await wait(page,'El análisis anterior venció');await click(page,retryLabel);await wait(page,'OpenAI recibe una copia');assert.equal(posts.length,0);assert.equal(await saveDisabled(page),false);await page.screenshot({path:path.join(output,mode+'-consent-'+width+'.png'),fullPage:true});
+   else {await wait(page,'El análisis anterior venció');await click(page,retryLabel);await wait(page,'recibe una copia de la fotografía');assert.equal(posts.length,0);assert.equal(await saveDisabled(page),false);await page.screenshot({path:path.join(output,mode+'-consent-'+width+'.png'),fullPage:true});
     if(mode==='media-lease-revoked')accessPostFault={status:403,code:'FIELD_PARTICIPANT_REQUIRED'};
     await click(page,'Guardar con recibo');
     if(mode==='media-lease-revoked'){await wait(page,'Tu cuenta todavía no tiene permiso de campo activo');await page.waitForFunction(()=>!document.querySelector("section[aria-labelledby=field-title] > form")&&!document.querySelector('[data-field-evidence]'));}

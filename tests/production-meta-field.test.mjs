@@ -380,7 +380,7 @@ test('legacy v1 media is attached only after canonical task and sector selection
 test('legacy v1 optional media analysis requires a current interactive choice for image, audio and video',()=>{
  assert.equal(createHash('sha256').update(FIELD_MEDIA_PRIVACY_NOTICE).digest('hex'),FIELD_MEDIA_PRIVACY_NOTICE_SHA256);
  for(const kind of ['image','audio','video'])for(const allowed of [false,true]){
-  const notice=legacyMediaNotice();assert.match(notice.reply.body,/OpenAI.*cuatro cuadros/);assert.match(notice.reply.body,/sin audio/);
+  const notice=legacyMediaNotice();assert.match(notice.reply.body,/servicio externo de inteligencia artificial.*cuatro cuadros/);assert.match(notice.reply.body,/sin audio/);
   const plain=say('sí',notice.state);assert.equal(plain.media,undefined);assert.equal(plain.state.step,'MEDIA_NOTICE');
   const pending=pickValue(notice,allowed?'ANALYZE':'SAVE_ONLY'),uploaded=run({type:kind,[kind]:{id:'123456789012345',mime_type:kind==='image'?'image/jpeg':kind==='audio'?'audio/ogg':'video/mp4'}},pending.state);
   assert.deepEqual(uploaded.media.analysisConsent,fieldMediaAnalysisConsent(allowed));assert.ok(uploaded.media.analysisConsentEventId);assert.equal(uploaded.media.taskId,'task-a');assert.equal(uploaded.media.sectorId,'sector-a');
