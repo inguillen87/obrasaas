@@ -57,7 +57,7 @@ test('financial PDF/photo purpose has its own notice and current administrative 
  for(const role of ['ADMIN','DIRECTOR'])for(const [kind,type] of [['document','application/pdf'],['image','image/png'],['image','image/jpeg'],['image','image/webp']]){
   const pending=notice('DOC_CURVE',{role,kind,contentType:type});noEffect(pending);
   assert.equal(pending.state.consent,PLAN_IMPORT_DOCUMENT_CURVE_CONSENT);
-  assert.match(pending.reply.body,/archivo financiero.*OpenAI.*36 meses/);
+  assert.match(pending.reply.body,/archivo financiero.*servicio externo de IA.*36 meses/);
   assert.match(pending.reply.body,/referencias al texto y la página/);
   assert.match(pending.reply.body,/sin valores impresos/);
   assert.match(pending.reply.body,/inversión monetaria planificada, no avance físico/);
@@ -96,8 +96,8 @@ for(const profile of Object.keys(consents))test(`${profile}: explicit format, fi
  assert.equal(pending.state.step,'PLAN_IMPORT_NOTICE');assert.equal(pending.state.pendingFile.eventId,pending.eventId);assert.equal(pending.state.lastEventId,pending.eventId);
  assert.deepEqual(pending.state.choices,[{value:'EXTRACT',title:'Extraer borrador'},{value:'CANCEL',title:'Cancelar'}]);
  assert.match(pending.reply.body,/almacenamiento privado/);assert.ok(pending.reply.body.length<=1024);
- if(profile==='DOCUMENT')assert.match(pending.reply.body,/OpenAI.*50 tareas/);
- else{assert.match(pending.reply.body,/localmente, sin enviarlo a OpenAI, sin ejecutar macros ni recalcular fórmulas/);assert.match(pending.reply.body,profile.startsWith('CYP')?/200 partidas CyP/:/50 rubros mensuales/);}
+ if(profile==='DOCUMENT')assert.match(pending.reply.body,/servicio externo de IA.*50 tareas/);
+ else{assert.match(pending.reply.body,/localmente, sin enviarlo a ningún servicio externo de IA, sin ejecutar macros ni recalcular fórmulas/);assert.match(pending.reply.body,profile.startsWith('CYP')?/200 partidas CyP/:/50 rubros mensuales/);}
  if(profile.endsWith('CURVE'))assert.match(pending.reply.body,/inversión monetaria planificada, no avance físico/);
  const result=choose(pending,'EXTRACT');assert.equal(result.command,undefined);assert.equal(result.state.step,'PLAN_IMPORT_AUTHORIZED');assert.equal(result.state.mediaAuthorizationStep,'PLAN_IMPORT_NOTICE');assert.equal(result.state.lastEventId,pending.eventId);assert.equal(result.state.nonce,pending.state.nonce);assert.deepEqual(result.state.choices,pending.state.choices);
  assert.deepEqual(Object.keys(result.planImport).sort(),['sourceOrigin','consent','analysisConsentEventId'].sort());assert.deepEqual(result.planImport.sourceOrigin,pending.state.pendingFile);assert.equal(result.planImport.consent,consents[profile]);assert.equal(result.planImport.analysisConsentEventId,result.eventId);assert.equal(result.state.analysisConsentEventId,result.eventId);
