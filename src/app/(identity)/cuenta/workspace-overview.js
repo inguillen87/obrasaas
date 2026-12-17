@@ -83,12 +83,57 @@ function SetupSteps({overview,canPlan}){
   <ol className={styles.setupSteps}>{workspaceSetupSteps(overview,canPlan).map((step,index)=>{const Icon=step.icon;return <li key={step.target} data-tone={step.tone}><a href={'#'+step.target}><span className={styles.setupNumber} aria-hidden="true">{index+1}</span><Icon size={20} aria-hidden="true"/><span className={styles.setupText}><strong>{step.title}</strong><small>{step.text}</small></span><span className={styles.setupBadge}>{setupLabels[step.tone]}</span><ArrowUpRight size={16} aria-hidden="true"/></a></li>;})}</ol>
  </section>;
 }
+// Tablero de avance: todo se calcula en el navegador con las tareas ya cargadas.
+// SVG y CSS propios (sin librerías ni estado): no agrega consultas ni peso a la página.
+const DAY_MS=86400000;
+function progressBoard(tasks,overview){
+ const day=value=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(typeof value==='string'?value:'');if(!m)return null;const t=Date.UTC(+m[1],+m[2]-1,+m[3]);return Number.isFinite(t)?t:null;};
+ const rows=tasks.map(task=>({start:day(task.startsOn),end:day(task.endsOn),progress:Number.isFinite(task.progress)?Math.min(100,Math.max(0,task.progress)):0}));
+ const dated=rows.filter(row=>row.start!==null&&row.end!==null&&row.end>=row.start);
+ const real=rows.length?Math.round(rows.reduce((sum,row)=>sum+row.progress,0)/rows.length):0;
+ const pending=Math.max(0,overview.loaded-overview.done-overview.inProgress-overview.blocked);
+ if(!dated.length||!overview.range)return {real,pending,curve:null};
+ const from=overview.range.start,to=overview.range.end,span=Math.max(DAY_MS,to-from);
+ const plannedAt=time=>Math.round(dated.reduce((sum,row)=>sum+Math.min(1,Math.max(0,(time-row.start)/Math.max(DAY_MS,row.end+DAY_MS-row.start))),0)/dated.length*100);
+ const points=Array.from({length:25},(_,index)=>{const time=from+span*index/24;return {x:index/24,y:plannedAt(time)};});
+ const now=new Date(),today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()),todayX=Math.min(1,Math.max(0,(today-from)/span)),planned=plannedAt(Math.min(to,Math.max(from,today)));
+ const label=time=>new Date(time).toLocaleDateString('es-AR',{day:'numeric',month:'short',timeZone:'UTC'});
+ return {real,pending,curve:{points,todayX,planned,started:today>=from,from:label(from),to:label(to-DAY_MS)}};
+}
+function ProgressBoard({tasks,overview}){
+ if(!overview.loaded)return null;
+ const board=progressBoard(tasks,overview),curve=board.curve,gap=curve?board.real-curve.planned:0;
+ const W=320,H=120,px=x=>8+x*(W-16),py=y=>H-10-y/100*(H-22);
+ const line=curve?curve.points.map((p,index)=>(index?'L':'M')+px(p.x).toFixed(1)+' '+py(p.y).toFixed(1)).join(' '):'';
+ const ring=2*Math.PI*42,parts=[['done','Terminadas',overview.done],['doing','En curso',overview.inProgress],['blocked','Bloqueadas',overview.blocked],['todo','Por empezar',board.pending]].filter(part=>part[2]>0);
+ const verdict=!curve||!curve.started?null:gap>=5?['ahead','Adelantada '+gap+' puntos']:gap<=-5?['behind','Atrasada '+Math.abs(gap)+' puntos']:['onTrack','En línea con lo previsto'];
+ return <div className={styles.board} data-progress-board>
+  <figure className={styles.boardRing}>
+   <svg viewBox="0 0 100 100" role="img" aria-label={'Avance real de la obra: '+board.real+' por ciento'}><circle cx="50" cy="50" r="42" className={styles.ringTrack}/><circle cx="50" cy="50" r="42" className={styles.ringValue} strokeDasharray={ring} strokeDashoffset={ring*(1-board.real/100)} transform="rotate(-90 50 50)"/><text x="50" y="50" textAnchor="middle" dominantBaseline="central" className={styles.ringText}>{board.real}%</text></svg>
+   <figcaption>Avance real{verdict&&<span className={styles.boardVerdict} data-verdict={verdict[0]}>{verdict[1]}</span>}</figcaption>
+  </figure>
+  <div className={styles.boardMain}>
+   <div className={styles.boardBar} role="img" aria-label={parts.map(part=>part[1]+': '+part[2]).join(', ')}>{parts.map(part=><span key={part[0]} data-part={part[0]} style={{flexGrow:part[2]}}/>)}</div>
+   <ul className={styles.boardLegend}>{parts.map(part=><li key={part[0]} data-part={part[0]}><strong>{part[2]}</strong> {part[1]}</li>)}</ul>
+   {curve?<figure className={styles.boardCurve}>
+    <svg viewBox={'0 0 '+W+' '+H} role="img" aria-label={'Curva de avance previsto. Hoy: previsto '+curve.planned+' por ciento, real '+board.real+' por ciento'} preserveAspectRatio="none">
+     {[0,50,100].map(y=><line key={y} x1={px(0)} x2={px(1)} y1={py(y)} y2={py(y)} className={styles.curveGrid}/>)}
+     <path d={line+' L'+px(1)+' '+py(0)+' L'+px(0)+' '+py(0)+' Z'} className={styles.curveArea}/>
+     <path d={line} className={styles.curveLine} pathLength="1"/>
+     {curve.started&&<><line x1={px(curve.todayX)} x2={px(curve.todayX)} y1={py(0)} y2={py(100)} className={styles.curveToday}/><line x1={px(curve.todayX)} x2={px(curve.todayX)} y1={py(board.real)} y2={py(board.real)} className={styles.curveReal}/></>}
+    </svg>
+    <figcaption><span>{curve.from}</span><span>{curve.started?'Hoy: previsto '+curve.planned+'% · real '+board.real+'%':'La obra todavía no empezó según el cronograma'}</span><span>{curve.to}</span></figcaption>
+   </figure>:<p className={styles.caption}>Cargá fechas en las tareas para ver la curva de avance previsto.</p>}
+  </div>
+ </div>;
+}
 export function WorkspaceOverview({project,tasks,totalTasks,nextCursor,roleLabel,canPlan,scope,active=false,blocked=false,observationKey=0,canManageDecisions=false,getSessionToken,onAccessRejected}){
  const overview=loadedScheduleOverview(tasks,totalTasks,nextCursor);
  return <section aria-labelledby="workspace-home-title" className={styles.overview}>
   <div className={styles.overviewHeading}><p className={styles.eyebrow}>RESUMEN DE LA OBRA</p><h3 id="workspace-home-title">{project.name}</h3><p>Seguí los pasos en orden. El color indica qué está listo y qué falta.</p></div>
   <SetupSteps overview={overview} canPlan={canPlan}/>
   <Decisions key={scope+':'+project.id+':'+observationKey} projectId={project.id} scope={scope} active={active} blocked={blocked} observationKey={observationKey} allowed={canManageDecisions===true} getSessionToken={getSessionToken} onAccessRejected={onAccessRejected}/>
+  <ProgressBoard tasks={tasks} overview={overview}/>
   <dl className={styles.overviewMetrics}><div><dt>Tareas cargadas</dt><dd>{overview.loaded}{overview.partial?<small> de {overview.total??'total sin confirmar'}</small>:null}</dd></div><div><dt>Sin fechas previstas</dt><dd>{overview.missingDates}</dd></div><div><dt>Tu acceso</dt><dd className={styles.roleMetric}>{roleLabel}</dd></div></dl>
   {overview.partial&&<p className={styles.caption}>Los indicadores corresponden a las tareas cargadas. Consultá el cronograma para cargar más.</p>}
   {overview.missingDates>0&&<p className={styles.overviewNote}>Hay tareas con fechas pendientes de definir. Podés consultarlas en el cronograma.</p>}
