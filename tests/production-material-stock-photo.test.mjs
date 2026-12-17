@@ -5,7 +5,7 @@ import {MATERIAL_STOCK_PHOTO_NOTICE,MATERIAL_STOCK_PHOTO_NOTICE_SHA256,MATERIAL_
 import {RESOURCE_USAGE_STAGES} from '../src/lib/organization-resource-usage-policy.mjs';
 import {createAiGateway,aiRoutes} from '../src/app/api/_ai/ai-gateway.mjs';
 import {createGatewayMaterialStockAnalyzer,stockPhotoUsageFact} from '../src/app/api/_ai/material-stock-photo.mjs';
-import {normalizedResourceFact} from '../src/lib/organization-resource-usage-policy.mjs';
+import {normalizedResourceFact,resourceUsageBinding} from '../src/lib/organization-resource-usage-policy.mjs';
 
 const consent={allowed:true,noticeVersion:MATERIAL_STOCK_PHOTO_NOTICE_VERSION,noticeSha256:MATERIAL_STOCK_PHOTO_NOTICE_SHA256};
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
@@ -39,7 +39,7 @@ function fixture({role='DIRECTOR',state='PENDING',prior=null,estimate={materialV
  }};
  const project={id:'project-a',metadata:{materialInventory:{version:1,catalogVersion:1,materials:[{id:'mat-1',name:'Cemento 50 kg',unit:'bolsa',active:true,balance:'0.000'}]}}};
  const workspace={async projectOperation(session,context,writable,callback,beforeProject){calls.push({op:'project',writable,hasLock:typeof beforeProject==='function'});return callback(client,{role,actorId:'actor-b',organizationId:'org-a'},scope,project);}};
- const usage={lockBeforeProject:async()=>{},resourcePending:async()=>null,async reserveResource(c,member,value){calls.push({op:'reserve',value});return {capability:'cap'};},async fence(){calls.push({op:'fence'});return {};},async observe(cap,fact){calls.push({op:'observe',fact});},async unknown(){calls.push({op:'unknown'});}};
+ const usage={lockBeforeProject:async()=>{},resourcePending:async()=>null,async reserveResource(c,member,value){resourceUsageBinding({...value,organizationId:member.organizationId,actorId:member.actorId});calls.push({op:'reserve',value});return {capability:'cap'};},async fence(){calls.push({op:'fence'});return {};},async observe(cap,fact){calls.push({op:'observe',fact});},async unknown(){calls.push({op:'unknown'});}};
  const analyzer={async analyzeMaterialStock(input){calls.push({op:'analyze',material:input.material,unit:input.unit,mimeType:input.mimeType});await input.observeUsage?.({state:'UNMEASURED'});return {success:true,status:'ESTIMATED_UNREVIEWED',result:estimate,providerModel:'gpt-4o'};}};
  return {store:createMaterialStockPhoto({workspace,analyzer,usage}),calls,writes,metadata:()=>metadata};
 }
