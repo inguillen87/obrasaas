@@ -364,6 +364,10 @@ function FieldOperationsPanelInner({projectId,scope,active=false,backgroundBlock
   const selectSector=<label>Sector<select required value={p?.sectorId||''} disabled={locked} onChange={e=>{edit('sectorId',e.target.value);if(draft?.action==='ATTENDANCE')edit('qrToken','');}}><option value="">Elegí el sector</option>{sectorOptions.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>;
   // Quien llega escaneando el QR del sector con la cámara del celular encuentra la jornada abierta.
   const linkedOpen=useRef(false);
+  // «Fichar ahora» del Resumen: abre las operaciones de jornada sin otro toque.
+  const quickClock=useRef(null);
+  useLayoutEffect(()=>{quickClock.current={opened,locked,load};});
+  useEffect(()=>{const open=()=>{const now=quickClock.current;if(now&&!now.opened&&!now.locked)void now.load();};window.addEventListener('obrasaas:quick-clock',open);return()=>window.removeEventListener('obrasaas:quick-clock',open);},[]);
   useEffect(()=>{if(linkedOpen.current||opened||locked||!linkedQrWaiting(projectId))return;linkedOpen.current=true;void load();
   },[projectId,opened,locked]);// eslint-disable-line react-hooks/exhaustive-deps
   return <section className={styles.panel} aria-labelledby="field-title"><div className={styles.heading}><div><p className={styles.eyebrow}>TRABAJO EN CAMPO</p><h3 id="field-title">Jornada, evidencia y avance</h3></div><button type="button" disabled={busy||mediaBusy||qrBusy||attendanceGpsBusy||Boolean(attempt)} onClick={load}>Abrir operaciones</button></div>

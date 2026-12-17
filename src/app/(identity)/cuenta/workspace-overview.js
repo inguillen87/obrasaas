@@ -131,6 +131,7 @@ export function WorkspaceOverview({project,tasks,totalTasks,nextCursor,roleLabel
  const overview=loadedScheduleOverview(tasks,totalTasks,nextCursor);
  return <section aria-labelledby="workspace-home-title" className={styles.overview}>
   <div className={styles.overviewHeading}><p className={styles.eyebrow}>RESUMEN DE LA OBRA</p><h3 id="workspace-home-title">{project.name}</h3><p>Seguí los pasos en orden. El color indica qué está listo y qué falta.</p></div>
+  <a className={styles.quickClock} href="#field-title" data-quick-clock onClick={()=>{window.setTimeout(()=>window.dispatchEvent(new Event('obrasaas:quick-clock')),0);}}><HardHat size={22} aria-hidden="true"/><span><strong>Mi jornada</strong><small>Fichá tu entrada o salida</small></span><b>Fichar ahora<ArrowUpRight size={16} aria-hidden="true"/></b></a>
   <SetupSteps overview={overview} canPlan={canPlan}/>
   <Decisions key={scope+':'+project.id+':'+observationKey} projectId={project.id} scope={scope} active={active} blocked={blocked} observationKey={observationKey} allowed={canManageDecisions===true} getSessionToken={getSessionToken} onAccessRejected={onAccessRejected}/>
   <ProgressBoard tasks={tasks} overview={overview}/>
