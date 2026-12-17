@@ -18,6 +18,37 @@ async function api(sessionRequest,params,options={},validate=value=>value){
  });
  if(retainedError)throw retainedError;return result;
 }
+// Foto + IA del remito (delivery-note-photo.mjs). La sugerencia sólo completa el
+// formulario: la entrega la confirma la persona. El texto y la huella del aviso
+// deben coincidir con el servidor.
+const NOTE_PHOTO_NOTICE='Leer el remito con una foto es opcional. Si lo autorizás, Anthropic (o OpenAI, si Anthropic no responde) recibe una copia de la foto para sugerir el número de remito y la cantidad entregada. ObraSaaS no guarda la foto. La sugerencia puede equivocarse: revisá los datos antes de confirmar la entrega. Fotografiá sólo el remito, sin personas ni otros documentos.';
+const NOTE_PHOTO_CONSENT={allowed:true,noticeVersion:'delivery-note-photo-v1',noticeSha256:'6e4a9625f215ec2b7bdf58aef9e452464356426b9dd1b3d50cb34d6f339c0311'};
+const notePhotoMessages={DELIVERY_NOTE_PHOTO_FILE_INVALID:'Usá una foto JPG, PNG o WebP de hasta 3 MB.',DELIVERY_NOTE_PHOTO_PENDING:'Esa lectura ya está en curso. Esperá un momento y probá de nuevo.',AI_PROVIDER_NOT_CONFIGURED:'La lectura con IA todavía no está disponible en esta cuenta. Cargá los datos a mano.',PURCHASE_REVISION_CHANGED:'Otra persona cambió este pedido. Consultá el pedido vigente antes de leer el remito.',PURCHASE_APPROVAL_REQUIRED:'Primero debe autorizarse la compra.',PURCHASE_REQUEST_CLOSED:'Este pedido está cerrado.',ORGANIZATION_USAGE_LIMIT_REACHED:'La empresa alcanzó el límite de uso de IA. Cargá los datos a mano.'};
+function DeliveryNotePhoto({projectId,scope,requestId,revision,unit,request,disabled,onRead}){
+ const s=useState({open:false,file:null,consent:false,busy:false,message:''}),view=s[0],update=s[1];
+ const patch=value=>update(old=>({...old,...value}));
+ async function send(){
+  if(!view.file||!view.consent||view.busy||disabled)return;
+  patch({busy:true,message:''});
+  const form=new FormData();form.append('operationId',crypto.randomUUID());form.append('projectId',projectId);form.append('scope',scope);form.append('requestId',requestId);form.append('revision',revision);form.append('consent',JSON.stringify(NOTE_PHOTO_CONSENT));form.append('photo',view.file);
+  try{const data=await request('/api/identity/delivery-note-photo',{method:'POST',body:form,requestTimeoutMs:55000},async response=>{const body=await response.json().catch(()=>null);if(!response.ok)throw Object.assign(new Error('rejected'),{code:body?.code});return body;});
+   const note=data?.suggestion;
+   if(!note||!note.legible||!note.deliveryReference&&note.quantity===null){patch({busy:false,message:'No pude leer el remito en esa foto. Probá más cerca y con buena luz, o cargá los datos a mano.'});return;}
+   const filled=onRead(note),parts=[];
+   if(note.deliveryReference)parts.push('remito '+note.deliveryReference);
+   if(note.quantity!==null)parts.push(note.quantity+' '+(note.unit||''));
+   patch({busy:false,open:false,file:null,consent:false,message:'Leí: '+parts.join(' · ')+'. '+(note.quantity!==null&&!filled.quantity?'El remito no usa la unidad del pedido ('+unit+'): cargá la cantidad a mano, no convertimos unidades. ':'')+'Revisá los datos antes de confirmar la entrega.'});
+  }catch(error){patch({busy:false,message:notePhotoMessages[error?.code]||'No se pudo leer la foto. Probá con otra foto, o cargá los datos a mano.'});}
+ }
+ return <div className={styles.notePhoto} data-delivery-note-photo>
+  {view.open?<div className={styles.notePhotoForm}>
+   <label>Foto del remito<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled={view.busy||disabled} onChange={event=>patch({file:event.target.files?.[0]||null,message:''})}/></label>
+   <label className={styles.notePhotoCheck}><input type="checkbox" checked={view.consent} disabled={view.busy||disabled} onChange={event=>patch({consent:event.target.checked})}/><span>{NOTE_PHOTO_NOTICE}</span></label>
+   <div className={styles.actions}><button type="button" className={styles.primary} disabled={!view.file||!view.consent||view.busy||disabled} onClick={send}>{view.busy?'Leyendo el remito…':'Leer remito con IA'}</button><button type="button" disabled={view.busy} onClick={()=>patch({open:false,file:null,consent:false,message:''})}>Cancelar lectura</button></div>
+  </div>:<button type="button" disabled={disabled} onClick={()=>patch({open:true,message:''})}>Completar con foto del remito (IA)</button>}
+  {view.message&&<p role="status">{view.message}</p>}
+ </div>;
+}
 export function SitePurchasePanel(props){return <SitePurchasePanelInner key={props.scope+':'+props.projectId} {...props}/>;}
 function SitePurchasePanelInner({projectId,scope,onPending,getSessionToken}){
  const sessionRequest=useWorkspaceRequest(getSessionToken);
@@ -102,7 +133,7 @@ return <section className={styles.panel} aria-labelledby="purchase-title">
     <label>Moneda<select value={draft.payload.currency} onChange={e=>edit('currency',e.target.value)} disabled={disabled}><option>ARS</option><option>USD</option></select></label>
     <label>Referencia de cotización<input required minLength={2} maxLength={100} value={draft.payload.reference} onChange={e=>edit('reference',e.target.value)} disabled={disabled}/></label>
    </div>}
-   {draft.action==='RECEIVE_MATERIAL'&&<>{data.inventory?.configured?<label>Material del catálogo ({draft.unit})<select required disabled={disabled} value={draft.payload.materialId||''} onChange={e=>edit('materialId',e.target.value)}><option value="">Elegí el material exacto</option>{data.inventory.materials.filter(m=>m.unit===draft.unit).map(m=><option key={m.id} value={m.id}>{m.name} · {m.unit}</option>)}</select>{!data.inventory.materials.some(m=>m.unit===draft.unit)&&<span>Agregá primero un material con esta unidad en <a href="#inventory-title">Inventario y consumo</a>.</span>}</label>:<p>Esta obra aún no tiene catálogo. La entrega documentará lo recibido; agregá el material en <a href="#inventory-title">Inventario y consumo</a> para registrar existencias.</p>}<div className={styles.grid}><label>Cantidad recibida ({draft.unit})<input required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,3})?" value={draft.payload.quantity} onChange={e=>edit('quantity',e.target.value)} disabled={disabled}/></label><label>Remito o referencia de entrega<input required minLength={2} maxLength={100} value={draft.payload.deliveryReference} onChange={e=>edit('deliveryReference',e.target.value)} disabled={disabled}/></label></div></>}
+   {draft.action==='RECEIVE_MATERIAL'&&<>{data.inventory?.configured?<label>Material del catálogo ({draft.unit})<select required disabled={disabled} value={draft.payload.materialId||''} onChange={e=>edit('materialId',e.target.value)}><option value="">Elegí el material exacto</option>{data.inventory.materials.filter(m=>m.unit===draft.unit).map(m=><option key={m.id} value={m.id}>{m.name} · {m.unit}</option>)}</select>{!data.inventory.materials.some(m=>m.unit===draft.unit)&&<span>Agregá primero un material con esta unidad en <a href="#inventory-title">Inventario y consumo</a>.</span>}</label>:<p>Esta obra aún no tiene catálogo. La entrega documentará lo recibido; agregá el material en <a href="#inventory-title">Inventario y consumo</a> para registrar existencias.</p>}<DeliveryNotePhoto projectId={projectId} scope={scope} requestId={draft.payload.requestId} revision={draft.payload.revision} unit={draft.unit} request={sessionRequest} disabled={disabled} onRead={note=>{const quantity=note.sameUnit&&note.quantity!==null;if(note.deliveryReference)edit('deliveryReference',note.deliveryReference);if(quantity)edit('quantity',String(note.quantity));return {quantity};}}/><div className={styles.grid}><label>Cantidad recibida ({draft.unit})<input required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,3})?" value={draft.payload.quantity} onChange={e=>edit('quantity',e.target.value)} disabled={disabled}/></label><label>Remito o referencia de entrega<input required minLength={2} maxLength={100} value={draft.payload.deliveryReference} onChange={e=>edit('deliveryReference',e.target.value)} disabled={disabled}/></label></div></>}
    <label>Motivo o detalle<textarea required minLength={8} maxLength={1000} value={draft.payload.reason} onChange={e=>edit('reason',e.target.value)} disabled={disabled}/></label>
    <div className={styles.actions}><button className={styles.primary} type="submit" disabled={disabled||Boolean(revisionReview&&(!revisionReview.allowed||!revisionReview.reviewed))}>Confirmar operación</button><button type="button" disabled={disabled} onClick={()=>{setDraft(null);setRevisionReview(null);}}>Volver</button></div>
   </form>}
