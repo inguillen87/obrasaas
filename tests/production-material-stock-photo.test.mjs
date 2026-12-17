@@ -107,3 +107,10 @@ test('photos never go to providers outside the notice, even with a custom route'
  assert.deepEqual(aiRoutes('desconocida',()=>({})),[]);
  assert.equal(stockPhotoUsageFact([]),null);
 });
+
+test('el pedido a Anthropic no manda temperature y deja margen para el razonamiento',async()=>{
+ let body;const gateway=createAiGateway({environment:()=>({ANTHROPIC_API_KEY:'synthetic-anthropic',AI_ROUTES:JSON.stringify({'material-stock-photo':[{provider:'anthropic',model:'claude-sonnet-5-5'}]})}),fetchImpl:async(url,init)=>{body=JSON.parse(init.body);return new Response(JSON.stringify({id:'msg_synthetic',model:'claude-sonnet-5-5',stop_reason:'end_turn',content:[{type:'thinking',thinking:'synthetic'},{type:'text',text:'{"ok":true}'}],usage:{input_tokens:1,output_tokens:1}}),{status:200});}});
+ const result=await gateway.json({task:'material-stock-photo',system:'s',content:[{type:'text',text:'t'}],schema:{type:'object'},maxTokens:500});
+ assert.equal(result.success,true);assert.equal(result.provider,'anthropic');
+ assert.equal(Object.hasOwn(body,'temperature'),false);assert.equal(body.max_tokens,2048);assert.equal(body.output_config.format.type,'json_schema');
+});

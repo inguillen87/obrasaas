@@ -38,7 +38,7 @@ function openAiBody({model,system,content,schema,name,maxTokens}){
  return {model,messages:[{role:'system',content:system},{role:'user',content:content.map(part=>part.type==='image'?{type:'image_url',image_url:{url:`data:${part.mimeType};base64,${part.base64}`}}:{type:'text',text:part.text})}],response_format:{type:'json_schema',json_schema:{name,strict:true,schema}},temperature:0.1,max_tokens:maxTokens};
 }
 function anthropicBody({model,system,content,schema,maxTokens}){
- return {model,system,max_tokens:maxTokens,temperature:0.1,messages:[{role:'user',content:content.map(part=>part.type==='image'?{type:'image',source:{type:'base64',media_type:part.mimeType,data:part.base64}}:{type:'text',text:part.text})}],output_config:{format:{type:'json_schema',schema}}};
+ return {model,system,max_tokens:Math.max(maxTokens,2048),messages:[{role:'user',content:content.map(part=>part.type==='image'?{type:'image',source:{type:'base64',media_type:part.mimeType,data:part.base64}}:{type:'text',text:part.text})}],output_config:{format:{type:'json_schema',schema}}};
 }
 async function boundedJson(response,limit=262144){
  const text=await response.text();if(text.length>limit)throw new Error('AI_RESPONSE_TOO_LARGE');return JSON.parse(text);
