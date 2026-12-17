@@ -105,7 +105,7 @@ export function createMaterialStockPhoto({workspace,analyzer,usage=null}){
    const prior=found.row.metadata.materialInventory.photoCheck;
    if(prior?.operationId===input.operationId){if(prior.requestDigest!==requestDigest)fail('MATERIAL_STOCK_PHOTO_OPERATION_CONFLICT',409);return {replayed:true,photoCheck:prior};}
    if(!usage)return {};
-   const result=await usage.reserveResource(client,member,{version:2,projectId:input.projectId,resourceType:'Incident',resourceId:found.row.id,resourceRevision:found.adjustment.revision,operationId:input.operationId,stage:MATERIAL_STOCK_PHOTO_STAGE,sourceSha256:photoSha256,requestDigest,consentVersion:input.consent.noticeVersion,requestedModel:analyzer.firstModel?.()||'gpt-4o'});
+   const result=await usage.reserveResource(client,member,{version:2,projectId:input.projectId,resourceType:'Incident',resourceId:found.row.id,resourceRevision:digest(['material-stock-revision',found.row.id,found.adjustment.revision]),operationId:input.operationId,stage:MATERIAL_STOCK_PHOTO_STAGE,sourceSha256:photoSha256,requestDigest,consentVersion:input.consent.noticeVersion,requestedModel:analyzer.firstModel?.()||'gpt-4o'});
    if(result.done||result.deferred)fail(result.deferred?result.code:'MATERIAL_STOCK_PHOTO_PENDING',409);
    const fenced=await usage.fence(client,member,result.capability);if(fenced?.deferred)fail(fenced.code,409);
    return {capability:result.capability};
