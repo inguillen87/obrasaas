@@ -60,3 +60,4 @@
 .draftGroup{margin:.4rem 0 .8rem}
 .groupTitle{margin:.2rem 0 .4rem;font-size:.82rem;font-weight:700;letter-spacing:.02em}
 .draftGroup[data-draft-group=failed] button,.draftGroup[data-draft-group=history] button{opacity:.78}
+.applyHint{margin:.6rem 0;padding:.55rem .75rem;border-radius:.6rem;border:1px solid #2f5f7a;background:#10293a;color:#cfe6f5;font-size:.86rem;line-height:1.5}
