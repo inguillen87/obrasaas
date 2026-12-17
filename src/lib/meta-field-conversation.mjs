@@ -406,7 +406,7 @@ function planConversation({message,state,eventId,facts,now}){
  if(s.step==='MEDIA_NOTICE'){
   if(selected==='CANCEL')return {state:null,reply:text('Operación cancelada. Escribí MENU cuando quieras continuar.')};
   if(!['ANALYZE','SAVE_ONLY'].includes(selected))return mediaNotice(s,eventId);
-  return {state:{...s,step:'MEDIA',analysisConsent:fieldMediaAnalysisConsent(selected==='ANALYZE'),analysisConsentEventId:eventId},reply:text('Enviá una foto de hasta 2 MiB, o audio/video de hasta 3 MiB, de esta tarea y sector. '+(selected==='ANALYZE'?'Autorizaste el análisis asistido; el video se limita a cuatro cuadros sin audio.':'Se guardará en privado para revisión manual, sin enviarlo a OpenAI.'))};
+  return {state:{...s,step:'MEDIA',analysisConsent:fieldMediaAnalysisConsent(selected==='ANALYZE'),analysisConsentEventId:eventId},reply:text('Enviá una foto de hasta 2 MiB, o audio/video de hasta 3 MiB, de esta tarea y sector. '+(selected==='ANALYZE'?'Autorizaste el análisis asistido; el video se limita a cuatro cuadros sin audio.':'Se guardará en privado para revisión manual, sin enviarlo a ningún servicio externo de IA.'))};
  }
  if(s.step==='MEDIA'){
   if(!validFieldMediaAnalysisConsent(s.analysisConsent)||s.analysisConsent.noticeVersion!==FIELD_MEDIA_PRIVACY_NOTICE_VERSION)return mediaNotice(s,eventId);
