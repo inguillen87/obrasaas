@@ -8,8 +8,8 @@ export const RESOURCE_USAGE_STAGES=Object.freeze({
  FIELD_OPENAI_TRANSCRIPTION:{resourceType:'Incident',consents:['field-media-analysis-v1'],kind:'audio'},
  FIELD_VIDEO_TRANSCRIPTION:{resourceType:'Incident',consents:['field-video-audio-transcription-v1'],kind:'audio'},
  FIELD_VIDEO_VISION:{resourceType:'Incident',consents:['field-media-analysis-v1','field-media-analysis-v2'],kind:'vision'},
- MATERIAL_STOCK_VISION:{resourceType:'Incident',consents:['material-stock-photo-v1'],kind:'vision'},
- DELIVERY_NOTE_VISION:{resourceType:'Incident',consents:['delivery-note-photo-v1'],kind:'vision'},
+ MATERIAL_STOCK_VISION:{resourceType:'Incident',consents:['material-stock-photo-v1','material-stock-photo-v2'],kind:'vision'},
+ DELIVERY_NOTE_VISION:{resourceType:'Incident',consents:['delivery-note-photo-v1','delivery-note-photo-v2'],kind:'vision'},
 });
 const fail=(code='ORGANIZATION_USAGE_BINDING_REJECTED',status=409)=>{throw new WorkspaceError(code,status);};
 export const resourceUsageModel=value=>typeof value==='string'&&(/^claude-[a-z0-9.-]{1,60}$/.test(value)?value:null)||typeof value==='string'&&/^(?:gpt-4o(?:-mini)?|gpt-4\.1)(?:-\d{4}-\d{2}-\d{2})?$|^whisper-1$|^gpt-transcribe(?:-[A-Za-z0-9.-]+)?$|^gpt-4o(?:-mini)?-transcribe(?:-[A-Za-z0-9.-]+)?$/.test(value)&&value.length<=128?value:null;

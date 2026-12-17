@@ -48,7 +48,7 @@ function CompanyUsageContent({scope,organizationId,getSessionToken,locked=false}
    {view.recent.length>0&&<details className={styles.review}><summary className={styles.secondary}>Últimos registros de uso</summary>{view.recent.map(record=><div className={styles.payment} key={record.receiptId}>
     <h4>{record.stageLabel} · {record.stateLabel}</h4>
     <p className={styles.note}><time dateTime={record.recordedAt}>{record.recordedLabel}</time>{record.usage?` · ${record.usage.totalLabel} tokens comprobados`:record.audioSecondsLabel?` · ${record.audioSecondsLabel} segundos de audio informados por el proveedor`:''}</p>
-    <details><summary className={styles.secondary}>Referencia del registro</summary><p className={styles.note}>{record.receiptId}</p>{record.model&&<p className={styles.note}>Modelo registrado: {record.model}</p>}</details>
+    <details><summary className={styles.secondary}>Referencia del registro</summary><p className={styles.note}>{record.receiptId}</p></details>
    </div>)}{view.truncated&&<p className={styles.note}>Se muestran los 20 registros más recientes.</p>}</details>}
    <p className={styles.observed}>Consulta comprobada: <time dateTime={view.observedAt}>{view.observedLabel}</time> · Hora de Argentina.</p>
   </>}

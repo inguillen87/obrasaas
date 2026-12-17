@@ -59,8 +59,8 @@ async function api(request,params,options,validate){
 // Foto + IA del stock (material-stock-photo.mjs). La sugerencia queda como respaldo
 // en la propuesta pendiente; no aprueba ni cambia el saldo. El texto y su huella
 // deben coincidir con el aviso del servidor.
-const STOCK_PHOTO_NOTICE='La verificación por foto es opcional. Si la autorizás, OpenAI (o Anthropic, si OpenAI no responde) recibe una copia de la foto para sugerir una cantidad aproximada del material. ObraSaaS no guarda la foto, sólo su huella y la sugerencia. La sugerencia puede equivocarse: no aprueba existencias ni cambia el saldo; otra persona decide. No fotografíes personas ni documentos.';
-const STOCK_PHOTO_CONSENT={allowed:true,noticeVersion:'material-stock-photo-v1',noticeSha256:'d97c61a92566213f33ee13f7389a81f463067a949ca16b8b68d1a0f54f9b035c'};
+const STOCK_PHOTO_NOTICE='La verificación por foto es opcional. Si la autorizás, un servicio externo de inteligencia artificial contratado por ObraSaaS recibe una copia de la foto para sugerir una cantidad aproximada del material. ObraSaaS no guarda la foto, sólo su huella y la sugerencia. La sugerencia puede equivocarse: no aprueba existencias ni cambia el saldo; otra persona decide. No fotografíes personas ni documentos.';
+const STOCK_PHOTO_CONSENT={allowed:true,noticeVersion:'material-stock-photo-v2',noticeSha256:'be1c571c89cdbb762c0a1a65f8c8466f8f0c723f9605859c39c5666af3663eb2'};
 const stockPhotoMessages={MATERIAL_STOCK_PHOTO_FILE_INVALID:'Elegí una foto JPG, PNG o WEBP de hasta 3 MB.',MATERIAL_STOCK_PHOTO_ADJUSTMENT_CLOSED:'Esta propuesta ya fue decidida.',INVENTORY_REVISION_CHANGED:'La propuesta cambió. Actualizá el inventario y volvé a intentar.',AI_PROVIDER_NOT_CONFIGURED:'La lectura con IA no está disponible en este momento.',ORGANIZATION_USAGE_COVERAGE_EXPIRED:'El plan de la empresa no tiene cobertura vigente para usar IA.',INVENTORY_PERMISSION_REQUIRED:'Sólo administración o dirección pueden verificar existencias.'};
 function StockPhotoCheck({adjustment,projectId,scope,request,disabled,onChecked}){
  const s=useState({open:false,file:null,consent:false,busy:false,message:''}),view=s[0],update=s[1];

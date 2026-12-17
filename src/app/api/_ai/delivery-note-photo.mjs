@@ -6,8 +6,8 @@ import {stockPhotoUsageFact} from './material-stock-photo.mjs';
 // remito y la IA sugiere el número y la cantidad entregada del material pedido.
 // La sugerencia sólo completa el formulario: la entrega la confirma la persona.
 // No se guarda la foto ni la sugerencia; sólo el consumo de IA de la empresa.
-export const DELIVERY_NOTE_PHOTO_NOTICE_VERSION='delivery-note-photo-v1';
-export const DELIVERY_NOTE_PHOTO_NOTICE='Leer el remito con una foto es opcional. Si lo autorizás, Anthropic (o OpenAI, si Anthropic no responde) recibe una copia de la foto para sugerir el número de remito y la cantidad entregada. ObraSaaS no guarda la foto. La sugerencia puede equivocarse: revisá los datos antes de confirmar la entrega. Fotografiá sólo el remito, sin personas ni otros documentos.';
+export const DELIVERY_NOTE_PHOTO_NOTICE_VERSION='delivery-note-photo-v2';
+export const DELIVERY_NOTE_PHOTO_NOTICE='Leer el remito con una foto es opcional. Si lo autorizás, un servicio externo de inteligencia artificial contratado por ObraSaaS recibe una copia de la foto para sugerir el número de remito y la cantidad entregada. ObraSaaS no guarda la foto. La sugerencia puede equivocarse: revisá los datos antes de confirmar la entrega. Fotografiá sólo el remito, sin personas ni otros documentos.';
 export const DELIVERY_NOTE_PHOTO_NOTICE_SHA256=createHash('sha256').update(DELIVERY_NOTE_PHOTO_NOTICE,'utf8').digest('hex');
 export const DELIVERY_NOTE_PHOTO_STAGE='DELIVERY_NOTE_VISION';
 export const DELIVERY_NOTE_PHOTO_LIMIT=3*1024*1024;
@@ -78,7 +78,7 @@ export function createDeliveryNotePhoto({workspace,reader,usage=null}){
  const usageLock=usage?(client,member)=>usage.lockBeforeProject(client,member):undefined;
  return {async read(session,input){
   const bytes=Buffer.from(await input.photo.arrayBuffer());if(bytes.length!==input.photo.size)fail('DELIVERY_NOTE_PHOTO_FILE_INVALID');
-  const photoSha256=sha(bytes),contentType=String(input.photo.type).toLowerCase(),requestDigest=digest(['delivery-note-photo-v1',input.projectId,input.requestId,input.revision,photoSha256,input.consent.noticeVersion]);
+  const photoSha256=sha(bytes),contentType=String(input.photo.type).toLowerCase(),requestDigest=digest(['delivery-note-photo-v2',input.projectId,input.requestId,input.revision,photoSha256,input.consent.noticeVersion]);
   // Mismo acceso que Compras y recepciones: el pedido debe existir, estar vigente y tener una compra por recibir.
   const reserved=await workspace.integrationProject(session,{projectId:input.projectId,scope:input.scope},true,async(client,member,scope)=>{
    const row=(await client.query(`SELECT id,title,metadata,to_char("updatedAt",'YYYY-MM-DD"T"HH24:MI:SS.US') AS revision FROM public."Incident" WHERE id=$1 AND "projectId"=$2`,[input.requestId,input.projectId])).rows[0];

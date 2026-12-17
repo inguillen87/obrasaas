@@ -15,9 +15,10 @@ test('the browser notice and consent match the server notice, and only named pro
  assert.ok(panel.includes(DELIVERY_NOTE_PHOTO_NOTICE));assert.ok(panel.includes(DELIVERY_NOTE_PHOTO_NOTICE_SHA256));
  assert.equal(validDeliveryNotePhotoConsent(consent),true);
  for(const value of [null,{...consent,allowed:false},{...consent,noticeSha256:'0'.repeat(64)},{...consent,extra:true},{...consent,noticeVersion:'material-stock-photo-v1'}])assert.equal(validDeliveryNotePhotoConsent(value),false);
- assert.deepEqual(RESOURCE_USAGE_STAGES.DELIVERY_NOTE_VISION,{resourceType:'Incident',consents:[DELIVERY_NOTE_PHOTO_NOTICE_VERSION],kind:'vision'});
+ assert.deepEqual(RESOURCE_USAGE_STAGES.DELIVERY_NOTE_VISION,{resourceType:'Incident',consents:['delivery-note-photo-v1',DELIVERY_NOTE_PHOTO_NOTICE_VERSION],kind:'vision'});
  const routes=aiRoutes('delivery-note-photo',()=>({}));assert.deepEqual(routes.map(r=>r.provider),['anthropic','openai']);
- for(const provider of DELIVERY_NOTE_PHOTO_PROVIDERS)assert.ok(DELIVERY_NOTE_PHOTO_NOTICE.toLowerCase().includes(provider==='openai'?'openai':'anthropic'));
+ // Los avisos a clientes no nombran marcas de proveedores.
+ for(const text of [DELIVERY_NOTE_PHOTO_NOTICE,panel])assert.equal(/openai|anthropic|claude|gpt/i.test(text.replace(/\/\/.*$/gm,'').replace(/notePhotoMessages=\{[^}]*\}/,'')),false);assert.equal(DELIVERY_NOTE_PHOTO_PROVIDERS.length,2);
 });
 
 test('provider readings are accepted only in their exact bounded shape',()=>{
