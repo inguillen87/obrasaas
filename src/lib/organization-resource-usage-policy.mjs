@@ -8,9 +8,10 @@ export const RESOURCE_USAGE_STAGES=Object.freeze({
  FIELD_OPENAI_TRANSCRIPTION:{resourceType:'Incident',consents:['field-media-analysis-v1'],kind:'audio'},
  FIELD_VIDEO_TRANSCRIPTION:{resourceType:'Incident',consents:['field-video-audio-transcription-v1'],kind:'audio'},
  FIELD_VIDEO_VISION:{resourceType:'Incident',consents:['field-media-analysis-v1','field-media-analysis-v2'],kind:'vision'},
+ MATERIAL_STOCK_VISION:{resourceType:'Incident',consents:['material-stock-photo-v1'],kind:'vision'},
 });
 const fail=(code='ORGANIZATION_USAGE_BINDING_REJECTED',status=409)=>{throw new WorkspaceError(code,status);};
-export const resourceUsageModel=value=>typeof value==='string'&&/^(?:gpt-4o(?:-mini)?|gpt-4\.1)(?:-\d{4}-\d{2}-\d{2})?$|^whisper-1$|^gpt-transcribe(?:-[A-Za-z0-9.-]+)?$|^gpt-4o(?:-mini)?-transcribe(?:-[A-Za-z0-9.-]+)?$/.test(value)&&value.length<=128?value:null;
+export const resourceUsageModel=value=>typeof value==='string'&&(/^claude-[a-z0-9.-]{1,60}$/.test(value)?value:null)||typeof value==='string'&&/^(?:gpt-4o(?:-mini)?|gpt-4\.1)(?:-\d{4}-\d{2}-\d{2})?$|^whisper-1$|^gpt-transcribe(?:-[A-Za-z0-9.-]+)?$|^gpt-4o(?:-mini)?-transcribe(?:-[A-Za-z0-9.-]+)?$/.test(value)&&value.length<=128?value:null;
 // A decimal denotes a provider-reported billable duration, never file size or
 // wall-clock time. Six fractional places bound both persistence and arithmetic.
 export const resourceSeconds=value=>typeof value==='string'&&/^(?:0|[1-9]\d{0,14})(?:\.\d{1,6})?$/.test(value)&&(!value.includes('.')||!value.endsWith('0'));
@@ -45,7 +46,7 @@ export function normalizedResourceFact(value){
 }
 export function resourceUsageBinding(value){
  const stage=Object.hasOwn(RESOURCE_USAGE_STAGES,value?.stage)?RESOURCE_USAGE_STAGES[value.stage]:null;
- if(!usageExact(value,['version','organizationId','actorId','projectId','resourceType','resourceId','resourceRevision','operationId','stage','sourceSha256','requestDigest','consentVersion','requestedModel'])||value.version!==2||![value.organizationId,value.actorId,value.projectId,value.resourceId].every(workspaceId)||!operationId(value.operationId)||!stage||value.resourceType!==stage.resourceType||![value.resourceRevision,value.sourceSha256,value.requestDigest].every(usageHash)||!stage.consents.includes(value.consentVersion)||(stage.kind==='vision'?value.requestedModel!=='gpt-4o':!resourceUsageModel(value.requestedModel)||!/^whisper-1$|transcribe/.test(value.requestedModel)))fail();
+ if(!usageExact(value,['version','organizationId','actorId','projectId','resourceType','resourceId','resourceRevision','operationId','stage','sourceSha256','requestDigest','consentVersion','requestedModel'])||value.version!==2||![value.organizationId,value.actorId,value.projectId,value.resourceId].every(workspaceId)||!operationId(value.operationId)||!stage||value.resourceType!==stage.resourceType||![value.resourceRevision,value.sourceSha256,value.requestDigest].every(usageHash)||!stage.consents.includes(value.consentVersion)||(value.stage==='MATERIAL_STOCK_VISION'?!resourceUsageModel(value.requestedModel):stage.kind==='vision'?value.requestedModel!=='gpt-4o':!resourceUsageModel(value.requestedModel)||!/^whisper-1$|transcribe/.test(value.requestedModel)))fail();
  return {...value,operationId:value.operationId.toLowerCase()};
 }
 export const resourceUsageId=binding=>'organization_usage_'+usageDigest(['organization-resource-usage-v2',binding.organizationId,binding.operationId,binding.stage]);
