@@ -1,3 +1,4 @@
+import {readFileSync as readFileSyncForStages} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {companyUsageView,companyUsageErrorMessage} from '../src/app/(identity)/cuenta/company-usage-view.mjs';
@@ -44,4 +45,11 @@ test('the bounded recent list and public strings reject overflow malformed and p
 });
 test('authorization failures show fixed recovery guidance without exposing server payloads',()=>{
  assert.match(companyUsageErrorMessage({status:403,message:'private'}),/permisos actuales/);assert.match(companyUsageErrorMessage({code:'WORKSPACE_CONTEXT_CHANGED'}),/acceso/);assert.match(companyUsageErrorMessage({status:503}),/no procesa archivos/);assert.ok(!companyUsageErrorMessage({status:503,message:'private'}).includes('private'));
+});
+
+test('stock and delivery-note photo usage is listed with its AI provider',()=>{
+ const source=readFileSyncForStages(new URL('../src/lib/organization-resource-usage-policy.mjs',import.meta.url),'utf8'),viewSource=readFileSyncForStages(new URL('../src/app/(identity)/cuenta/company-usage-view.mjs',import.meta.url),'utf8');
+ // Toda etapa medida por el servidor debe tener etiqueta en la vista: si falta una, "Consultar uso" falla entero.
+ for(const stage of [...source.matchAll(/^ ([A-Z_]+):\{resourceType:/gm)].map(match=>match[1]))assert.ok(viewSource.includes(stage+":'"),stage);
+ assert.ok(viewSource.includes("MATERIAL_STOCK_VISION:'Foto de stock'"));assert.ok(viewSource.includes("DELIVERY_NOTE_VISION:'Foto de remito'"));
 });

@@ -6,7 +6,7 @@ const integer=value=>Number.isSafeInteger(value)&&value>=0;
 const token=value=>typeof value==='string'&&/^(0|[1-9]\d{0,29})$/.test(value);
 const receipt=value=>typeof value==='string'&&/^organization_usage_[a-f0-9]{64}$/.test(value);
 const seconds=value=>typeof value==='string'&&/^(?:0|[1-9]\d{0,14})(?:\.\d{1,6})?$/.test(value)&&(!value.includes('.')||!value.endsWith('0'));
-const stageLabels=Object.freeze({PLAN_OPENAI_EXTRACTION:'Cronograma',IDENTITY_OPENAI_OCR:'Lectura de documento',FIELD_OPENAI_VISION:'Foto de obra',FIELD_OPENAI_TRANSCRIPTION:'Nota de audio',FIELD_VIDEO_TRANSCRIPTION:'Audio de video',FIELD_VIDEO_VISION:'Cuadros de video'});
+const stageLabels=Object.freeze({PLAN_OPENAI_EXTRACTION:'Cronograma',IDENTITY_OPENAI_OCR:'Lectura de documento',FIELD_OPENAI_VISION:'Foto de obra',FIELD_OPENAI_TRANSCRIPTION:'Nota de audio',FIELD_VIDEO_TRANSCRIPTION:'Audio de video',FIELD_VIDEO_VISION:'Cuadros de video',MATERIAL_STOCK_VISION:'Foto de stock',DELIVERY_NOTE_VISION:'Foto de remito'});
 const coverageStates=new Set(['TRIAL_CURRENT','PAID_PERIOD_OBSERVED','EXPIRED','UNCONFIRMED']);
 const stateLabels=Object.freeze({RESERVED:'Uso reservado',DISPATCHED:'Resultado por comprobar',UNKNOWN:'Resultado por comprobar',OBSERVED:'Uso comprobado',UNMEASURED:'Uso sin medición del proveedor'});
 const fail=()=>{throw Object.assign(new Error('No pudimos confirmar el uso registrado de esta empresa.'),{code:'COMPANY_USAGE_RESULT_UNCONFIRMED'});};
