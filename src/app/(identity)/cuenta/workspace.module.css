@@ -147,3 +147,8 @@
 @media(max-width:640px){.board{grid-template-columns:1fr;justify-items:stretch}.boardRing svg{width:112px;height:112px}}
 @media(prefers-reduced-motion:no-preference){.ringValue{animation:board-ring 1s cubic-bezier(.2,.8,.2,1) both}.curveLine,.curveArea{animation:board-pop .8s ease-out both}.boardBar span{animation:board-grow .7s ease-out both;transform-origin:left}.curveReal{animation:board-pop .4s .9s ease-out both}}
 @keyframes board-ring{from{stroke-dashoffset:264}}@keyframes board-grow{from{transform:scaleX(0)}}@keyframes board-pop{from{opacity:0}}
+.quickClock{display:flex;align-items:center;gap:.8rem;margin:1rem 0 0;padding:.85rem 1rem;border-radius:14px;border:1px solid #2f6f58;background:linear-gradient(135deg,#12382c,#0f2a36);color:#eaf7f1;text-decoration:none;transition:transform .15s ease,border-color .15s ease}
+.quickClock:hover{border-color:#3fb68b}.quickClock:active{transform:scale(.985)}.quickClock:focus-visible{outline:3px solid #3d90b6;outline-offset:2px}
+.quickClock>svg{flex-shrink:0;color:#8fe3c0}.quickClock>span{display:grid;min-width:0;flex:1}.quickClock strong{font-size:1rem}.quickClock small{color:#b5d6c8;font-size:.8rem}
+.quickClock>b{display:inline-flex;align-items:center;gap:.3rem;padding:.55rem .9rem;border-radius:999px;background:#3fb68b;color:#06241a;font-size:.9rem;white-space:nowrap}
+@media(max-width:640px){.quickClock{padding:1rem}.quickClock>b{padding:.7rem 1rem;font-size:.95rem}}
