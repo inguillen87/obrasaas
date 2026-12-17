@@ -17,6 +17,7 @@ export const AI_PROVIDERS=Object.freeze({
 // reemplazar con AI_ROUTES (JSON {tarea:[{provider,model}]}) sin tocar código.
 export const AI_DEFAULT_ROUTES=Object.freeze({
  'material-stock-photo':[{provider:'openai',model:'gpt-4o'},{provider:'anthropic',model:'claude-sonnet-5-5'}],
+ 'delivery-note-photo':[{provider:'anthropic',model:'claude-sonnet-5-5'},{provider:'openai',model:'gpt-4o'}],
  'document-ocr':[{provider:'anthropic',model:'claude-sonnet-5-5'},{provider:'openai',model:'gpt-4o'},{provider:'huggingface',model:'Qwen/Qwen2.5-VL-72B-Instruct'}],
  'text-structuring':[{provider:'openai',model:'gpt-4o'},{provider:'anthropic',model:'claude-sonnet-5-5'},{provider:'deepseek',model:'deepseek-chat'},{provider:'qwen',model:'qwen-plus'}],
  'low-cost-text':[{provider:'deepseek',model:'deepseek-chat'},{provider:'huggingface',model:'openai/gpt-oss-120b:cheapest'},{provider:'openai',model:'gpt-4o-mini'}],
