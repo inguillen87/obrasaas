@@ -14,3 +14,7 @@
 .empty[data-first-step]{display:block;padding:10px 14px;border:1px solid #987220;border-left:5px solid #c78a30;border-radius:10px;background:#312813;color:#f5d9a0}
 .stepBadge{display:inline-block;margin:0 8px 4px 0;padding:2px 10px;border-radius:999px;background:#65450e;color:#e9c495;font-size:.74rem;font-weight:700}
 .panel button[data-first-material]{min-height:46px;font-weight:650}
+
+.stockPhoto{margin-top:.5rem;display:grid;gap:.4rem}
+.stockPhotoResult{margin:0;padding:.5rem .7rem;border-radius:.55rem;border:1px solid #2f5f7a;background:#10293a;color:#d6ebf7;font-size:.84rem;line-height:1.5}
+.stockPhotoForm{display:grid;gap:.45rem;padding:.6rem;border:1px dashed #2f5f7a;border-radius:.6rem}
