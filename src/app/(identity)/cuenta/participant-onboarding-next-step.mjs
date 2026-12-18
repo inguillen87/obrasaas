@@ -4,7 +4,7 @@ export function participantKycHistoricalReceipt(value,command){
 }
 // Presentation only: permission and private evidence are rechecked by the store.
 export function participantDocumentBackNotice(value){
- if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).sort().join('|')!=='sha256|text|version'||value.version!=='participant-kyc-document-back-v1'||!/^[a-f0-9]{64}$/.test(value.sha256||'')||typeof value.text!=='string'||!value.text.trim()||value.text.length>6000)return null;
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).sort().join('|')!=='sha256|text|version'||!['participant-kyc-document-back-v1','participant-kyc-document-back-v2'].includes(value.version)||!/^[a-f0-9]{64}$/.test(value.sha256||'')||typeof value.text!=='string'||!value.text.trim()||value.text.length>6000)return null;
  return {version:value.version,sha256:value.sha256,text:value.text};
 }
 export function participantKycReviewImages(k){
@@ -12,7 +12,7 @@ export function participantKycReviewImages(k){
  const back=k.documentBackConsent!==undefined||k.images.some(image=>image?.id==='document-back'||image?.kind==='DOCUMENT_BACK')||k.images.length===3;
  if(!back)return k.images.length===2;
  const c=k.documentBackConsent;
- return k.images.length===3&&c?.allowed===true&&['participant-kyc-document-back-v1','participant-kyc-document-back-whatsapp-v1'].includes(c.noticeVersion)&&/^[a-f0-9]{64}$/.test(c.noticeSha256||'')&&[['document-front','DOCUMENT_FRONT'],['selfie','SELFIE'],['document-back','DOCUMENT_BACK']].every(([id,kind])=>k.images.filter(image=>image?.id===id&&image.kind===kind).length===1)&&k.images.every(image=>Number.isSafeInteger(image.bytes)&&image.bytes>0&&image.bytes<=2*1024*1024&&['image/png','image/jpeg','image/webp'].includes(image.contentType));
+ return k.images.length===3&&c?.allowed===true&&['participant-kyc-document-back-v1','participant-kyc-document-back-whatsapp-v1','participant-kyc-document-back-v2','participant-kyc-document-back-whatsapp-v2'].includes(c.noticeVersion)&&/^[a-f0-9]{64}$/.test(c.noticeSha256||'')&&[['document-front','DOCUMENT_FRONT'],['selfie','SELFIE'],['document-back','DOCUMENT_BACK']].every(([id,kind])=>k.images.filter(image=>image?.id===id&&image.kind===kind).length===1)&&k.images.every(image=>Number.isSafeInteger(image.bytes)&&image.bytes>0&&image.bytes<=2*1024*1024&&['image/png','image/jpeg','image/webp'].includes(image.contentType));
 }
 
 // Presentation only. Existing server commands must revalidate authority.
