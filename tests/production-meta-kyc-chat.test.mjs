@@ -78,7 +78,7 @@ test('independent optional face comparison notice is pinned in chat and durable 
 });
 test('an unused prepared code starts with explicit v2 notices inside its original atomic claim',async()=>{
  const f=kycMemoryFixture({active:true}),before=structuredClone(f.worker.metadata.participant.kycChatChallenge);assert.equal(before.analysisConsentVersion,undefined);await f.execute(f.code);const c=f.worker.metadata.participant.kycChatChallenge;
- assert.equal(c.analysisConsentVersion,2);assert.equal(c.codeDigest,before.codeDigest);assert.equal(c.expiresAt,before.expiresAt);assert.equal(f.state().ocrNoticeVersion,'participant-external-ocr-v2');assert.equal(f.state().ocrConsent,false);assert.equal(f.state().biometricConsent,false);assert.equal(f.blob.puts(),0);
+ assert.equal(c.analysisConsentVersion,2);assert.equal(c.codeDigest,before.codeDigest);assert.equal(c.expiresAt,before.expiresAt);assert.equal(f.state().ocrNoticeVersion,'participant-external-ocr-v3');assert.equal(f.state().ocrConsent,false);assert.equal(f.state().biometricConsent,false);assert.equal(f.blob.puts(),0);
 });
 test('a historically claimed conversation preserves v1 wording and never acquires automatic consent',async()=>{
  const f=kycMemoryFixture({active:true}),context=f.receive(f.code),c=f.worker.metadata.participant.kycChatChallenge,legacy=beginMetaKycConversation(context.eventId),event=f.events.get(context.eventId);c.status='CLAIMED';c.claimedAt=f.now.toISOString();c.claimedEventId=context.eventId;

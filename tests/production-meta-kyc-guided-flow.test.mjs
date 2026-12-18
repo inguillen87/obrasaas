@@ -39,7 +39,7 @@ for(const automatic of [false,true])test('guided notices keep the exact '+(autom
  plan=choose(plan.state,'Autorizar imágenes');plan=choose(plan.state,'Autorizar dorso');assert.equal(plan.reply.body,automatic?participantIdentityNoticeSummary(ocr.version):ocr.text);plan=choose(plan.state,'Con lectura asistida');assert.equal(plan.reply.body,automatic?participantIdentityNoticeSummary(biometric.version):biometric.text);plan=choose(plan.state,'Con comparación facial');
  assert.equal(plan.state.step,'FRONT');assert.equal(plan.state.ocrNoticeVersion,original.ocrNoticeVersion);assert.equal(plan.state.ocrNoticeSha256,original.ocrNoticeSha256);assert.equal(plan.state.biometricNoticeVersion,original.biometricNoticeVersion);assert.equal(plan.state.biometricNoticeSha256,original.biometricNoticeSha256);
  for(const field of ['ocrNoticeSha256','biometricNoticeSha256'])assert.throws(()=>next({...plan.state,[field]:'0'.repeat(64)},photo),{code:'META_KYC_CONVERSATION_REQUIRED'});
- assert.throws(()=>next({...plan.state,ocrNoticeVersion:'participant-external-ocr-v3'},photo),{code:'META_KYC_CONVERSATION_REQUIRED'});
+ assert.throws(()=>next({...plan.state,ocrNoticeVersion:'participant-external-ocr-v9'},photo),{code:'META_KYC_CONVERSATION_REQUIRED'});
 });
 test('identity navigation is a focused read hint with only a canonical project identifier',()=>{
  const id=randomUUID(),url=new URL(participantIdentityUrl(id));assert.equal(url.pathname,'/cuenta');assert.equal(url.searchParams.get('seccion'),'identidad');assert.equal(url.hash,'#participant-title');assert.equal(url.searchParams.get('obra'),id);assert.equal(new URL(participantIdentityUrl('https://evil.example')).searchParams.has('obra'),false);

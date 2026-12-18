@@ -1,5 +1,5 @@
-import {participantOcrNotice,participantBiometricNotice,PARTICIPANT_AUTO_OCR_NOTICE_VERSION,PARTICIPANT_AUTO_BIOMETRIC_NOTICE_VERSION,PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE_VERSION} from './participant-analysis-consent.mjs';
-import {PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_VERSION,PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE,PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_SHA256} from './participant-kyc-image-set.mjs';
+import {participantOcrNotice,participantBiometricNotice,PARTICIPANT_AUTO_OCR_NOTICE_VERSION,PARTICIPANT_AUTO_OCR_NOTICE_V2_VERSION,PARTICIPANT_AUTO_BIOMETRIC_NOTICE_VERSION,PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE_VERSION} from './participant-analysis-consent.mjs';
+import {PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_VERSION,PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE,PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_SHA256,PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_V1_VERSION,PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_V1,PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_V1_SHA256} from './participant-kyc-image-set.mjs';
 
 export const PARTICIPANT_IDENTITY_NOTICES_PATH='/privacidad/identidad';
 const origin='https://obrasaas.com';
@@ -8,8 +8,13 @@ const notices=new Map([
  [PARTICIPANT_AUTO_BIOMETRIC_NOTICE_VERSION,Object.freeze({...participantBiometricNotice(PARTICIPANT_AUTO_BIOMETRIC_NOTICE_VERSION),title:'Comparación facial privada',choice:'Con comparación facial',alternative:'Sin comparación facial',scope:'La comparación privada del frente y tu selfie es opcional e independiente de la lectura del documento.'})],
  [PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE_VERSION,Object.freeze({...participantBiometricNotice(PARTICIPANT_PRECOMMIT_BIOMETRIC_NOTICE_VERSION),title:'Comparación facial antes de guardar',choice:'Comparar antes de guardar',alternative:'Revisión manual',scope:'La comparación del frente y tu selfie antes de guardar es opcional e independiente de la lectura del documento.'})],
  [PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_VERSION,Object.freeze({version:PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_VERSION,text:PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE,sha256:PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_SHA256,automatic:false,title:'Dorso del documento por WhatsApp'})],
+ // Redacciones anteriores: sólo para quien ya recibió su enlace; no se ofrecen en presentaciones nuevas.
+ [PARTICIPANT_AUTO_OCR_NOTICE_V2_VERSION,Object.freeze({...participantOcrNotice(PARTICIPANT_AUTO_OCR_NOTICE_V2_VERSION),title:'Lectura asistida del documento (redacción anterior)',choice:'Con lectura asistida',alternative:'Sin lectura asistida',scope:'La lectura del frente es opcional e independiente de la comparación facial.'})],
+ [PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_V1_VERSION,Object.freeze({version:PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_V1_VERSION,text:PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_V1,sha256:PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_V1_SHA256,automatic:false,title:'Dorso del documento por WhatsApp (redacción anterior)'})],
 ]);
-export const PARTICIPANT_IDENTITY_NOTICE_VERSIONS=Object.freeze([...notices.keys()]);
+const superseded=new Set([PARTICIPANT_AUTO_OCR_NOTICE_V2_VERSION,PARTICIPANT_WHATSAPP_DOCUMENT_BACK_NOTICE_V1_VERSION]);
+// El índice público sólo lista los avisos vigentes; los anteriores se abren únicamente desde su enlace.
+export const PARTICIPANT_IDENTITY_NOTICE_VERSIONS=Object.freeze([...notices.keys()].filter(version=>!superseded.has(version)));
 // Only these immutable public notices may be selected, never a caller URL,
 // arbitrary version, historical consent replacement or organization resource.
 export const participantIdentityNotice=version=>notices.get(version)||null;
