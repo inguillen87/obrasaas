@@ -56,6 +56,33 @@ function VersionWatch(){
 // Un QR de fichaje escaneado con la cámara del celular abre /cuenta?obra=…#q=…: se guarda
 // sólo en esta pestaña (15 min), se quita de la barra de direcciones y se completa al
 // registrar la entrada o salida en esa obra.
+// Confirmaciones visibles: las pantallas son largas y el resultado de una acción suele quedar
+// fuera de la vista. Si un mensaje de estado cambia mientras no se ve, aparece un aviso flotante
+// que lleva hasta él. El texto se dibuja con CSS para no duplicar el mensaje en el documento.
+const TOAST_OK=/confirmad|guardad|registrad|enviad|aprobad|rechazad|descartad|aplicad|actualizad|cancelad|vinculad|recibo/i;
+function StatusToaster(){
+ const s=useState(null),toast=s[0],show=s[1],target=useRef(null),timer=useRef(0),last=useRef('');
+ useEffect(()=>{
+  if(typeof MutationObserver!=='function')return undefined;
+  const check=node=>{
+   const element=node?.nodeType===1?node:node?.parentElement,status=element?.closest?.('[role="status"],[role="alert"]');
+   if(!status||status.closest('[data-status-toast]'))return;
+   const text=(status.textContent||'').trim().replace(/\s+/g,' ');
+   if(text.length<4||text.length>220||text===last.current)return;
+   const box=status.getBoundingClientRect();
+   if(box.width===0||box.height===0||box.bottom>0&&box.top<window.innerHeight)return;
+   const alert=status.getAttribute('role')==='alert';
+   if(!alert&&!TOAST_OK.test(text))return;
+   last.current=text;target.current=status;show({text,alert});
+   window.clearTimeout(timer.current);timer.current=window.setTimeout(()=>{show(null);last.current='';},7000);
+  };
+  const observer=new MutationObserver(records=>{for(const record of records){check(record.target);for(const node of record.addedNodes)check(node.nodeType===1&&node.querySelector?.('[role="status"],[role="alert"]')||node);}});
+  observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+  return()=>{observer.disconnect();window.clearTimeout(timer.current);};
+ },[show]);
+ if(!toast)return null;
+ return <button type="button" className={styles.statusToast} data-status-toast data-kind={toast.alert?'alert':'ok'} data-text={toast.text} aria-hidden="true" tabIndex={-1} onClick={()=>{const node=target.current;show(null);last.current='';if(node?.isConnected)node.scrollIntoView({block:'center',behavior:'smooth'});}}/>;
+}
 function FieldQrLinkWatch(){
  const s=useState(''),notice=s[0],show=s[1];
  useEffect(()=>{
@@ -114,7 +141,7 @@ function WorkspaceIdentityContext({contextKey,returnPath,signInPath,initialProje
  if(!isLoaded)return <IdentityLoadingNotice/>;
  if(!isSignedIn)return <section role="alert"><p>La sesión terminó. Volvé a ingresar antes de consultar una obra.</p><Link href={signInPath} className={identityStyles.home}>Volver a ingresar</Link></section>;
  return <>
-  <VersionWatch/><FieldQrLinkWatch/>
+  <VersionWatch/><FieldQrLinkWatch/><StatusToaster/>
   <details className={styles.startGuide} open={!orgId?true:undefined}><summary>Guía de inicio<span>Empresa, equipo y WhatsApp</span></summary><OnboardingGuide key={`guide:${contextKey}`} orgId={orgId} orgRole={orgRole} observation={guideObservation?.contextKey===contextKey?guideObservation.value:null}/></details>
   <ParticipantSelfServicePanel key={`join:${userId}:${orgId||'personal'}:${sessionId}:${orgRole||'personal'}:${returnPath}`} getSessionToken={sessionToken}/>
   <OfficeJoinPanel key={`office:${contextKey}:${returnPath}`} getSessionToken={sessionToken}/>

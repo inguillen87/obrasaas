@@ -152,3 +152,9 @@
 .quickClock>svg{flex-shrink:0;color:#8fe3c0}.quickClock>span{display:grid;min-width:0;flex:1}.quickClock strong{font-size:1rem}.quickClock small{color:#b5d6c8;font-size:.8rem}
 .quickClock>b{display:inline-flex;align-items:center;gap:.3rem;padding:.55rem .9rem;border-radius:999px;background:#3fb68b;color:#06241a;font-size:.9rem;white-space:nowrap}
 @media(max-width:640px){.quickClock{padding:1rem}.quickClock>b{padding:.7rem 1rem;font-size:.95rem}}
+.statusToast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;max-width:min(92vw,560px);min-height:48px;padding:12px 16px;border-radius:14px;border:1px solid #2f6b55;background:#0f2019;color:#e9fff4;font:inherit;font-size:.95rem;line-height:1.4;text-align:left;box-shadow:0 12px 32px rgba(0,0,0,.45);cursor:pointer}
+.statusToast::before{content:attr(data-text);flex:1}
+.statusToast::after{content:"Ver";flex-shrink:0;padding:4px 10px;border-radius:999px;border:1px solid currentColor;font-size:.8rem;font-weight:700}
+.statusToast[data-kind=alert]{border-color:#b9772c;background:#261a0c;color:#ffe9c7}
+@media (prefers-reduced-motion:no-preference){.statusToast{animation:status-toast .22s ease-out}}
+@keyframes status-toast{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
