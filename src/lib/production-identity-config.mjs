@@ -6,7 +6,7 @@ export function selfieHandoffRoute(pathname, method) {
     || (pathname === '/api/identity/selfie-handoff' && method === 'POST');
 }
 export function identityRoute(pathname) {
-  return /^\/(sign-in|sign-up)(\/.*)?$/.test(pathname) || pathname === '/cuenta' || pathname === '/cuenta/' || pathname === '/api/identity/session';
+  return /^\/(sign-in|sign-up)(\/.*)?$/.test(pathname) || pathname === '/cuenta' || pathname === '/cuenta/' || pathname === '/cuenta/plataforma' || pathname === '/api/identity/session';
 }
 export function identityConfig(environment = process.env) {
   const errors = [];
