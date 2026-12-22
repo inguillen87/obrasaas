@@ -158,3 +158,12 @@
 .statusToast[data-kind=alert]{border-color:#b9772c;background:#261a0c;color:#ffe9c7}
 @media (prefers-reduced-motion:no-preference){.statusToast{animation:status-toast .22s ease-out}}
 @keyframes status-toast{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+/* sistema unico de botones y estados de carga */
+.workspace{--action:#eaaa56;--action-hover:#f4c382;--action-ink:#152434}
+.workspace button[aria-busy=true],.workspace [aria-busy=true] button:disabled{cursor:progress}
+.workspace section[aria-busy=true],.workspace fieldset[aria-busy=true],.workspace details[aria-busy=true]{background-image:linear-gradient(90deg,transparent,var(--action),transparent);background-repeat:no-repeat;background-size:38% 3px;background-position:-60% 0;animation:workspaceBusy 1.3s ease-in-out infinite}
+@keyframes workspaceBusy{from{background-position:-60% 0}to{background-position:160% 0}}
+.loading{flex-wrap:wrap}
+.loading::after{content:"";flex:1 0 100%;height:92px;margin-top:.5rem;border-radius:8px;background:linear-gradient(100deg,transparent 30%,#ffffff12 50%,transparent 70%) 0 0/220% 100%,linear-gradient(#22384d,#22384d) 0 0/62% 14px no-repeat,linear-gradient(#1c3044,#1c3044) 0 26px/100% 12px no-repeat,linear-gradient(#1c3044,#1c3044) 0 50px/88% 12px no-repeat,linear-gradient(#1c3044,#1c3044) 0 74px/46% 12px no-repeat;animation:workspaceSkeleton 1.5s linear infinite}
+@keyframes workspaceSkeleton{from{background-position:120% 0,0 0,0 26px,0 50px,0 74px}to{background-position:-120% 0,0 0,0 26px,0 50px,0 74px}}
+@media(prefers-reduced-motion:reduce){.workspace section[aria-busy=true],.workspace fieldset[aria-busy=true],.workspace details[aria-busy=true],.loading::after{animation:none}}

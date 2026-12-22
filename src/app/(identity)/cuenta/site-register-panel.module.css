@@ -2,3 +2,5 @@
 
 .photos{display:flex;flex-direction:column;gap:.45rem;margin:.75rem 0}.photos a{color:#cbe7fa;font-size:.78rem;line-height:1.5;overflow-wrap:anywhere}.photos a:focus-visible{outline:3px solid #edb66c;outline-offset:3px}
 .photoReview{min-width:0}.photoPreview{display:block;width:100%;max-width:560px;max-height:420px;object-fit:contain;background:#071d2d;border:1px solid #5e7d94;border-radius:8px}.recovery{margin-top:1rem;padding:1rem;border:1px solid #7a91a5;border-radius:10px}.recovery p{font-size:.84rem;line-height:1.6;color:#c8d6e4}.actions{flex-wrap:wrap}
+/* sistema unico de botones: accion principal */
+.actions.actions button:first-child{background:var(--action,#eaaa56);border-color:var(--action,#eaaa56);color:var(--action-ink,#152434);font-weight:700}.actions.actions button:first-child:not(:disabled):hover{background:var(--action-hover,#f4c382);border-color:var(--action-hover,#f4c382);color:var(--action-ink,#152434)}

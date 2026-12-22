@@ -43,3 +43,5 @@
 
 .heading+.accessNotice{margin-top:14px}
 .guide[data-guide-compact=true]{padding:14px 16px}.guide[data-guide-compact=true] .heading{align-items:center;flex-direction:row;gap:12px}.guide[data-guide-compact=true] .heading h2{margin:0;font-size:1rem;line-height:1.45}.guide[data-guide-compact=true] .eyebrow{display:none}.guide[data-guide-compact=true] .heading>button{flex-shrink:0}
+/* sistema unico de botones: accion principal */
+.guide .primary.primary:not(:disabled){background:var(--action,#eaaa56);border-color:var(--action,#eaaa56);color:var(--action-ink,#152434);font-weight:700}.guide .primary.primary:not(:disabled):hover{background:var(--action-hover,#f4c382);border-color:var(--action-hover,#f4c382);color:var(--action-ink,#152434)}
