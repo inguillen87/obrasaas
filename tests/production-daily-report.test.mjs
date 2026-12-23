@@ -16,7 +16,7 @@ test('sólo lee, con el permiso de dirección, y no muestra precios ni datos rec
  const client={query:async(statement,params)=>{sql.push([statement,params]);
   if(statement.includes('clock_timestamp'))return {rows:[{generatedAt:'2026-12-23T20:00:00.000Z'}]};
   if(statement.includes('"AttendanceEntry"')||statement.includes('ISSUE'))return {rows:[]};
-  if(statement.includes("'EVIDENCE'"))return {rows:[{title:'Fotografía de obra',description:'Muro\u0000 norte',at:new Date('2026-12-23T14:00:00Z'),decision:null,task:'Mampostería',worker:'Persona A'},{title:'Fotografía de obra',description:'no',at:new Date('2026-12-23T14:00:00Z'),decision:'REJECT'}]};
+  if(statement.includes("'EVIDENCE'"))return {rows:[{id:'evidence_1',media:'image',title:'Fotografía de obra',description:'Muro\u0000 norte',at:new Date('2026-12-23T14:00:00Z'),decision:null,task:'Mampostería',worker:'Persona A'},{title:'Fotografía de obra',description:'no',at:new Date('2026-12-23T14:00:00Z'),decision:'REJECT'}]};
   if(statement.includes('"OperationalProposal"'))return {rows:[{summary:'Mampostería · 40%',status:'APPLIED',progress:'40',created:new Date('2026-12-22T14:00:00Z'),resolved:new Date('2026-12-23T15:00:00Z'),task:'Mampostería',worker:null}]};
   if(statement.includes('MATERIAL_REQUEST'))return {rows:[{title:'Cemento 50 kg',unit:'bolsa',supplier:'Corralón',receipts:[{quantity:'50.000',deliveryReference:'R-1',at:'2026-12-23T13:00:00.000Z',by:'actor',reason:'x'},{quantity:'5',deliveryReference:'R-0',at:'2026-12-22T13:00:00.000Z'}]}]};
   assert.fail('SQL inesperado: '+statement);}};
@@ -25,7 +25,7 @@ test('sólo lee, con el permiso de dirección, y no muestra precios ni datos rec
  assert.deepEqual(calls,[[{projectId:'project_1',scope},false]]);
  assert.ok(sql.every(([statement])=>!/\b(INSERT|UPDATE|DELETE)\b/.test(statement)));
  const ranged=sql.find(([statement])=>statement.includes("'EVIDENCE'"))[1];assert.deepEqual(ranged,['project_1','2026-12-23T03:00:00.000','2026-12-24T03:00:00.000']);
- assert.equal(report.hoursComplete,true);assert.equal(report.evidence.length,1);assert.equal(report.evidence[0].caption,'Muro  norte');
+ assert.equal(report.hoursComplete,true);assert.equal(report.evidence.length,1);assert.equal(report.evidence[0].caption,'Muro  norte');assert.equal(report.evidence[0].photo,true);assert.equal(report.evidence[0].id,'evidence_1');
  assert.deepEqual(report.progress[0],{task:'Mampostería',percent:40,worker:'',approved:true,at:'2026-12-23T15:00:00.000Z'});
  assert.deepEqual(report.deliveries,[{material:'Cemento 50 kg',quantity:'50.000',unit:'bolsa',supplier:'Corralón',reference:'R-1',at:'2026-12-23T13:00:00.000Z'}]);
  assert.equal(dailyReportSummary(report),'1 avance aprobado, 1 entrega recibida y 1 registro de obra.');

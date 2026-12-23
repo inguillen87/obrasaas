@@ -26,7 +26,7 @@ export function createDailyReport({workspace}){
    // Las columnas guardan UTC sin zona: se comparan contra el mismo formato.
    const range=[projectId,from.toISOString().slice(0,-1),until.toISOString().slice(0,-1)],inDay=at=>{const time=Date.parse(at);return time>=from.getTime()&&time<until.getTime();};
    const hours=await readFieldHoursReport(client,{project:{...project,organizationId:member.organizationId},scope:currentScope,period:{fromDate:date,untilDate:next,timeZone:DAILY_REPORT_ZONE}});
-   const evidence=(await client.query(`SELECT i.id,i.title,i.description,i."createdAt" AT TIME ZONE 'UTC' AS at,i.metadata->'fieldOperations'->'review'->>'decision' AS decision,t.title AS task,w.name AS worker
+   const evidence=(await client.query(`SELECT i.id,i.title,i.description,i."createdAt" AT TIME ZONE 'UTC' AS at,i.metadata->'fieldOperations'->'review'->>'decision' AS decision,i.metadata->'fieldOperations'->'media'->>'kind' AS media,t.title AS task,w.name AS worker
      FROM public."Incident" i LEFT JOIN public."Task" t ON t.id=i.metadata->'fieldOperations'->>'taskId' AND t."projectId"=i."projectId" LEFT JOIN public."Worker" w ON w.id=i.metadata->'fieldOperations'->>'workerId' AND w."projectId"=i."projectId"
      WHERE i."projectId"=$1 AND i."createdAt">=$2::timestamp AND i."createdAt"<$3::timestamp AND i.metadata->'fieldOperations'->>'version'='1' AND i.metadata->'fieldOperations'->>'kind'='EVIDENCE' ORDER BY i."createdAt",i.id LIMIT ${LIMIT+1}`,range)).rows;
    const progress=(await client.query(`SELECT p.id,p.summary,p.status::text AS status,p.action->>'progress' AS progress,p."createdAt" AT TIME ZONE 'UTC' AS created,p."resolvedAt" AT TIME ZONE 'UTC' AS resolved,t.title AS task,w.name AS worker
@@ -41,7 +41,7 @@ export function createDailyReport({workspace}){
     people:(hours.complete===true?hours.rows:[]).filter(row=>row.evidenceStatus!=='REJECTED').map(row=>({name:text(row.workerCurrentName)||'Ficha sin nombre',startedAt:row.startedAt??null,endedAt:row.effective?.closed===true?row.effective.endedAt??row.endedAt??null:null,netMs:row.effective?.closed===true?row.effective.netMs:null,review:row.evidenceStatus==='PENDING_REVIEW'})),
     progress:progress.slice(0,LIMIT).map(row=>({task:text(row.task)||text(row.summary),percent:Number.isFinite(Number(row.progress))&&row.progress!==null?Number(row.progress):null,worker:text(row.worker),approved:row.status==='APPLIED',at:instant(row.status==='APPLIED'?row.resolved:row.created)})),
     deliveries,
-    evidence:evidence.slice(0,LIMIT).filter(row=>row.decision!=='REJECT').map(row=>({kind:text(row.title,80),caption:text(row.description,500),task:text(row.task),worker:text(row.worker),at:instant(row.at),reviewed:row.decision==='APPROVE'})),
+    evidence:evidence.slice(0,LIMIT).filter(row=>row.decision!=='REJECT').map(row=>({id:workspaceId(row.id)?row.id:null,photo:row.media==='image'&&workspaceId(row.id),kind:text(row.title,80),caption:text(row.description,500),task:text(row.task),worker:text(row.worker),at:instant(row.at),reviewed:row.decision==='APPROVE'})),
     issues:issues.slice(0,LIMIT).map(row=>({title:text(row.title),description:text(row.description,500),sector:text(row.sector,120),severity:row.severity,open:['OPEN','ACKNOWLEDGED'].includes(row.state),at:instant(row.at)})),
     truncated:[evidence,progress,orders,issues].some(rows=>rows.length>LIMIT)};
   });
