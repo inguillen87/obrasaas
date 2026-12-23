@@ -121,7 +121,7 @@ test('focused current bootstrap subtree external imports and original producer h
  const lfUnit=Buffer.from(unitBytes.toString('utf8').replaceAll('\r\n','\n'));
  assert.equal(hash(lfUnit),'6e1fe3789ba8e19a61d5f8e6ecbddb22b65c7dfbdf1f7694252889862408dd3d');
  const panel='src/app/(identity)/cuenta/company-bootstrap-panel.js',panelBytes=original.readSource(panel);
- assert.equal(hash(Buffer.from(panelBytes.toString('utf8').replaceAll('\r\n','\n'))),'b567caa997b84d8e11371bafbe8f5b0a6be5335bfbd468b1c2a719ab71bc0eb5');
+ assert.equal(hash(Buffer.from(panelBytes.toString('utf8').replaceAll('\r\n','\n'))),'131672c218f64b827f2ae6ade964337f77e8f496d6fee947d5b7299d18cb1804');
  assert.equal(WORKSPACE_CONTINUITY_FOCUSED_UI.controlledSourceTransforms[0].sourceLfSha256,'44676be514b092d8146f6f8ade5c4b0867f8bceb1b9f5c7ab204bb5f90e503af');
  const withoutMetadata=file=>file==='.github/workspace-acceptance-contract.json'?null:original.readSource(file);
  denied(()=>focusedWorkspaceCiLocalImports(unitBytes,unit,withoutMetadata));

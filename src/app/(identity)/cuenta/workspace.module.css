@@ -168,3 +168,19 @@
 @keyframes workspaceSkeleton{from{background-position:120% 0,0 0,0 26px,0 50px,0 74px}to{background-position:-120% 0,0 0,0 26px,0 50px,0 74px}}
 @media(prefers-reduced-motion:reduce){.workspace section[aria-busy=true],.workspace fieldset[aria-busy=true],.workspace details[aria-busy=true],.loading::after{animation:none}}
 .quickClock{margin-bottom:.85rem}
+/* encabezado compacto: el contenido de cada sección arranca antes */
+.shell>p:has(~.workspace){margin:0 0 .25rem;padding:0;border:0;background:none;font-size:.74rem;line-height:1.5;color:#a9bfd3}
+.shell>details:has(+.workspace):not([open]){margin:0;padding:0;border:0;background:none}
+.shell>details:has(+.workspace):not([open])>summary{padding:.3rem 0;font-size:.74rem}
+.workspace .context{padding:.45rem .9rem;margin:.4rem 0}
+.workspace .heading{padding-bottom:.35rem}
+@media(min-width:700px){
+.shell>p:has(~.workspace){display:inline;margin:0 .8rem 0 0}
+.shell>details:has(+.workspace):not([open]){display:inline-block;margin-block:-.7rem}
+.shell>details+.workspace{margin-top:.4rem}
+.shell>.organizationBar{padding-block:.35rem}
+.workspace .company span{display:inline;margin:0 .5rem 0 0}
+.workspace .company strong{display:inline}
+.workspace .contextDetails>div{display:flex;align-items:baseline;gap:.5rem}
+.workspace .contextDetails dt{margin:0}
+}
