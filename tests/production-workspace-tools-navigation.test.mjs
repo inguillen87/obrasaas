@@ -90,3 +90,13 @@ test('quantity and schedule reviews keep independent return destinations and com
  assert.deepEqual(pendingHrefs(render({...props,pending:{planMeasurement:false}})),[]);
  assert.doesNotMatch(render({...props,pending:{planMeasurement:false}}),/role="status"/);
 });
+
+test('la barra del celular ofrece sólo secciones permitidas y no aparece sin obra',()=>{
+ const bar=html=>html.match(/<div[^>]*data-mobile-tabs[^>]*>([\s\S]*?)<\/div>/)?.[1]??null;
+ const admin=bar(render({role:'ADMIN',canManageIntegrations:true,activeSection:'inicio'}));
+ assert.deepEqual([...admin.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),['#workspace-home-title','#schedule-title','#field-title','#inventory-title']);
+ assert.match(admin,/data-tab="clock"[^>]*>.*?Fichar/);assert.match(admin,/<button type="button">.*?Más/);
+ assert.equal((admin.match(/aria-current="page"/g)||[]).length,1);
+ assert.equal(bar(render({role:'ADMIN',projectAvailable:false})),null);
+ assert.equal(bar(render({role:'ADMIN',canManageIntegrations:true,pending:{field:true}})),null,'con una acción en curso no tapa el formulario');
+});
