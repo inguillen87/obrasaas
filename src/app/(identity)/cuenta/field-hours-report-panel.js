@@ -10,6 +10,16 @@ const statuses={CLOSED:'Cerrada',OPEN:'Abierta',ON_BREAK:'En pausa',INTEGRITY_RE
 const validId=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(value);
 const validMs=value=>Number.isSafeInteger(value)&&value>=0;
 const zoneLabel=value=>value==='America/Argentina/Buenos_Aires'?'Argentina (Buenos Aires)':value;
+// Atajos de período: la fecha de «hoy» es la de Argentina, no la del dispositivo.
+const AR_ZONE='America/Argentina/Buenos_Aires';
+const addDays=(date,days)=>{const value=new Date(date+'T12:00:00.000Z');value.setUTCDate(value.getUTCDate()+days);return value.toISOString().slice(0,10);};
+function quickPeriod(kind,now=new Date()){
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:AR_ZONE,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(part=>[part.type,part.value]));
+ const today=`${parts.year}-${parts.month}-${parts.day}`,weekday=(new Date(today+'T12:00:00.000Z').getUTCDay()+6)%7;
+ if(kind==='YESTERDAY')return {fromDate:addDays(today,-1),untilDate:today};
+ if(kind==='WEEK')return {fromDate:addDays(today,-weekday),untilDate:addDays(today,1)};
+ return {fromDate:today,untilDate:addDays(today,1)};
+}
 function shiftClock(timeZone){
  let formatter;
  try {
@@ -37,6 +47,7 @@ export function FieldHoursReportPanel({projectId,scope,getSessionToken,disabled,
  const alive=useRef(true),sequence=useRef(0),objectUrl=useRef(null),timer=useRef(null),resultFocus=useRef(null);
  useEffect(()=>{const aliveRef=alive,sequenceRef=sequence,timerRef=timer,urlRef=objectUrl;aliveRef.current=true;return()=>{aliveRef.current=false;sequenceRef.current++;clearTimeout(timerRef.current);if(urlRef.current)URL.revokeObjectURL(urlRef.current);};},[]);
  function edit(setter,value){sequence.current++;setter(value);setResult(null);setConfirmed(false);setNotice('');}
+ function quick(kind){const period=quickPeriod(kind);edit(setFromDate,period.fromDate);setUntilDate(period.untilDate);setZoneChoice(AR_ZONE);setTimeZone(AR_ZONE);}
  function fail(error){if(!alive.current)return;setNotice(reportErrors[error.code]||'No se pudo consultar el resumen con tu acceso actual. Conservamos las fechas para volver a consultar.');if([401,403].includes(error.status)||['WORKSPACE_CONTEXT_CHANGED','WORKSPACE_PROJECT_UNAVAILABLE'].includes(error.code)){setResult(null);onAccessDenied?.(error);}}
  async function consume(response){if(!response.ok){let body;try{body=await response.json();}catch{/* Access denials may not contain JSON. */}throw Object.assign(new Error('Consulta sin confirmar'),{status:response.status,code:body?.code});}return response;}
  async function consult(event){
@@ -50,10 +61,11 @@ export function FieldHoursReportPanel({projectId,scope,getSessionToken,disabled,
  const localTime=result?.complete?shiftClock(result.period.timeZone):null;
  return <details className={styles.panel}>
   <summary>Resumen de jornadas</summary>
-  <p className={styles.intro}>Elegí el período por fecha de ingreso para consultar las jornadas y preparar su archivo.</p>
+  <p className={styles.intro}>Tocá «Hoy» para ver el parte del día, o elegí un período por fecha de ingreso para consultar las jornadas y preparar su archivo.</p>
   <details className={styles.rules}><summary>Cómo se seleccionan las jornadas</summary><p>Se incluyen las jornadas cuyo ingreso cae en el período y su duración completa, aunque la salida ocurra después. Las jornadas iniciadas antes quedan fuera; no se reparte tiempo entre períodos.</p><p>El respaldo requiere fichajes verificados o aprobados y recibos confirmados. El archivo conserva fichajes, pausas y revisiones; no calcula remuneraciones ni autoriza pagos.</p></details>
   <form className={styles.form} onSubmit={consult}><fieldset disabled={disabled||busy}>
    <legend>Período a consultar</legend>
+   <div className={styles.quick} role="group" aria-label="Atajos de período"><button type="button" onClick={()=>quick('TODAY')}>Hoy</button><button type="button" onClick={()=>quick('YESTERDAY')}>Ayer</button><button type="button" onClick={()=>quick('WEEK')}>Esta semana</button><small>Completan las fechas con la hora de Argentina. Después confirmá y consultá.</small></div>
    <div className={styles.dateFields}><label>Desde, incluido<input type="date" required value={fromDate} onChange={event=>edit(setFromDate,event.target.value)}/></label><label>Hasta, excluido<input type="date" required value={untilDate} onChange={event=>edit(setUntilDate,event.target.value)}/></label></div>
    <label className={styles.zone}>Zona horaria<select required value={zoneChoice} onChange={event=>{const choice=event.target.value;edit(setZoneChoice,choice);setTimeZone(choice==='America/Argentina/Buenos_Aires'?choice:'');}}><option value="">Elegí la zona acordada</option><option value="America/Argentina/Buenos_Aires">Argentina (Buenos Aires)</option><option value="OTHER">Usar otra zona (avanzado)</option></select></label>
    {zoneChoice==='OTHER'&&<label className={styles.extraZone}>Otra zona horaria<input required value={timeZone} maxLength={100} placeholder="Identificador acordado, por ejemplo Europe/Madrid" onChange={event=>edit(setTimeZone,event.target.value)}/><small>Usá esta opción sólo cuando el responsable haya confirmado otra zona.</small></label>}
