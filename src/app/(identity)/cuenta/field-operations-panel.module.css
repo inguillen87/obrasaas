@@ -15,3 +15,5 @@
 .empty[data-first-step]>strong{display:block}
 .clockHint{margin:6px 0 10px;padding:8px 12px;border-radius:10px;background:#111b2c;border:1px solid #1e314e;color:#83aee6;font-size:.86rem;line-height:1.45}
 .radiusHelp{display:grid;gap:10px;min-width:0}.radiusHelp p{margin:0;line-height:1.55;color:#8398a9}.radiusHelp [role=group]{display:flex;flex-wrap:wrap;gap:8px}.radiusHelp button{min-width:72px}.panel .radiusHelp button[aria-pressed=true],.panel .radiusHelp button[aria-pressed=true]:hover:not(:disabled){background:#143b52;color:#fff;border-color:#143b52}.radiusHelp a{color:#8dc7e1;font-weight:650;width:fit-content}.mapPaste input::placeholder{color:#6a7d8b}
+/* sistema unico de botones: accion principal */
+.actions.actions button:first-child{background:var(--action,#eaaa56);border-color:var(--action,#eaaa56);color:var(--action-ink,#152434);font-weight:700}.actions.actions button:first-child:not(:disabled):hover{background:var(--action-hover,#f4c382);border-color:var(--action-hover,#f4c382);color:var(--action-ink,#152434)}

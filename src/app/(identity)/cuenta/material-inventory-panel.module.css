@@ -18,3 +18,5 @@
 .stockPhoto{margin-top:.5rem;display:grid;gap:.4rem}
 .stockPhotoResult{margin:0;padding:.5rem .7rem;border-radius:.55rem;border:1px solid #2f5f7a;background:#10293a;color:#d6ebf7;font-size:.84rem;line-height:1.5}
 .stockPhotoForm{display:grid;gap:.45rem;padding:.6rem;border:1px dashed #2f5f7a;border-radius:.6rem}
+/* sistema unico de botones: accion principal */
+.panel .primary.primary{background:var(--action,#eaaa56);border-color:var(--action,#eaaa56);color:var(--action-ink,#152434);font-weight:700}.panel .primary.primary:not(:disabled):hover{background:var(--action-hover,#f4c382);border-color:var(--action-hover,#f4c382);color:var(--action-ink,#152434)}
