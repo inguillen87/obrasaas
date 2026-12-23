@@ -19,3 +19,16 @@
 .group{display:grid;gap:.1rem}
 .group+.group{margin-top:.35rem;padding-top:.35rem;border-top:1px solid #1f3346}
 .groupLabel{margin:.35rem 0 .1rem;padding:0 .7rem;font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8fa8be}
+
+/* Barra inferior en el celular: sólo pantallas táctiles angostas. */
+.tabbar{display:none}
+@media(max-width:760px) and (pointer:coarse){
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:end;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));background:#0b1826f7;border-top:1px solid #2c4054;box-shadow:0 -10px 24px #040b1466}
+.tabbar.tabbar a,.tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:52px;padding:4px 2px;border:0;border-radius:10px;background:none;box-shadow:none;color:#a9bfd3;font:inherit;font-size:.7rem;font-weight:600;line-height:1.2;cursor:pointer}
+.tabbar.tabbar a[aria-current=page]{color:#ffd48f;background:#1b2c3d}
+.tabbar.tabbar a[data-tab=clock]{margin:-16px 4px 0;min-height:66px;border-radius:18px;background:#3dbb87;color:#04150e;font-size:.78rem;font-weight:800;box-shadow:0 6px 18px #04150e80}
+.tabbar.tabbar a[data-tab=clock][aria-current=page]{background:#3dbb87;color:#04150e;outline:2px solid #ffd48f;outline-offset:1px}
+.tabbar button:focus-visible{outline:3px solid #eeb263;outline-offset:-3px}
+}
+@media(max-width:359px){.tabbar.tabbar a,.tabbar button{font-size:.62rem}}
+@media print{.tabbar{display:none}}
