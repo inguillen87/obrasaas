@@ -27,7 +27,7 @@ export default function PrivacyPage() {
       </LegalSection>
       <LegalSection id="datos" title="2. Qué datos se utilizan y para qué">
         <ul>
-          <li><strong>Cuenta e ingreso:</strong> identificador de cuenta, nombre, correo y verificaciones de acceso; pertenencia a organizaciones e invitaciones. El ingreso se gestiona con Clerk, por correo o mediante los proveedores de acceso social que estén configurados y elijas utilizar.</li>
+          <li><strong>Cuenta e ingreso:</strong> identificador de cuenta, nombre, correo y verificaciones de acceso; pertenencia a organizaciones e invitaciones. El ingreso se gestiona con un proveedor externo de cuentas, por correo o mediante los proveedores de acceso social que estén configurados y elijas utilizar.</li>
           <li><strong>Empresa y obras:</strong> nombre de la empresa, datos de contacto declarados, obras, tareas, fechas, participantes y permisos. Se utilizan para organizar el trabajo y limitar el acceso al ámbito autorizado.</li>
           <li><strong>Operación:</strong> jornadas, incidencias, propuestas de avance, materiales, compras, entregas, notas y archivos que el equipo registre. Se vinculan a la empresa y obra correspondientes para su consulta y revisión.</li>
           <li><strong>Identidad presentada:</strong> datos del participante y las imágenes del documento y selfie que autorice presentar. Se usan para revisión por responsables habilitados, con las opciones que se explican abajo.</li>
@@ -62,8 +62,8 @@ export default function PrivacyPage() {
         <p>Los resultados y transcripciones quedan privados y requieren revisión humana. No actualizan por sí solos cantidades, avances, asistencia ni permisos. Podés conservar el archivo para revisión manual sin enviarlo para análisis. Antes de aportar imágenes, voces o ubicación de otras personas, comprobá que puedas compartirlas.</p>
       </LegalSection>
       <LegalSection id="proveedores" title="7. Servicios que intervienen">
-        <p>ObraSaaS utiliza servicios externos para funciones concretas: <strong>Vercel</strong> para el alojamiento de la aplicación y Blob para archivos privados; <strong>Neon</strong> para la base de datos; <strong>Clerk</strong> para cuentas, sesiones y organizaciones; <strong>Meta/WhatsApp</strong> para el canal autorizado; y <strong>proveedores externos de inteligencia artificial</strong> cuando se habilita y autoriza el análisis correspondiente.</p>
-        <p>Cada proveedor recibe la información necesaria para la función que realiza y tiene sus propias condiciones de tratamiento. Los datos pueden alojarse o procesarse fuera de Argentina, según la infraestructura y configuración de esos servicios.</p>
+        <p>ObraSaaS utiliza servicios externos para funciones concretas: un proveedor de <strong>alojamiento</strong> para la aplicación y los archivos privados; un proveedor de <strong>base de datos</strong>; un proveedor de <strong>cuentas, sesiones y organizaciones</strong>; <strong>WhatsApp</strong> para el canal autorizado; y <strong>proveedores externos de inteligencia artificial</strong> cuando se habilita y autoriza el análisis correspondiente.</p>
+        <p>Cada proveedor recibe la información necesaria para la función que realiza y tiene sus propias condiciones de tratamiento. Podés pedir la lista de proveedores vigentes por los medios de contacto indicados en esta política. Los datos pueden alojarse o procesarse fuera de Argentina, según la infraestructura y configuración de esos servicios.</p>
         <p>La integración con <strong>BINDX</strong> no está conectada para una operación financiera real. No se abre una cuenta ni se envían documentos a BINDX por registrar un participante. Cualquier futura conexión que implique ese tratamiento requerirá información previa y una nueva autorización específica.</p>
       </LegalSection>
       <LegalSection id="conservacion" title="8. Conservación y medidas de protección">
