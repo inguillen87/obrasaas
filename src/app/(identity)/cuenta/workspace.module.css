@@ -167,3 +167,4 @@
 .loading::after{content:"";flex:1 0 100%;height:92px;margin-top:.5rem;border-radius:8px;background:linear-gradient(100deg,transparent 30%,#ffffff12 50%,transparent 70%) 0 0/220% 100%,linear-gradient(#22384d,#22384d) 0 0/62% 14px no-repeat,linear-gradient(#1c3044,#1c3044) 0 26px/100% 12px no-repeat,linear-gradient(#1c3044,#1c3044) 0 50px/88% 12px no-repeat,linear-gradient(#1c3044,#1c3044) 0 74px/46% 12px no-repeat;animation:workspaceSkeleton 1.5s linear infinite}
 @keyframes workspaceSkeleton{from{background-position:120% 0,0 0,0 26px,0 50px,0 74px}to{background-position:-120% 0,0 0,0 26px,0 50px,0 74px}}
 @media(prefers-reduced-motion:reduce){.workspace section[aria-busy=true],.workspace fieldset[aria-busy=true],.workspace details[aria-busy=true],.loading::after{animation:none}}
+.quickClock{margin-bottom:.85rem}
