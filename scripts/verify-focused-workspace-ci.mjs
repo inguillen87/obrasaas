@@ -115,7 +115,7 @@ const controlledBootstrapReadyNoticeTransformPrefix="import assert from 'node:as
 const controlledBootstrapFirstProjectFrame=Object.freeze({
  unitLfSha256:'6e1fe3789ba8e19a61d5f8e6ecbddb22b65c7dfbdf1f7694252889862408dd3d',
  panelPreviousLfSha256:controlledBootstrapReadyNoticeFrame.panelPreviousLfSha256,
- panelLfSha256:'b567caa997b84d8e11371bafbe8f5b0a6be5335bfbd468b1c2a719ab71bc0eb5',
+ panelLfSha256:'131672c218f64b827f2ae6ade964337f77e8f496d6fee947d5b7299d18cb1804',
 });
 const controlledBootstrapFirstProjectTransformPrefix=controlledBootstrapReadyNoticeTransformPrefix
  .replace('const alreadyConfiguredBodies=[];',[

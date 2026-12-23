@@ -83,6 +83,24 @@ function StatusToaster(){
  if(!toast)return null;
  return <button type="button" className={styles.statusToast} data-status-toast data-kind={toast.alert?'alert':'ok'} data-text={toast.text} aria-hidden="true" tabIndex={-1} onClick={()=>{const node=target.current;show(null);last.current='';if(node?.isConnected)node.scrollIntoView({block:'center',behavior:'smooth'});}}/>;
 }
+// Al entrar a una sección desde el menú o desde el Resumen, la consulta inicial se
+// hace sola: es el mismo botón «Abrir…» de cada panel, una única vez por visita.
+// Si el botón está bloqueado (borrador, intento o consulta en curso) no se toca.
+const SELF_OPENING=['field-title','inventory-title','purchase-title','constructor-crm-title','customer-inbox-title','site-register-title'];
+function SectionOpener(){
+ useEffect(()=>{
+  const opened=new WeakSet(),timers=new Set();
+  const heading=id=>{const title=document.getElementById(id),section=title?.closest(`section[aria-labelledby="${id}"]`);return section?{section,button:title.parentElement?.parentElement?.querySelector(':scope>button')}:null;};
+  const check=()=>{for(const id of SELF_OPENING){const found=heading(id);if(!found?.button||opened.has(found.section)||found.section.offsetParent===null)continue;opened.add(found.section);if(!found.button.disabled&&/^(Abrir|Consultar clientes)/.test(found.button.textContent.trim()))found.button.click();}};
+  const later=event=>{
+   for(const id of SELF_OPENING){const found=heading(id);if(found?.button&&found.button.contains(event.target))opened.add(found.section);}
+   for(const wait of [350,1200]){const timer=window.setTimeout(()=>{timers.delete(timer);check();},wait);timers.add(timer);}
+  };
+  document.addEventListener('click',later);document.addEventListener('change',later);
+  return()=>{document.removeEventListener('click',later);document.removeEventListener('change',later);for(const timer of timers)window.clearTimeout(timer);};
+ },[]);
+ return null;
+}
 function FieldQrLinkWatch(){
  const s=useState(''),notice=s[0],show=s[1];
  useEffect(()=>{
@@ -141,7 +159,7 @@ function WorkspaceIdentityContext({contextKey,returnPath,signInPath,initialProje
  if(!isLoaded)return <IdentityLoadingNotice/>;
  if(!isSignedIn)return <section role="alert"><p>La sesión terminó. Volvé a ingresar antes de consultar una obra.</p><Link href={signInPath} className={identityStyles.home}>Volver a ingresar</Link></section>;
  return <>
-  <VersionWatch/><FieldQrLinkWatch/><StatusToaster/>
+  <VersionWatch/><FieldQrLinkWatch/><StatusToaster/><SectionOpener/>
   <details className={styles.startGuide} open={!orgId?true:undefined}><summary>Guía de inicio<span>Empresa, equipo y WhatsApp</span></summary><OnboardingGuide key={`guide:${contextKey}`} orgId={orgId} orgRole={orgRole} observation={guideObservation?.contextKey===contextKey?guideObservation.value:null}/></details>
   <ParticipantSelfServicePanel key={`join:${userId}:${orgId||'personal'}:${sessionId}:${orgRole||'personal'}:${returnPath}`} getSessionToken={sessionToken}/>
   <OfficeJoinPanel key={`office:${contextKey}:${returnPath}`} getSessionToken={sessionToken}/>
