@@ -94,4 +94,5 @@
  .submitBox{scroll-margin-bottom:12px}
  .submitChoices>button:first-child{min-height:52px;font-size:1.02rem}
 }
-
+/* sistema unico de botones */
+.submitChoices.submitChoices>button:first-child:not(:disabled),.primaryStep.primaryStep:not(:disabled){background:var(--action,#eaaa56);border-color:var(--action,#eaaa56);color:var(--action-ink,#152434);font-weight:700}.submitChoices.submitChoices>button:first-child:not(:disabled):hover,.primaryStep.primaryStep:not(:disabled):hover{background:var(--action-hover,#f4c382);border-color:var(--action-hover,#f4c382);color:var(--action-ink,#152434)}

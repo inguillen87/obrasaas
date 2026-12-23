@@ -11,7 +11,7 @@ const outcome=()=>({scope,saved:true,replayed:false,receiptId,account:{membershi
 
 test('exact email consultation validates the accepted Clerk member and current context',()=>{
  assert.equal(participantOfficeEmail(' Office@Example.Invalid '),email);
- const row=participantOfficeSnapshot(ready(),context);assert.equal(row.state,'READY');assert.match(participantOfficeStateMessage(row),/Clerk/);
+ const row=participantOfficeSnapshot(ready(),context);assert.equal(row.state,'READY');assert.match(participantOfficeStateMessage(row),/^Cuenta aceptada y correo verificado\./);assert.doesNotMatch(participantOfficeStateMessage(row),/Clerk/);
  for(const mutate of [v=>{v.scope='d'.repeat(64);},v=>{v.projectId='foreign';},v=>{v.verifiedOfficeAccount.email='foreign@example.invalid';},v=>{v.verifiedOfficeAccount.account.clerkRole='org:admin';},v=>{v.verifiedOfficeAccount.account.proofDigest='bad';},v=>{v.verifiedOfficeAccount.permissionsGranted=true;}]){const value=ready();mutate(value);assert.throws(()=>participantOfficeSnapshot(value,context),{code:'PARTICIPANT_OFFICE_PROJECTION_INVALID'});}
 });
 

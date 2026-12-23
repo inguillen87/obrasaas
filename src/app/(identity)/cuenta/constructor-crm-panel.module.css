@@ -55,3 +55,6 @@
   to { transform: translateY(0); }
  }
 }
+/* sistema unico de botones */
+.panel button:not([type=submit]):not(:disabled){background:#132a3f;border:1px solid #35526c;color:#dbe8f3}.panel button:not([type=submit]):not(:disabled):hover{background:#1b3951;border-color:#4d6f8c}
+.panel.panel button[type=submit]:not(:disabled){background:var(--action,#eaaa56);border-color:var(--action,#eaaa56);color:var(--action-ink,#152434);font-weight:700}.panel.panel button[type=submit]:not(:disabled):hover{background:var(--action-hover,#f4c382);border-color:var(--action-hover,#f4c382);color:var(--action-ink,#152434)}

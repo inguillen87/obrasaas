@@ -6,3 +6,5 @@
 .editor .confirm{display:flex;gap:.7rem;align-items:center;min-height:44px}.editor .confirm input{width:22px;min-width:22px;min-height:22px;margin:.2rem 0;accent-color:#9bd3c6}.confirm span{padding-block:.1rem}
 .actions{display:flex;gap:.75rem;flex-wrap:wrap}.actions button{min-height:46px;border:1px solid #82a6a8;border-radius:9px;padding:.65rem 1rem;background:#214850;color:#f3faf9;font:inherit;cursor:pointer}.actions button:disabled,.editor input:disabled,.editor select:disabled,.editor textarea:disabled{opacity:.65;cursor:default}.notice{border:1px solid #b6a264;background:#332c1e;color:#f4e1b7!important;padding:.8rem;border-radius:8px}
 @media(max-width:500px){.editor{padding:1rem}.quantities{grid-template-columns:1fr}.actions{display:grid}.actions button{width:100%}}
+/* sistema unico de botones */
+.actions.actions button[type=submit]:not(:disabled){background:var(--action,#eaaa56);border-color:var(--action,#eaaa56);color:var(--action-ink,#152434);font-weight:700}.actions.actions button[type=submit]:not(:disabled):hover{background:var(--action-hover,#f4c382);border-color:var(--action-hover,#f4c382);color:var(--action-ink,#152434)}
