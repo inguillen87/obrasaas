@@ -46,10 +46,16 @@ let browser;const checks=[],pageErrors=[];
 const scope='a'.repeat(64),revision='2026-09-30T12:00:00.123456';
 const baseTask=()=>({id:'task-a',title:'Mampostería · sector norte',status:'IN_PROGRESS',progress:37,startsOn:'2026-10-01',endsOn:'2026-10-05',revision});
 const text=page=>page.evaluate(()=>document.body.innerText);
-async function click(page,label){const handle=await page.evaluateHandle(name=>[...document.querySelectorAll('button')].find(button=>button.textContent.trim()===name),label);const element=handle.asElement();assert.ok(element,'Missing button '+label);await element.click();await handle.dispose();}
+async function click(page,label){const handle=await page.evaluateHandle(name=>[...document.querySelectorAll('button')].find(button=>button.textContent.trim()===name),label);const element=handle.asElement();assert.ok(element,'Missing button '+label);await element.evaluate(node=>node.scrollIntoView({block:'center'}));await element.click();await handle.dispose();}
 async function waitText(page,value){await page.waitForFunction(expected=>document.body.innerText.includes(expected),{timeout:15000},value);}
 async function respondClosedHomeDecisions(request,{origin,scope,projectId,allowed,reads,phase}){
- const url=new URL(request.url());if(url.origin!==origin||url.pathname!=='/api/identity/operations-status')return false;
+ const url=new URL(request.url());
+ // Los avisos del día se consultan después de los pendientes, con el mismo acceso.
+ if(url.origin===origin&&url.pathname==='/api/identity/daily-alerts'){
+  assert.equal(allowed,true);assert.equal(request.method(),'GET');assert.deepEqual([...url.searchParams.keys()].sort(),['projectId','scope']);assert.equal(url.searchParams.get('scope'),scope);assert.equal(url.searchParams.get('projectId'),projectId);
+  await request.respond({status:200,contentType:'application/json',headers:{'Cache-Control':'no-store'},body:JSON.stringify({scope,projectId,date:'2026-10-28',purchases:0,requests:0,issues:0,attendanceReview:0,identities:0,clock:{expected:0,present:0,missing:[],more:0}})});return true;
+ }
+ if(url.origin!==origin||url.pathname!=='/api/identity/operations-status')return false;
  assert.equal(allowed,true);assert.equal(request.method(),'GET');assert.equal(request.headers().authorization,'Bearer synthetic-active-tab-A');
  assert.deepEqual([...url.searchParams.keys()].sort(),['projectId','scope','view']);assert.equal(url.searchParams.get('scope'),scope);assert.equal(url.searchParams.get('projectId'),projectId);assert.equal(url.searchParams.get('view'),'decisions');
  reads.push({phase,method:'GET',projectId,scope,view:'decisions'});

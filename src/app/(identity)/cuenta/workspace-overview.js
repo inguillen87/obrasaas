@@ -17,12 +17,12 @@ function decisionsSnapshot(value,projectId,scope){
   !exact(value.inventory,['canManage','pendingCounts'])||!inventoryPendingCounts({...value.inventory,inventoryFilter:'PENDING'}))throw new Error('DECISIONS_RESPONSE_UNCONFIRMED');
  return value;
 }
-function Decisions({projectId,scope,active,allowed,blocked,observationKey,getSessionToken,onAccessRejected}){
+function Decisions({projectId,scope,active,allowed,blocked,observationKey,getSessionToken,onAccessRejected,onObserved}){
  const request=useWorkspaceRequest(getSessionToken),owner=[scope,projectId,observationKey,'decisions'].join(':'),latest=useRef(null),mounted=useRef(false);
  const [snapshot,setSnapshot]=useState(null),[rejectedOwner,setRejectedOwner]=useState(null);
  const rejected=rejectedOwner===owner;
  useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
- useLayoutEffect(()=>{latest.current={owner,request,active,allowed,blocked,rejected,onAccessRejected};});
+ useLayoutEffect(()=>{latest.current={owner,request,active,allowed,blocked,rejected,onAccessRejected,onObserved};});
  const authorityCurrent=stamp=>mounted.current&&stamp?.owner===latest.current?.owner&&stamp?.request===latest.current?.request&&latest.current.allowed;
  const usable=stamp=>authorityCurrent(stamp)&&latest.current.active&&!latest.current.blocked&&!latest.current.rejected;
  const refresh=useWorksiteLiveRefresh({
@@ -36,7 +36,7 @@ function Decisions({projectId,scope,active,allowed,blocked,observationKey,getSes
    });
    return {stamp,data};
   },
-  apply:value=>{if(!usable(value.stamp))return false;setSnapshot(value);return {updates:false};},
+  apply:value=>{if(!usable(value.stamp))return false;setSnapshot(value);latest.current.onObserved?.();return {updates:false};},
   isCurrent:usable,isAuthorityCurrent:authorityCurrent,
   onAccessRejected:error=>{
    const current=latest.current;if(!mounted.current||current.owner!==owner||current.request!==request)return false;
@@ -127,18 +127,47 @@ function ProgressBoard({tasks,overview}){
   </div>
  </div>;
 }
+// Avisos del día: qué espera una decisión y quién falta fichar. Una lectura por visita,
+// recién después de que la consulta de pendientes confirmó el acceso vigente.
+const alertRows=[['purchases','purchase-title','compra por autorizar','compras por autorizar'],['requests','purchase-title','pedido de material sin compra','pedidos de material sin compra'],['attendanceReview','field-title','fichaje por revisar','fichajes por revisar'],['identities','participant-title','identidad por revisar','identidades por revisar'],['issues','site-register-title','incidencia abierta','incidencias abiertas']];
+function alertsSnapshot(value,projectId,scope){
+ if(!value||value.scope!==scope||value.projectId!==projectId||!alertRows.every(([key])=>Number.isSafeInteger(value[key])&&value[key]>=0))return null;
+ const clock=value.clock;
+ if(!clock||![clock.expected,clock.present,clock.more].every(count=>Number.isSafeInteger(count)&&count>=0)||!Array.isArray(clock.missing)||clock.missing.length>8||!clock.missing.every(item=>typeof item==='string'))return null;
+ return value;
+}
+function DailyAlerts({projectId,scope,active,blocked,getSessionToken}){
+ const request=useWorkspaceRequest(getSessionToken),s=useState(null),data=s[0],setData=s[1],asked=useRef(false);
+ useLayoutEffect(()=>{
+  if(!active||blocked||asked.current)return undefined;
+  asked.current=true;let alive=true;
+  request('/api/identity/daily-alerts?'+new URLSearchParams({projectId,scope}),{requestTimeoutMs:15000},async response=>response.ok?alertsSnapshot(await response.json(),projectId,scope):null).then(value=>{if(alive&&value)setData(value);}).catch(()=>{});
+  return()=>{alive=false;};
+ },[active,blocked,request,projectId,scope,setData]);
+ if(!data)return null;
+ const rows=alertRows.filter(([key])=>data[key]>0),clock=data.clock,absent=clock.expected-clock.present;
+ return <section className={styles.alerts} aria-labelledby="home-alerts-title" data-daily-alerts>
+  <h4 id="home-alerts-title">Avisos de hoy</h4>
+  {rows.length===0&&absent===0?<p className={styles.alertsClear}>Todo al día: no hay nada esperando tu decisión.</p>:<ul>
+   {clock.expected>0&&absent>0&&<li data-alert="clock"><a href="#field-title"><b>{absent}</b><span>{absent===1?'persona todavía no fichó hoy':'personas todavía no ficharon hoy'}<small>{clock.missing.join(', ')}{clock.more>0?` y ${clock.more} más`:''}</small></span><ArrowUpRight size={16} aria-hidden="true"/></a></li>}
+   {rows.map(([key,target,one,many])=><li key={key} data-alert={key}><a href={'#'+target}><b>{data[key]}</b><span>{data[key]===1?one:many}</span><ArrowUpRight size={16} aria-hidden="true"/></a></li>)}
+  </ul>}
+  {clock.expected>0&&absent===0&&<p className={styles.alertsClear}>Hoy ficharon las {clock.expected} personas con jornada habilitada.</p>}
+ </section>;
+}
 // Lo que hace todos los días quien trabaja en la obra, a un toque.
 const quickActions=[['UPLOAD_EVIDENCE','Mandar foto','Foto, audio o video de una tarea'],['PROPOSE_PROGRESS','Avisar avance','Cuánto se hizo de una tarea'],['REQUEST_MATERIAL','Pedir material','Qué falta y para qué'],['REPORT_INCIDENT','Avisar un problema','Algo que requiere atención']];
 function quickField(action){window.setTimeout(()=>window.dispatchEvent(new CustomEvent('obrasaas:quick-clock',{detail:{action}})),0);}
 export function WorkspaceOverview({project,tasks,totalTasks,nextCursor,roleLabel,canPlan,scope,active=false,blocked=false,observationKey=0,canManageDecisions=false,getSessionToken,onAccessRejected}){
- const overview=loadedScheduleOverview(tasks,totalTasks,nextCursor),office=canPlan||canManageDecisions===true;
+ const overview=loadedScheduleOverview(tasks,totalTasks,nextCursor),office=canPlan||canManageDecisions===true,seen=useState(false),observed=seen[0],setObserved=seen[1];
  return <section aria-labelledby="workspace-home-title" className={styles.overview}>
   <div className={styles.overviewHeading}><p className={styles.eyebrow}>RESUMEN DE LA OBRA</p><h3 id="workspace-home-title">{project.name}</h3><p>{office?'Seguí los pasos en orden. El color indica qué está listo y qué falta.':'¿Qué querés registrar hoy?'}</p></div>
   <a className={styles.quickClock} href="#field-title" data-quick-clock onClick={()=>quickField('ATTENDANCE')}><HardHat size={22} aria-hidden="true"/><span><strong>Mi jornada</strong><small>Fichá tu entrada o salida</small></span><b>Fichar ahora<ArrowUpRight size={16} aria-hidden="true"/></b></a>
   <div className={styles.quickActions} role="group" aria-label="Registrar en la obra">{quickActions.map(([action,title,text])=><a key={action} href="#field-title" data-quick-action={action} onClick={()=>quickField(action)}><strong>{title}</strong><small>{text}</small></a>)}</div>
   {canManageDecisions===true&&<a className={styles.dailyReport} href={'/cuenta/parte?'+new URLSearchParams({obra:project.id,acceso:scope})} target="_blank" rel="noopener" data-daily-report-link><span><strong>Parte del día</strong><small>Quién vino, qué avanzó y qué llegó, en una hoja</small></span><b>Ver parte<ArrowUpRight size={16} aria-hidden="true"/></b></a>}
   {office&&<SetupSteps overview={overview} canPlan={canPlan}/>}
-  <Decisions key={scope+':'+project.id+':'+observationKey} projectId={project.id} scope={scope} active={active} blocked={blocked} observationKey={observationKey} allowed={canManageDecisions===true} getSessionToken={getSessionToken} onAccessRejected={onAccessRejected}/>
+  {canManageDecisions===true&&<DailyAlerts key={'alerts:'+scope+':'+project.id} projectId={project.id} scope={scope} active={active&&observed} blocked={blocked} getSessionToken={getSessionToken}/>}
+  <Decisions key={scope+':'+project.id+':'+observationKey} projectId={project.id} scope={scope} active={active} blocked={blocked} observationKey={observationKey} allowed={canManageDecisions===true} getSessionToken={getSessionToken} onAccessRejected={onAccessRejected} onObserved={()=>setObserved(true)}/>
   <ProgressBoard tasks={tasks} overview={overview}/>
   <dl className={styles.overviewMetrics}><div><dt>Tareas cargadas</dt><dd>{overview.loaded}{overview.partial?<small> de {overview.total??'total sin confirmar'}</small>:null}</dd></div><div><dt>Sin fechas previstas</dt><dd>{overview.missingDates}</dd></div><div><dt>Tu acceso</dt><dd className={styles.roleMetric}>{roleLabel}</dd></div></dl>
   {overview.partial&&<p className={styles.caption}>Los indicadores corresponden a las tareas cargadas. Consultá el cronograma para cargar más.</p>}
