@@ -127,13 +127,17 @@ function ProgressBoard({tasks,overview}){
   </div>
  </div>;
 }
+// Lo que hace todos los días quien trabaja en la obra, a un toque.
+const quickActions=[['UPLOAD_EVIDENCE','Mandar foto','Foto, audio o video de una tarea'],['PROPOSE_PROGRESS','Avisar avance','Cuánto se hizo de una tarea'],['REQUEST_MATERIAL','Pedir material','Qué falta y para qué'],['REPORT_INCIDENT','Avisar un problema','Algo que requiere atención']];
+function quickField(action){window.setTimeout(()=>window.dispatchEvent(new CustomEvent('obrasaas:quick-clock',{detail:{action}})),0);}
 export function WorkspaceOverview({project,tasks,totalTasks,nextCursor,roleLabel,canPlan,scope,active=false,blocked=false,observationKey=0,canManageDecisions=false,getSessionToken,onAccessRejected}){
- const overview=loadedScheduleOverview(tasks,totalTasks,nextCursor);
+ const overview=loadedScheduleOverview(tasks,totalTasks,nextCursor),office=canPlan||canManageDecisions===true;
  return <section aria-labelledby="workspace-home-title" className={styles.overview}>
-  <div className={styles.overviewHeading}><p className={styles.eyebrow}>RESUMEN DE LA OBRA</p><h3 id="workspace-home-title">{project.name}</h3><p>Seguí los pasos en orden. El color indica qué está listo y qué falta.</p></div>
-  <a className={styles.quickClock} href="#field-title" data-quick-clock onClick={()=>{window.setTimeout(()=>window.dispatchEvent(new Event('obrasaas:quick-clock')),0);}}><HardHat size={22} aria-hidden="true"/><span><strong>Mi jornada</strong><small>Fichá tu entrada o salida</small></span><b>Fichar ahora<ArrowUpRight size={16} aria-hidden="true"/></b></a>
+  <div className={styles.overviewHeading}><p className={styles.eyebrow}>RESUMEN DE LA OBRA</p><h3 id="workspace-home-title">{project.name}</h3><p>{office?'Seguí los pasos en orden. El color indica qué está listo y qué falta.':'¿Qué querés registrar hoy?'}</p></div>
+  <a className={styles.quickClock} href="#field-title" data-quick-clock onClick={()=>quickField('ATTENDANCE')}><HardHat size={22} aria-hidden="true"/><span><strong>Mi jornada</strong><small>Fichá tu entrada o salida</small></span><b>Fichar ahora<ArrowUpRight size={16} aria-hidden="true"/></b></a>
+  <div className={styles.quickActions} role="group" aria-label="Registrar en la obra">{quickActions.map(([action,title,text])=><a key={action} href="#field-title" data-quick-action={action} onClick={()=>quickField(action)}><strong>{title}</strong><small>{text}</small></a>)}</div>
   {canManageDecisions===true&&<a className={styles.dailyReport} href={'/cuenta/parte?'+new URLSearchParams({obra:project.id,acceso:scope})} target="_blank" rel="noopener" data-daily-report-link><span><strong>Parte del día</strong><small>Quién vino, qué avanzó y qué llegó, en una hoja</small></span><b>Ver parte<ArrowUpRight size={16} aria-hidden="true"/></b></a>}
-  <SetupSteps overview={overview} canPlan={canPlan}/>
+  {office&&<SetupSteps overview={overview} canPlan={canPlan}/>}
   <Decisions key={scope+':'+project.id+':'+observationKey} projectId={project.id} scope={scope} active={active} blocked={blocked} observationKey={observationKey} allowed={canManageDecisions===true} getSessionToken={getSessionToken} onAccessRejected={onAccessRejected}/>
   <ProgressBoard tasks={tasks} overview={overview}/>
   <dl className={styles.overviewMetrics}><div><dt>Tareas cargadas</dt><dd>{overview.loaded}{overview.partial?<small> de {overview.total??'total sin confirmar'}</small>:null}</dd></div><div><dt>Sin fechas previstas</dt><dd>{overview.missingDates}</dd></div><div><dt>Tu acceso</dt><dd className={styles.roleMetric}>{roleLabel}</dd></div></dl>

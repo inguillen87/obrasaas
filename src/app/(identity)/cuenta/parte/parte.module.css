@@ -20,3 +20,10 @@
 .foot{color:#5a6c7e;font-size:.8rem}
 @media(max-width:560px){.page{padding:18px 16px}.print{margin-left:0;width:100%}}
 @media print{.tools{display:none}.page{max-width:none;padding:0;border-radius:0}.block{break-inside:avoid-page}.table tr,.list li{break-inside:avoid}.summary{background:none}}
+.media{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.media li{display:grid;align-content:start;gap:4px;padding:10px;border:1px solid #dfe6ed;border-radius:12px;break-inside:avoid}
+.media p{margin:0;line-height:1.5;overflow-wrap:anywhere}.media small{color:#5a6c7e}
+.photo{display:block;width:100%;max-height:340px;object-fit:contain;border-radius:8px;background:#eef2f6}
+p.photo{display:grid;place-items:center;min-height:140px;padding:12px;box-sizing:border-box;color:#5a6c7e;font-size:.88rem;text-align:center}
+@media(max-width:560px){.media{grid-template-columns:minmax(0,1fr)}}
+@media print{.photo{max-height:75mm}.media{gap:5mm}}

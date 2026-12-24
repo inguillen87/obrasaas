@@ -91,7 +91,7 @@ function SectionOpener(){
  useEffect(()=>{
   const opened=new WeakSet(),timers=new Set();
   const heading=id=>{const title=document.getElementById(id),section=title?.closest(`section[aria-labelledby="${id}"]`);return section?{section,button:title.parentElement?.parentElement?.querySelector(':scope>button')}:null;};
-  const check=()=>{for(const id of SELF_OPENING){const found=heading(id);if(!found?.button||opened.has(found.section)||found.section.offsetParent===null)continue;opened.add(found.section);if(!found.button.disabled&&/^(Abrir|Consultar clientes)/.test(found.button.textContent.trim()))found.button.click();}};
+  const check=()=>{for(const id of SELF_OPENING){const found=heading(id);if(!found?.button||opened.has(found.section)||found.section.offsetParent===null)continue;opened.add(found.section);if(id==='field-title'&&found.section.querySelector(':scope>nav'))continue;if(!found.button.disabled&&/^(Abrir|Consultar clientes)/.test(found.button.textContent.trim()))found.button.click();}};
   const later=event=>{
    for(const id of SELF_OPENING){const found=heading(id);if(found?.button&&found.button.contains(event.target))opened.add(found.section);}
    for(const wait of [350,1200]){const timer=window.setTimeout(()=>{timers.delete(timer);check();},wait);timers.add(timer);}
