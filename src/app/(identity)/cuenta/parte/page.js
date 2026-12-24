@@ -3,8 +3,8 @@ import Link from 'next/link';
 import {verifyWorkspaceSession} from '../../../../lib/verified-session.mjs';
 import {productionWorkspace} from '../../../../lib/workspace-runtime.mjs';
 import {WorkspaceError} from '../../../../lib/workspace-policy.mjs';
-import {createDailyReport,dailyReportQuery,dailyReportSummary,shiftDate,DAILY_REPORT_ZONE} from '../../../api/_ai/daily-report.mjs';
-import {PrintButton} from './print-button';
+import {createDailyReport,dailyReportQuery,dailyReportShareText,dailyReportSummary,shiftDate,DAILY_REPORT_ZONE} from '../../../api/_ai/daily-report.mjs';
+import {CopyButton,PrintButton} from './print-button';
 import {ReportPhoto} from './photo';
 import styles from './parte.module.css';
 export const dynamic='force-dynamic';
@@ -26,9 +26,10 @@ async function load(searchParams){
 export default async function DailyReportPage({searchParams}){
  const {query,report,error}=await load(searchParams);
  if(!report)return <Problem error={error}/>;
+ const share=dailyReportShareText(report,longDate(report.date));
  const link=date=>'/cuenta/parte?'+new URLSearchParams({obra:query.projectId,acceso:query.scope,fecha:date});
  return <article className={styles.page} data-daily-report>
-  <nav className={styles.tools} aria-label="Elegir día"><a className={styles.link} href={link(shiftDate(query.date,-1))}>← Día anterior</a>{query.date<query.today&&<a className={styles.link} href={link(shiftDate(query.date,1))}>Día siguiente →</a>}{query.date!==query.today&&<a className={styles.link} href={link(query.today)}>Hoy</a>}<PrintButton className={styles.print}/></nav>
+  <nav className={styles.tools} aria-label="Elegir día"><a className={styles.link} href={link(shiftDate(query.date,-1))}>← Día anterior</a>{query.date<query.today&&<a className={styles.link} href={link(shiftDate(query.date,1))}>Día siguiente →</a>}{query.date!==query.today&&<a className={styles.link} href={link(query.today)}>Hoy</a>}<span className={styles.share}><a className={styles.whatsapp} href={'https://wa.me/?text='+encodeURIComponent(share)} target="_blank" rel="noopener noreferrer" data-share-whatsapp>Compartir por WhatsApp</a><CopyButton className={styles.copy} text={share}/><PrintButton className={styles.print}/></span></nav>
   <header className={styles.top}><p className={styles.eyebrow}>Parte diario de obra</p><h1>{report.projectName}</h1><p className={styles.date}>{longDate(report.date)}</p><p className={styles.summary}>{dailyReportSummary(report)}</p></header>
   {!report.hoursComplete&&<p className={styles.warning}>Los fichajes de este día necesitan una revisión antes de mostrarse. Consultalos en Jornada y avances.</p>}
   <Block title="Personal en obra" count={report.people.length} empty="Nadie fichó en este día."><div className={styles.scroll}><table className={styles.table}><thead><tr><th>Persona</th><th>Entrada</th><th>Salida</th><th>Tiempo neto</th></tr></thead><tbody>{report.people.map((row,index)=><tr key={index}><th scope="row">{row.name}{row.review&&<small>Fichaje por revisar</small>}</th><td>{clock(row.startedAt)}</td><td>{row.endedAt?clock(row.endedAt):'En obra o sin salida'}</td><td>{duration(row.netMs)}</td></tr>)}</tbody></table></div></Block>

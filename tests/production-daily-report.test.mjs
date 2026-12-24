@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createDailyReport,dailyReportQuery,dailyReportSummary,argentineToday,shiftDate} from '../src/app/api/_ai/daily-report.mjs';
+import {createDailyReport,dailyReportQuery,dailyReportShareText,dailyReportSummary,argentineToday,shiftDate} from '../src/app/api/_ai/daily-report.mjs';
 import {identityRoute} from '../src/lib/production-identity-config.mjs';
 const scope='a'.repeat(64),session={authenticated:true,verification:'clerk-production-jwt',userId:'user_Daily',organizationId:'org_Daily',organizationRole:'org:admin'};
 const empty={people:[],progress:[],deliveries:[],evidence:[],issues:[]};
@@ -37,3 +37,11 @@ test('el resumen no inventa movimientos y la ruta exige identidad',()=>{
  assert.equal(dailyReportSummary({...empty,people:[{name:'A'},{name:'A'}]}),'1 persona fichó.');
  assert.equal(identityRoute('/cuenta/parte'),true);assert.equal(identityRoute('/cuenta/parte/otra'),false);
 });
+test('el texto para compartir resume el día sin nombres de personas, proveedores ni remitos',()=>{
+ const report={projectName:'Obra de prueba',people:[{name:'Persona Reservada'}],progress:[{task:'Mampostería',percent:40,approved:true,worker:'Persona Reservada'},{task:'Pintura',percent:10,approved:false}],deliveries:[{material:'Cemento 50 kg',quantity:'50.000',unit:'bolsa',supplier:'Corralón Reservado',reference:'R-1'}],evidence:[],issues:[{title:'Andamio flojo',open:true},{title:'Resuelta',open:false}]};
+ const text=dailyReportShareText(report,'Miércoles, 23 de diciembre de 2026');
+ assert.equal(text,['*Parte del día · Obra de prueba*','Miércoles, 23 de diciembre de 2026','','1 persona fichó, 1 avance aprobado, 1 entrega recibida y 2 incidencias.','','Avances aprobados','• Mampostería: 40 %','','Materiales recibidos','• Cemento 50 kg: 50 bolsa','','Incidencias abiertas','• Andamio flojo'].join('\n'));
+ assert.doesNotMatch(text,/Reservad|R-1|Pintura|Resuelta/);
+ assert.ok(dailyReportShareText({...report,progress:Array.from({length:400},(_,index)=>({task:'Tarea '+index+' '+'x'.repeat(200),percent:1,approved:true}))},'d').length<=3000);
+});
+
