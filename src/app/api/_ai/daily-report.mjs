@@ -58,3 +58,14 @@ export function dailyReportSummary(report){
  if(!parts.length)return 'Sin movimientos registrados en este día.';
  return (parts.length===1?parts[0]:parts.slice(0,-1).join(', ')+' y '+parts.at(-1))+'.';
 }
+// Texto para compartir con un cliente: sin nombres de personas, proveedores ni remitos.
+export function dailyReportShareText(report,dateLabel){
+ const amount=value=>{const number=Number(value);return Number.isFinite(number)?new Intl.NumberFormat('es-AR',{maximumFractionDigits:3}).format(number):String(value);};
+ const lines=[`*Parte del día · ${report.projectName}*`,dateLabel,'',dailyReportSummary(report)],approved=report.progress.filter(row=>row.approved),open=report.issues.filter(row=>row.open);
+ const block=(title,rows)=>{if(rows.length)lines.push('',title,...rows.slice(0,12).map(row=>'• '+row),...(rows.length>12?[`• y ${rows.length-12} más`]:[]));};
+ block('Avances aprobados',approved.map(row=>row.task+(row.percent===null?'':`: ${amount(row.percent)} %`)));
+ block('Materiales recibidos',report.deliveries.map(row=>`${row.material}: ${amount(row.quantity)} ${row.unit}`.trim()));
+ block('Incidencias abiertas',open.map(row=>row.title));
+ return lines.join('\n').slice(0,3000);
+}
+

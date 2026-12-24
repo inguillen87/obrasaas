@@ -2,7 +2,11 @@
 .page h1{margin:2px 0 4px;font-size:clamp(24px,4vw,32px);line-height:1.2;letter-spacing:-.02em;color:#101a26}
 .tools{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding-bottom:12px;border-bottom:1px solid #dbe2ea}
 .link{display:inline-flex;align-items:center;min-height:44px;color:#1d4f77;font-weight:600;font-size:.92rem;text-underline-offset:3px}
-.print{margin-left:auto;min-height:44px;padding:0 18px;border:1px solid #eaaa56;border-radius:10px;background:#eaaa56;color:#152434;font:inherit;font-weight:700;cursor:pointer}
+.share{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.whatsapp,.copy{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid #1f8f5f;border-radius:10px;background:#1f8f5f;color:#fff;font:inherit;font-size:.92rem;font-weight:700;text-decoration:none;cursor:pointer;box-sizing:border-box}
+.whatsapp:hover{background:#19794f}.copy{border-color:#b9c6d2;background:#fff;color:#1d4f77}.copy:hover{background:#eef3f8}
+.whatsapp:focus-visible,.copy:focus-visible{outline:3px solid #1d4f77;outline-offset:3px}
+.print{min-height:44px;padding:0 18px;border:1px solid #eaaa56;border-radius:10px;background:#eaaa56;color:#152434;font:inherit;font-weight:700;cursor:pointer}
 .print:hover{background:#f4c382}.print:focus-visible,.link:focus-visible{outline:3px solid #1d4f77;outline-offset:3px}
 .eyebrow{margin:0;color:#8a5310;font-size:.75rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
 .date{margin:0;color:#44576a;font-size:1.02rem}
@@ -18,7 +22,7 @@
 .list{list-style:none;margin:0;padding:0}.list li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid #dfe6ed}
 .list p{grid-column:1/-1;margin:0;line-height:1.5}.list small{grid-column:1/-1;color:#5a6c7e}
 .foot{color:#5a6c7e;font-size:.8rem}
-@media(max-width:560px){.page{padding:18px 16px}.print{margin-left:0;width:100%}}
+@media(max-width:560px){.page{padding:18px 16px}.share{margin-left:0;width:100%}.share>*{flex:1 1 100%}}
 @media print{.tools{display:none}.page{max-width:none;padding:0;border-radius:0}.block{break-inside:avoid-page}.table tr,.list li{break-inside:avoid}.summary{background:none}}
 .media{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .media li{display:grid;align-content:start;gap:4px;padding:10px;border:1px solid #dfe6ed;border-radius:12px;break-inside:avoid}
