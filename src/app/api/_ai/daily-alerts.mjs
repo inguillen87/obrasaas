@@ -16,7 +16,9 @@ export function createDailyAlerts({workspace,now=()=>new Date()}){
   const attendance=(await client.query(`SELECT count(*)::int AS pending FROM public."AttendanceEntry" WHERE "projectId"=$1 AND metadata->'fieldOperations'->>'verificationStatus'='REVIEW_REQUIRED' AND (metadata->'fieldOperations'->'review' IS NULL OR metadata->'fieldOperations'->'review'='null'::jsonb)`,[projectId])).rows[0];
   const people=(await client.query(`SELECT id,name,metadata->'participant'->'kyc'->>'status' AS kyc,metadata->'participant'->'permissions'->>'attendance' AS attendance FROM public."Worker" WHERE "projectId"=$1 AND active=true AND metadata->'participant'->>'status'='ACTIVE' ORDER BY name,id LIMIT 201`,[projectId])).rows;
   const clocked=new Set((await client.query(`SELECT DISTINCT "workerId" FROM public."AttendanceEntry" WHERE "projectId"=$1 AND metadata->'fieldOperations'->>'eventType'='CHECK_IN' AND metadata->'fieldOperations'->>'recordedAt'>=$2 AND metadata->'fieldOperations'->>'recordedAt'<$3 LIMIT 201`,[projectId,from,until])).rows.map(row=>row.workerId));
-  const expected=people.filter(row=>row.attendance==='true'),missing=expected.filter(row=>!clocked.has(row.id));
+  // El aviso de fichaje sólo tiene sentido en horario de obra: lunes a sábado, de 9 a 19 (Argentina).
+  const local=new Date(now().getTime()-3*3600000),due=local.getUTCDay()!==0&&local.getUTCHours()>=9&&local.getUTCHours()<19;
+  const expected=due?people.filter(row=>row.attendance==='true'):[],missing=expected.filter(row=>!clocked.has(row.id));
   const counts=[records?.purchases,records?.requests,records?.issues,attendance?.pending];
   if(!counts.every(value=>Number.isSafeInteger(value)&&value>=0))throw new WorkspaceError('DAILY_ALERTS_UNAVAILABLE',503);
   return {scope:currentScope,projectId,date,purchases:counts[0],requests:counts[1],issues:counts[2],attendanceReview:counts[3],identities:people.filter(row=>row.kyc==='PENDING_REVIEW').length,

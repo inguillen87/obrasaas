@@ -23,3 +23,11 @@ export const DEMO_OPPORTUNITIES=Object.freeze([
  {id:'sample-client-2',revision:1,name:'Reforma comercial · ejemplo',contactName:null,email:null,phone:null,notes:'Revisar planos y coordinar la presentación del presupuesto.',stage:'QUALIFIED',segment:'ARCHITECTURE',source:'ORGANIC',nextFollowUpOn:'2026-08-18'},
  {id:'sample-client-3',revision:1,name:'Ampliación residencial · ejemplo',contactName:null,email:null,phone:null,notes:'Primera consulta recibida. Falta confirmar superficie y plazos.',stage:'NEW',segment:'CONSTRUCTION',source:'ORGANIC',nextFollowUpOn:null},
 ].map(value=>Object.freeze(constructorCrmRecord(value))));
+// Parte del día de ejemplo: la misma hoja que arma la plataforma con lo registrado.
+export const DEMO_DAILY_REPORT=Object.freeze({date:'Jueves, 6 de agosto de 2026',summary:'4 personas ficharon, 2 avances aprobados, 1 entrega recibida y 3 registros de obra.',
+ people:[['Oficial albañil','07:02','16:48','8 h 46 min'],['Ayudante','07:05','16:50','8 h 45 min'],['Instalador sanitario','07:30','15:10','7 h 10 min'],['Encargado de obra','06:55','En obra','—']],
+ progress:[['Revoque grueso','80 %','Aprobado por dirección · 15:20'],['Cañería y descargas','20 %','Aprobado por dirección · 15:25']],
+ deliveries:[['Arena fina','4 m³','Corralón de ejemplo','Remito 0001-00004567 · 10:14']],
+ records:[['Fotografía de obra','Revoque grueso','Paño norte terminado hasta el dintel.','11:32'],['Fotografía de obra','Cañería y descargas','Descarga del primer piso antes de tapar.','13:05'],['Nota de audio','Revestimiento cerámico','El proveedor avisa que entrega la semana próxima.','14:40']],
+ issues:[['Revisar descarga sanitaria','Primer piso · abierta · 13:10']]});
+
