@@ -8,3 +8,13 @@
 
 /* Keep enlarged entry controls and example labels inside the viewport. */
 .header,.workspaceHeading{flex-wrap:wrap}.header>a:first-child{max-width:100%}.workspaceHeading>div{min-width:0}.workspaceHeading h1{overflow-wrap:anywhere}.sampleBadge,.demoBadge{max-width:100%;white-space:normal;overflow-wrap:anywhere}.workspaceNav button{min-width:0;flex-wrap:wrap;overflow-wrap:anywhere}
+.reportSheet{margin-top:24px;padding:26px;border-radius:14px;background:#fff;color:#16212e;min-width:0}
+.reportDate{margin:0;color:#44576a;font-size:14px}
+.reportSummary{margin:12px 0 4px;padding:12px 14px;border-left:4px solid #eaaa56;background:#fbf4e9;font-size:14px;line-height:1.5}
+.reportSheet h2{margin:22px 0 6px;font-size:15px;color:#101a26}
+.reportSheet ul{list-style:none;margin:0;padding:0}
+.reportSheet li{overflow-wrap:anywhere;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0;border-bottom:1px solid #dfe6ed;font-size:13px}
+.reportSheet li b{white-space:nowrap}
+.reportSheet li small{grid-column:1/-1;color:#5a6c7e;font-size:12px;line-height:1.5}
+@media(max-width:560px){.reportSheet{padding:18px 16px}}
+
