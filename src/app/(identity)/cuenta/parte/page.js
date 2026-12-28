@@ -4,6 +4,7 @@ import {verifyWorkspaceSession} from '../../../../lib/verified-session.mjs';
 import {productionWorkspace} from '../../../../lib/workspace-runtime.mjs';
 import {WorkspaceError} from '../../../../lib/workspace-policy.mjs';
 import {createDailyReport,dailyReportQuery,dailyReportShareText,dailyReportSummary,shiftDate,DAILY_REPORT_ZONE} from '../../../api/_ai/daily-report.mjs';
+import {QUESTION_EXAMPLES,QUESTION_MAX_LENGTH,answerQuestion,questionDays,questionPeriod,questionText,questionTopic} from '../../../api/_ai/daily-questions.mjs';
 import {CopyButton,PrintButton} from './print-button';
 import {ReportPhoto} from './photo';
 import styles from './parte.module.css';
@@ -20,16 +21,32 @@ function Problem({error}){
  return <section className={styles.page}><h1>Parte diario</h1><p className={styles.warning} role="alert">{message}</p><p><Link className={styles.link} href="/cuenta">Volver a mi cuenta</Link></p></section>;
 }
 async function load(searchParams){
- try{const query=dailyReportQuery(await searchParams),session=await verifyWorkspaceSession(await headers());return {query,report:await createDailyReport({workspace:productionWorkspace}).read(session,query)};}
+ try{
+  const params=await searchParams,query=dailyReportQuery(params),session=await verifyWorkspaceSession(await headers()),store=createDailyReport({workspace:productionWorkspace}),report=await store.read(session,query),question=questionText(params?.pregunta);
+  if(!question)return {query,report,question};
+  // La respuesta sale de los mismos partes, uno por día y de a uno, sin consultas nuevas.
+  try{
+   const period=questionPeriod(question,query.today,query.date),reports=[];
+   for(const date of questionDays(period))reports.push(date===query.date?report:await store.read(session,{...query,date}));
+   return {query,report,question,answer:answerQuestion({question,topic:questionTopic(question),period,today:query.today},reports)};
+  }catch(error){if(!(error instanceof WorkspaceError))console.error('DAILY_QUESTION_UNAVAILABLE');return {query,report,question,answerFailed:true};}
+ }
  catch(error){if(!(error instanceof WorkspaceError))console.error('DAILY_REPORT_UNAVAILABLE');return {error};}
 }
 export default async function DailyReportPage({searchParams}){
- const {query,report,error}=await load(searchParams);
+ const {query,report,error,question,answer,answerFailed}=await load(searchParams);
  if(!report)return <Problem error={error}/>;
  const share=dailyReportShareText(report,longDate(report.date));
- const link=date=>'/cuenta/parte?'+new URLSearchParams({obra:query.projectId,acceso:query.scope,fecha:date});
+ const link=(date,ask)=>'/cuenta/parte?'+new URLSearchParams({obra:query.projectId,acceso:query.scope,fecha:date,...(ask?{pregunta:ask}:{})})+(ask?'#consulta':'');
  return <article className={styles.page} data-daily-report>
   <nav className={styles.tools} aria-label="Elegir día"><a className={styles.link} href={link(shiftDate(query.date,-1))}>← Día anterior</a>{query.date<query.today&&<a className={styles.link} href={link(shiftDate(query.date,1))}>Día siguiente →</a>}{query.date!==query.today&&<a className={styles.link} href={link(query.today)}>Hoy</a>}<span className={styles.share}><a className={styles.whatsapp} href={'https://wa.me/?text='+encodeURIComponent(share)} target="_blank" rel="noopener noreferrer" data-share-whatsapp>Compartir por WhatsApp</a><CopyButton className={styles.copy} text={share}/><PrintButton className={styles.print}/></span></nav>
+  <section className={styles.ask} id="consulta" aria-labelledby="consulta-titulo" data-daily-questions>
+   <h2 id="consulta-titulo">Preguntale a la obra</h2>
+   <form className={styles.askForm} method="get" action="/cuenta/parte#consulta"><input type="hidden" name="obra" value={query.projectId}/><input type="hidden" name="acceso" value={query.scope}/><input type="hidden" name="fecha" value={query.date}/><label className={styles.askLabel} htmlFor="pregunta">Escribí tu pregunta sobre fichajes, materiales, avances, incidencias o fotos</label><input className={styles.askInput} id="pregunta" name="pregunta" type="text" maxLength={QUESTION_MAX_LENGTH} defaultValue={question} placeholder="¿Quién fichó ayer?" autoComplete="off" required/><button className={styles.askButton} type="submit">Consultar</button></form>
+   <p className={styles.chips}>{QUESTION_EXAMPLES.map(example=><a key={example} href={link(query.date,example)}>{example}</a>)}</p>
+   {answer&&<div className={styles.answer} role="status" data-question-topic={answer.topic}><p className={styles.answerHead}>{answer.headline}</p>{answer.lines.length>0&&<ul>{answer.lines.map((line,index)=><li key={index}>{line}</li>)}{answer.more>0&&<li>y {answer.more} más</li>}</ul>}{answer.notes.map((note,index)=><small key={index}>{note}</small>)}<small>Responde sólo con lo registrado en la obra, hasta siete días por consulta.</small></div>}
+   {answerFailed&&<p className={styles.warning} role="alert">No se pudo responder en este momento. Probá otra vez.</p>}
+  </section>
   <header className={styles.top}><p className={styles.eyebrow}>Parte diario de obra</p><h1>{report.projectName}</h1><p className={styles.date}>{longDate(report.date)}</p><p className={styles.summary}>{dailyReportSummary(report)}</p></header>
   {!report.hoursComplete&&<p className={styles.warning}>Los fichajes de este día necesitan una revisión antes de mostrarse. Consultalos en Jornada y avances.</p>}
   <Block title="Personal en obra" count={report.people.length} empty="Nadie fichó en este día."><div className={styles.scroll}><table className={styles.table}><thead><tr><th>Persona</th><th>Entrada</th><th>Salida</th><th>Tiempo neto</th></tr></thead><tbody>{report.people.map((row,index)=><tr key={index}><th scope="row">{row.name}{row.review&&<small>Fichaje por revisar</small>}</th><td>{clock(row.startedAt)}</td><td>{row.endedAt?clock(row.endedAt):'En obra o sin salida'}</td><td>{duration(row.netMs)}</td></tr>)}</tbody></table></div></Block>
