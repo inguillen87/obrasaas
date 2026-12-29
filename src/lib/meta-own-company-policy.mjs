@@ -11,10 +11,13 @@ export const OWN_TEMPLATE_ACTIONS=Object.freeze(['PREPARE_OWN_TEMPLATE','SUBMIT_
 // Ownership/provider timeouts remain transient; never classify by a prefix.
 export const META_OWN_COMPANY_AUTHORIZATION_CODES=Object.freeze(['META_OWN_COMPANY_UNAVAILABLE','META_OWN_COMPANY_CONFIGURATION_PENDING','META_OWN_COMPANY_OWNER_UNVERIFIED','META_OWN_COMPANY_TOKEN_REJECTED','META_OWN_COMPANY_CREDENTIAL_REJECTED','META_OWN_COMPANY_ASSET_REJECTED','META_OWN_COMPANY_PHONE_REJECTED','META_OWN_COMPANY_ADAPTER_UNAVAILABLE']);
 const capabilities=new WeakMap(),keys=['version','sourceHead','organizationId','actorId','clerkUserId','clerkOrganizationId','projectId','appId','businessId','wabaId','phoneNumberId','expectedPhoneE164','companyPhoneRevision','issuedAt','expiresAt'];
-// Signed pilot deadline: 17 December 2026, 23:59 in Argentina.
-export const OWN_PILOT_RUNTIME_LIMIT='2026-12-18T02:59:00.000Z';
+// Signed pilot deadline: 17 December 2027, 23:59 in Argentina. The founders'
+// pilot was renewed for one year; a stored grant is never extended by this
+// constant: it requires a new reviewed policy and a new activation.
+export const OWN_PILOT_RUNTIME_LIMIT='2027-12-18T02:59:00.000Z';
+export const OWN_PILOT_LOCAL_GRANT_MAX_MS=366*86400000;
 function validLocalDeadline(until,issued,setupEnd){
- return timestamp(until)&&Date.parse(until)>Date.parse(setupEnd)&&Date.parse(until)<=Date.parse(OWN_PILOT_RUNTIME_LIMIT)&&Date.parse(until)-Date.parse(issued)<=8*86400000;
+ return timestamp(until)&&Date.parse(until)>Date.parse(setupEnd)&&Date.parse(until)<=Date.parse(OWN_PILOT_RUNTIME_LIMIT)&&Date.parse(until)-Date.parse(issued)<=OWN_PILOT_LOCAL_GRANT_MAX_MS;
 }
 const policyKeys=value=>Object.hasOwn(value,'localGrantUntil')?[...keys,'localGrantUntil']:keys;
 function ownCompanyUsesLocalTokenWindow(policy){
