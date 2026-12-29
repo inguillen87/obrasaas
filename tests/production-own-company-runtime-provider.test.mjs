@@ -298,7 +298,7 @@ test('data access can end the local grant before the signed pilot deadline',asyn
 
 test('the reviewed pilot authority cannot be extended by changing configuration or the stored receipt',async()=>{
  const f=await fixture({localWindow:true,debugPatch:{expires_at:0}});
- for(const until of ['2026-12-18T02:59:00.001Z',f.policy.expiresAt,null]){
+ for(const until of ['2027-12-18T02:59:00.001Z',f.policy.expiresAt,null]){
   const altered={...f.policy,localGrantUntil:until};
   const env={...f.environment,OBRASAAS_META_OWN_COMPANY_POLICY:JSON.stringify(altered),OBRASAAS_META_OWN_COMPANY_POLICY_REVIEW_SHA256:digest(altered)};
   assert.throws(()=>createOwnCompanyCapability(f.context,env,f.time));
