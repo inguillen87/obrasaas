@@ -4,7 +4,7 @@ import {verifyWorkspaceSession} from '../../../../lib/verified-session.mjs';
 import {productionWorkspace} from '../../../../lib/workspace-runtime.mjs';
 import {WorkspaceError} from '../../../../lib/workspace-policy.mjs';
 import {createDailyReport,dailyReportQuery,dailyReportShareText,dailyReportSummary,shiftDate,DAILY_REPORT_ZONE} from '../../../api/_ai/daily-report.mjs';
-import {QUESTION_EXAMPLES,QUESTION_MAX_LENGTH,answerQuestion,questionDays,questionPeriod,questionText,questionTopic} from '../../../api/_ai/daily-questions.mjs';
+import {QUESTION_EXAMPLES,QUESTION_MAX_LENGTH,STANDING_TOPICS,answerQuestion,answerStanding,questionDays,questionPeriod,questionText,questionTopic} from '../../../api/_ai/daily-questions.mjs';
 import {CopyButton,PrintButton} from './print-button';
 import {ReportPhoto} from './photo';
 import styles from './parte.module.css';
@@ -26,9 +26,11 @@ async function load(searchParams){
   if(!question)return {query,report,question};
   // La respuesta sale de los mismos partes, uno por día y de a uno, sin consultas nuevas.
   try{
+   const topic=questionTopic(question);
+   if(STANDING_TOPICS.includes(topic))return {query,report,question,answer:answerStanding(topic,await store.standing(session,query))};
    const period=questionPeriod(question,query.today,query.date),reports=[];
    for(const date of questionDays(period))reports.push(date===query.date?report:await store.read(session,{...query,date}));
-   return {query,report,question,answer:answerQuestion({question,topic:questionTopic(question),period,today:query.today},reports)};
+   return {query,report,question,answer:answerQuestion({question,topic,period,today:query.today},reports)};
   }catch(error){if(!(error instanceof WorkspaceError))console.error('DAILY_QUESTION_UNAVAILABLE');return {query,report,question,answerFailed:true};}
  }
  catch(error){if(!(error instanceof WorkspaceError))console.error('DAILY_REPORT_UNAVAILABLE');return {error};}
@@ -42,9 +44,9 @@ export default async function DailyReportPage({searchParams}){
   <nav className={styles.tools} aria-label="Elegir día"><a className={styles.link} href={link(shiftDate(query.date,-1))}>← Día anterior</a>{query.date<query.today&&<a className={styles.link} href={link(shiftDate(query.date,1))}>Día siguiente →</a>}{query.date!==query.today&&<a className={styles.link} href={link(query.today)}>Hoy</a>}<span className={styles.share}><a className={styles.whatsapp} href={'https://wa.me/?text='+encodeURIComponent(share)} target="_blank" rel="noopener noreferrer" data-share-whatsapp>Compartir por WhatsApp</a><CopyButton className={styles.copy} text={share}/><PrintButton className={styles.print}/></span></nav>
   <section className={styles.ask} id="consulta" aria-labelledby="consulta-titulo" data-daily-questions>
    <h2 id="consulta-titulo">Preguntale a la obra</h2>
-   <form className={styles.askForm} method="get" action="/cuenta/parte#consulta"><input type="hidden" name="obra" value={query.projectId}/><input type="hidden" name="acceso" value={query.scope}/><input type="hidden" name="fecha" value={query.date}/><label className={styles.askLabel} htmlFor="pregunta">Escribí tu pregunta sobre fichajes, materiales, avances, incidencias o fotos</label><input className={styles.askInput} id="pregunta" name="pregunta" type="text" maxLength={QUESTION_MAX_LENGTH} defaultValue={question} placeholder="¿Quién fichó ayer?" autoComplete="off" required/><button className={styles.askButton} type="submit">Consultar</button></form>
+   <form className={styles.askForm} method="get" action="/cuenta/parte#consulta"><input type="hidden" name="obra" value={query.projectId}/><input type="hidden" name="acceso" value={query.scope}/><input type="hidden" name="fecha" value={query.date}/><label className={styles.askLabel} htmlFor="pregunta">Escribí tu pregunta sobre fichajes, materiales, pedidos, avances, incidencias o fotos</label><input className={styles.askInput} id="pregunta" name="pregunta" type="text" maxLength={QUESTION_MAX_LENGTH} defaultValue={question} placeholder="¿Quién fichó ayer?" autoComplete="off" required/><button className={styles.askButton} type="submit">Consultar</button></form>
    <p className={styles.chips}>{QUESTION_EXAMPLES.map(example=><a key={example} href={link(query.date,example)}>{example}</a>)}</p>
-   {answer&&<div className={styles.answer} role="status" data-question-topic={answer.topic}><p className={styles.answerHead}>{answer.headline}</p>{answer.lines.length>0&&<ul>{answer.lines.map((line,index)=><li key={index}>{line}</li>)}{answer.more>0&&<li>y {answer.more} más</li>}</ul>}{answer.notes.map((note,index)=><small key={index}>{note}</small>)}<small>Responde sólo con lo registrado en la obra, hasta siete días por consulta.</small></div>}
+   {answer&&<div className={styles.answer} role="status" data-question-topic={answer.topic}><p className={styles.answerHead}>{answer.headline}</p>{answer.lines.length>0&&<ul>{answer.lines.map((line,index)=><li key={index}>{line}</li>)}{answer.more>0&&<li>y {answer.more} más</li>}</ul>}{answer.notes.map((note,index)=><small key={index}>{note}</small>)}<small>Responde sólo con lo registrado en la obra{STANDING_TOPICS.includes(answer.topic)?'':', hasta siete días por consulta'}.</small></div>}
    {answerFailed&&<p className={styles.warning} role="alert">No se pudo responder en este momento. Probá otra vez.</p>}
   </section>
   <header className={styles.top}><p className={styles.eyebrow}>Parte diario de obra</p><h1>{report.projectName}</h1><p className={styles.date}>{longDate(report.date)}</p><p className={styles.summary}>{dailyReportSummary(report)}</p></header>

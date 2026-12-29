@@ -16,10 +16,24 @@ export function dailyReportQuery(params,now=new Date()){
  return {projectId,scope,date,today};
 }
 const text=(value,max=240)=>typeof value==='string'?value.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,max):'';
-const instant=value=>{const date=value instanceof Date?value:new Date(value);return Number.isFinite(date.getTime())?date.toISOString():null;};
+const instant=value=>{if(value===null||value===undefined)return null;const date=value instanceof Date?value:new Date(value);return Number.isFinite(date.getTime())?date.toISOString():null;};
 export function createDailyReport({workspace}){
  if(typeof workspace?.integrationProject!=='function')throw new TypeError('Explicit workspace store required');
- return {read(session,{projectId,scope,date}){
+ return {
+ // Lo que sigue pendiente en toda la obra, sin importar la fecha: incidencias abiertas y pedidos sin recibir completos.
+ standing(session,{projectId,scope}){
+  requireWorkspaceIdentity(session);
+  return workspace.integrationProject(session,{projectId,scope},false,async(client,member,currentScope,project)=>{
+   const rows=(await client.query(`SELECT title,metadata->'siteRegister'->>'type' AS type,metadata->'siteRegister'->>'sector' AS sector,metadata->'siteRegister'->>'quantity' AS requested,metadata->'siteRegister'->>'unit' AS unit,
+     metadata->'procurement'->>'state' AS purchase,metadata->'procurement'->>'quantity' AS ordered,metadata->'procurement'->>'received' AS received,"createdAt" AT TIME ZONE 'UTC' AS at
+     FROM public."Incident" WHERE "projectId"=$1 AND metadata->'siteRegister'->>'version'='1' AND metadata->'siteRegister'->>'type' IN ('ISSUE','MATERIAL_REQUEST') AND metadata->'siteRegister'->>'state' IN ('OPEN','ACKNOWLEDGED') ORDER BY "createdAt",id LIMIT ${LIMIT+1}`,[projectId])).rows;
+   const kept=rows.slice(0,LIMIT);
+   return {projectId,projectName:text(project.name),truncated:rows.length>LIMIT,
+    issues:kept.filter(row=>row.type==='ISSUE').map(row=>({title:text(row.title),sector:text(row.sector,120),at:instant(row.at)})),
+    orders:kept.filter(row=>row.type==='MATERIAL_REQUEST').map(row=>({material:text(row.title),unit:text(row.unit,40),requested:text(row.requested,30),state:['DRAFT','APPROVED','PARTIAL'].includes(row.purchase)?row.purchase:'NONE',ordered:text(row.ordered,30),received:text(row.received,30),at:instant(row.at)}))};
+  });
+ },
+ read(session,{projectId,scope,date}){
   requireWorkspaceIdentity(session);
   return workspace.integrationProject(session,{projectId,scope},false,async(client,member,currentScope,project)=>{
    const next=shiftDate(date,1),from=new Date(date+'T00:00:00.000'+OFFSET),until=new Date(next+'T00:00:00.000'+OFFSET);

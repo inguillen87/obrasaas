@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {QUESTION_EXAMPLES,QUESTION_MAX_DAYS,answerQuestion,questionDays,questionPeriod,questionText,questionTopic} from '../src/app/api/_ai/daily-questions.mjs';
+import {createDailyReport} from '../src/app/api/_ai/daily-report.mjs';
+import {QUESTION_EXAMPLES,QUESTION_MAX_DAYS,STANDING_TOPICS,answerQuestion,answerStanding,questionDays,questionPeriod,questionText,questionTopic} from '../src/app/api/_ai/daily-questions.mjs';
 // Jueves 24/12/2026.
 const today='2026-12-24',day=(date,extra={})=>({date,hoursComplete:true,people:[],progress:[],deliveries:[],evidence:[],issues:[],truncated:false,...extra});
 test('el período sale de las palabras, nunca pasa de hoy ni de siete días',()=>{
@@ -24,7 +25,7 @@ test('el período sale de las palabras, nunca pasa de hoy ni de siete días',()=
  for(const example of QUESTION_EXAMPLES){const {from,to}=questionPeriod(example,today);assert.ok(from<=to&&to<=today,example);}
 });
 test('el tema se reconoce con y sin acentos; lo desconocido va al resumen',()=>{
- const topics={'¿Quién fichó ayer?':'people','quienes faltaron':'people','cuantas horas trabajaron':'people','¿Qué materiales llegaron?':'deliveries','llegó el cemento':'deliveries','¿Qué avances hubo?':'progress','tareas terminadas':'progress','¿Qué incidencias hubo?':'issues','hubo algún problema':'issues','fotos de hoy':'evidence','¿Qué pasó la semana pasada?':'summary','':'summary'};
+ const topics={'¿Quién fichó ayer?':'people','quienes faltaron':'people','cuantas horas trabajaron':'people','¿Qué materiales llegaron?':'deliveries','llegó el cemento':'deliveries','¿Qué avances hubo?':'progress','tareas terminadas':'progress','¿Qué incidencias hubo?':'issues','hubo algún problema':'issues','fotos de hoy':'evidence','¿Qué pasó la semana pasada?':'summary','':'summary','¿Qué incidencias siguen abiertas?':'openIssues','problemas pendientes':'openIssues','¿Qué pedidos faltan llegar?':'pendingOrders','qué materiales faltan llegar':'pendingOrders','compras pendientes':'pendingOrders','¿Quién pidió cemento?':'people'};
  for(const [question,topic] of Object.entries(topics))assert.equal(questionTopic(question),topic,question);
  assert.equal(questionText('  hola\u0000\n  obra  '),'hola obra');assert.equal(questionText('x'.repeat(500)).length,200);assert.equal(questionText(['a']),'');
 });
@@ -59,3 +60,26 @@ test('la página responde con los partes ya autorizados y no agrega rutas ni ser
  assert.doesNotMatch(module,/fetch\(|https?:|process\.env|client\.query/);
  assert.match(readFileSync(new URL('../src/app/(identity)/cuenta/parte/parte.module.css',import.meta.url),'utf8'),/@media print\{\.tools,\.ask\{display:none\}/);
 });
+test('lo pendiente de toda la obra: una sola lectura, sin precios ni proveedores',async()=>{
+ const scope='a'.repeat(64),session={authenticated:true,verification:'clerk-production-jwt',userId:'user_Q',organizationId:'org_Q',organizationRole:'org:admin'},sql=[],calls=[];
+ const rows=[{title:'Caño roto',type:'ISSUE',sector:'Baño',at:new Date('2026-12-20T15:00:00Z')},
+  {title:'Cemento',type:'MATERIAL_REQUEST',unit:'bolsa',requested:'60.000',purchase:'PARTIAL',ordered:'50.000',received:'20.500',at:new Date('2026-12-18T15:00:00Z')},
+  {title:'Arena',type:'MATERIAL_REQUEST',unit:'m3',requested:'4.000',purchase:null,at:new Date('2026-12-21T15:00:00Z')},
+  {title:'Hierro 8',type:'MATERIAL_REQUEST',unit:'barra',requested:'30.000',purchase:'APPROVED',ordered:'30.000',received:'0.000',at:new Date('2026-12-22T15:00:00Z')},
+  {title:'Cal',type:'MATERIAL_REQUEST',unit:'bolsa',requested:'5.000',purchase:'DRAFT',ordered:'5.000',received:'0.000',at:null},
+  {title:'Ladrillos',type:'MATERIAL_REQUEST',unit:'u',requested:'900',purchase:'CANCELLED',ordered:'900',received:'0',at:null}];
+ const workspace={integrationProject:async(current,context,writable,callback)=>{calls.push([context,writable]);return callback({query:async(statement,params)=>{sql.push([statement,params]);return {rows};}},{organizationId:'company'},scope,{id:'project_1',name:'Obra de prueba'});}};
+ const standing=await createDailyReport({workspace}).standing(session,{projectId:'project_1',scope,date:'2026-12-24'});
+ assert.deepEqual(calls,[[{projectId:'project_1',scope},false]]);assert.equal(sql.length,1);assert.deepEqual(sql[0][1],['project_1']);
+ assert.doesNotMatch(sql[0][0],/\b(INSERT|UPDATE|DELETE)\b|unitPrice|total|supplier|reference/);assert.match(sql[0][0],/IN \('OPEN','ACKNOWLEDGED'\)/);
+ assert.throws(()=>createDailyReport({workspace}).standing({authenticated:false},{projectId:'project_1',scope}),/SESSION_REQUIRED/);
+ assert.deepEqual(answerStanding('openIssues',standing),{topic:'openIssues',headline:'1 incidencia sigue abierta en la obra.',lines:['Caño roto · Baño · desde el 20/12'],more:0,notes:['Es el estado de toda la obra en este momento, no de un día.']});
+ const orders=answerStanding('pendingOrders',standing);
+ assert.equal(orders.headline,'5 pedidos de materiales siguen pendientes.');
+ assert.deepEqual(orders.lines,['Cemento: llegaron 20,5 de 50 bolsa; faltan 29,5 · desde el 18/12','Hierro 8: comprado, falta recibir 30 barra · desde el 22/12','Cal: la compra espera aprobación','Arena: pedido de 4 m3 sin compra aprobada · desde el 21/12','Ladrillos: pedido de 900 u sin compra aprobada']);
+ const none={issues:[],orders:[],truncated:false};
+ assert.equal(answerStanding('openIssues',none).headline,'No hay incidencias abiertas en la obra.');assert.equal(answerStanding('pendingOrders',none).headline,'No hay pedidos de materiales pendientes.');
+ assert.deepEqual(STANDING_TOPICS,['openIssues','pendingOrders']);
+ assert.deepEqual(answerQuestion({question:'¿Qué pasó la semana pasada?',topic:'summary',period:{from:today,to:today},today},[day(today)]).notes,[]);
+});
+

@@ -1,9 +1,9 @@
-import {dailyReportSummary,shiftDate,DAILY_REPORT_ZONE} from './daily-report.mjs';
+import {argentineToday,dailyReportSummary,shiftDate,DAILY_REPORT_ZONE} from './daily-report.mjs';
 
 // Preguntas sobre la obra: reconoce el tema y el período por palabras y responde
 // sólo con lo ya registrado. No interpreta, no estima y no envía datos a ningún servicio.
 export const QUESTION_MAX_DAYS=7,QUESTION_MAX_LENGTH=200;
-export const QUESTION_EXAMPLES=['¿Quién fichó hoy?','¿Quién fichó ayer?','¿Qué materiales llegaron esta semana?','¿Qué avances hubo esta semana?','¿Qué incidencias hubo esta semana?','¿Qué pasó la semana pasada?'];
+export const QUESTION_EXAMPLES=['¿Quién fichó hoy?','¿Quién fichó ayer?','¿Qué materiales llegaron esta semana?','¿Qué avances hubo esta semana?','¿Qué incidencias siguen abiertas?','¿Qué pedidos faltan llegar?'];
 const MONTHS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],WEEKDAYS=['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
 export const questionText=value=>typeof value==='string'?value.replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,QUESTION_MAX_LENGTH):'';
 const plain=value=>questionText(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -38,7 +38,12 @@ const TOPICS=[
  ['evidence',/foto|video|audio|imagen|registro/],
  ['people',/fich|vino|vinieron|falto|faltaron|asist|presente|personal|gente|obrero|cuadrilla|trabaj|horas|jornada|quien/],
 ];
-export const questionTopic=question=>{const q=plain(question);return TOPICS.find(([,pattern])=>pattern.test(q))?.[0]??'summary';};
+// Temas que miran toda la obra, no un período: lo que sigue abierto o falta recibir.
+export const STANDING_TOPICS=['openIssues','pendingOrders'];
+export const questionTopic=question=>{const q=plain(question);
+ if(TOPICS[1][1].test(q)&&/abiert|pendient|sin resolver|sigue|quedan|falta resolver/.test(q))return 'openIssues';
+ if(/\b(pedidos?|compras?|ordenes|orden de compra)\b/.test(q)||TOPICS[2][1].test(q)&&/falta|pendient|por llegar|sin recibir|esperando|no lleg|todavia/.test(q))return 'pendingOrders';
+ return TOPICS.find(([,pattern])=>pattern.test(q))?.[0]??'summary';};
 export function questionDays({from,to}){const days=[];for(let date=from;date<=to&&days.length<QUESTION_MAX_DAYS;date=shiftDate(date,1))days.push(date);return days;}
 const short=date=>`${Number(date.slice(8,10))}/${Number(date.slice(5,7))}`;
 const dayName=date=>new Intl.DateTimeFormat('es-AR',{weekday:'long',timeZone:'UTC'}).format(new Date(date+'T12:00:00.000Z'));
@@ -74,7 +79,7 @@ export function answerQuestion({question,topic,period,today},reports){
   const issues=reports.flatMap(report=>report.issues.map(row=>({...row,date:report.date}))),open=issues.filter(row=>row.open).length;
   headline=issues.length?`${count(issues.length,'incidencia informada','incidencias informadas')} ${span}: ${open===0?'ninguna sigue abierta':count(open,'sigue abierta','siguen abiertas')}.`:`No se informaron incidencias ${span}.`;
   for(const row of issues.sort((a,b)=>Number(b.open)-Number(a.open)))lines.push(`${row.title} · ${row.open?'abierta':'resuelta'}${many?' · '+short(row.date):''}${row.sector?' · '+row.sector:''}`);
-  notes.push('Se cuentan las incidencias informadas en ese período. Las anteriores están en Incidencias.');
+  notes.push('Se cuentan las incidencias informadas en ese período. Para ver todas las pendientes preguntá «¿Qué incidencias siguen abiertas?».');
  }else if(topic==='evidence'){
   const total=reports.reduce((sum,report)=>sum+report.evidence.length,0);
   headline=total?`${count(total,'registro de obra','registros de obra')} ${span}.`:`No se subieron fotos, audios ni videos ${span}.`;
@@ -83,8 +88,27 @@ export function answerQuestion({question,topic,period,today},reports){
   const active=reports.filter(report=>report.people.length+report.progress.length+report.deliveries.length+report.evidence.length+report.issues.length>0);
   headline=many?(active.length?`Hubo movimientos en ${count(active.length,'día','días')} ${span}.`:`Sin movimientos registrados ${span}.`):dailyReportSummary(reports[0]);
   if(many)for(const report of active)lines.push(`${dayName(report.date)} ${short(report.date)}: ${dailyReportSummary(report)}`);
-  if(questionText(question))notes.push('No reconocí un tema puntual, así que va el resumen. Podés preguntar por fichajes, materiales, avances, incidencias o fotos.');
+  if(questionText(question)&&!/\b(paso|pasaron|resumen|movimientos?|novedad(es)?)\b/.test(plain(question)))notes.push('No reconocí un tema puntual, así que va el resumen. Podés preguntar por fichajes, materiales, avances, incidencias, pedidos o fotos.');
  }
  if(reports.some(report=>report.truncated))notes.push('Algún día tiene más de 200 registros en una sección; se cuentan los primeros.');
  return {topic,from:period.from,to:period.to,headline:headline[0].toUpperCase()+headline.slice(1),lines:lines.slice(0,MAX_LINES),more:Math.max(0,lines.length-MAX_LINES),notes};
+}
+// standing: lo que devuelve createDailyReport().standing.
+export function answerStanding(topic,standing,now=new Date()){
+ const since=at=>at?' · desde el '+short(argentineToday(new Date(at))):'',lines=[],notes=[];let headline;
+ if(topic==='openIssues'){
+  headline=standing.issues.length?`${count(standing.issues.length,'incidencia sigue abierta','incidencias siguen abiertas')} en la obra.`:'No hay incidencias abiertas en la obra.';
+  for(const row of standing.issues)lines.push(`${row.title}${row.sector?' · '+row.sector:''}${since(row.at)}`);
+ }else{
+  headline=standing.orders.length?`${count(standing.orders.length,'pedido de material sigue pendiente','pedidos de materiales siguen pendientes')}.`:'No hay pedidos de materiales pendientes.';
+  const rank={PARTIAL:0,APPROVED:1,DRAFT:2,NONE:3};
+  for(const row of [...standing.orders].sort((a,b)=>rank[a.state]-rank[b.state])){
+   const ordered=Number(row.ordered),received=Number(row.received),left=Number.isFinite(ordered)&&Number.isFinite(received)?Math.round((ordered-received)*1000)/1000:null,unit=row.unit?' '+row.unit:'';
+   const status=row.state==='PARTIAL'&&left!==null?`llegaron ${amount(received)} de ${amount(ordered)}${unit}; faltan ${amount(left)}`:row.state==='PARTIAL'?'llegó una parte':row.state==='APPROVED'?`comprado, falta recibir${Number.isFinite(ordered)?' '+amount(ordered)+unit:''}`:row.state==='DRAFT'?'la compra espera aprobación':`pedido${row.requested?' de '+amount(row.requested)+unit:''} sin compra aprobada`;
+   lines.push(`${row.material}: ${status}${since(row.at)}`);
+  }
+ }
+ if(standing.truncated)notes.push('Hay más de 200 pendientes; se muestran los primeros.');
+ notes.push('Es el estado de toda la obra en este momento, no de un día.');
+ return {topic,headline,lines:lines.slice(0,MAX_LINES),more:Math.max(0,lines.length-MAX_LINES),notes};
 }
