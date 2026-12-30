@@ -238,3 +238,12 @@ Una nueva revisión de código y política sería necesaria para prolongar este 
 más allá del 17/12/2027. La renovación del 29/12/2026 llevó el cierre del 17/12/2026 a esa fecha: el grant guardado no se extiende solo; hay que suspender el canal en **Canal de la empresa**, volver a **Conectar** y **Activar** con una política nueva. Renovar el acceso a datos o reemplazar credenciales revocadas
 requiere una nueva inspección y activación. Esto puede requerir un despliegue de
 configuración en Vercel y lecturas de Meta. La tarifa depende del plan vigente.
+
+## Renovación con el código de titularidad vencido
+
+Meta deja vencer el código de titularidad (`code_verification_status=EXPIRED`) de un
+número que sigue registrado. Al renovar, la activación acepta ese estado únicamente si
+el número continúa `CONNECTED` en Cloud API, fuera de la app Business, dentro de la WABA
+auditada y con el mismo token inspeccionado. Un número sin registrar, sin verificar o en
+la app Business mantiene el rechazo y requiere completar la verificación en Meta.
+

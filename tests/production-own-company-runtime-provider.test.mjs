@@ -79,7 +79,22 @@ test('registration-phase or superseded inspection cannot create an operational r
  assert.throws(()=>f.admin.ownOperationalAuthority(pre),error=>error.code==='META_OWN_COMPANY_OWNER_UNVERIFIED');assert.throws(()=>f.admin.ownOperationalAuthority(original),error=>error.code==='META_OWN_COMPANY_OWNER_UNVERIFIED');
  f.state.registered=false;const pending=await f.admin.inspect({token:f.token,wabaId:f.policy.wabaId,phoneNumberId:f.policy.phoneNumberId});assert.throws(()=>f.admin.ownOperationalAuthority(pending),error=>error.code==='META_OWN_COMPANY_OWNER_UNVERIFIED');assert.equal(f.calls.filter(call=>call.method==='POST').length,0);
 });
-for(const [name,status] of [['unverified','NOT_VERIFIED'],['missing',undefined],['expired','EXPIRED']])test('ADMIN '+name+' phone verification cannot mint operational authority through a forged inspection DTO',async()=>{
+// Meta lets the ownership code of a registered number expire. Renewal accepts it only
+// while the number is still CONNECTED on Cloud API and outside the Business app.
+test('ADMIN expired phone verification of a registered Cloud API number can renew operational authority',async()=>{
+ const f=await fixture();f.calls.length=0;f.phone.code_verification_status='EXPIRED';
+ const inspection=await f.admin.inspect({token:f.token,wabaId:f.policy.wabaId,phoneNumberId:f.policy.phoneNumberId});
+ assert.equal(inspection.registered,true);assert.equal(Object.hasOwn(inspection,'phoneCodeVerified'),false);
+ const authority=f.admin.ownOperationalAuthority(inspection);assert.deepEqual(Object.keys(authority).sort(),['checkedAt','dataAccessExpiresAt','systemUserId','tokenDigest','tokenExpiresAt']);
+ assert.throws(()=>f.admin.ownOperationalAuthority({...inspection}),error=>error.code==='META_OWN_COMPANY_OWNER_UNVERIFIED');
+ assert.equal(f.calls.filter(call=>call.method==='POST').length,0);
+});
+for(const [name,patch] of [['an unregistered number',null],['a number in the Business app',{is_on_biz_app:true}],['a number outside Cloud API',{platform_type:'ON_PREMISE'}]])test('ADMIN expired phone verification of '+name+' cannot mint operational authority',async()=>{
+ const f=await fixture();Object.assign(f.phone,{code_verification_status:'EXPIRED'},patch||{});if(!patch)f.state.registered=false;
+ let inspection;try{inspection=await f.admin.inspect({token:f.token,wabaId:f.policy.wabaId,phoneNumberId:f.policy.phoneNumberId});}catch(error){assert.match(error.code,/^META_/);return;}
+ assert.throws(()=>f.admin.ownOperationalAuthority(inspection),error=>error.code==='META_OWN_COMPANY_OWNER_UNVERIFIED');
+});
+for(const [name,status] of [['unverified','NOT_VERIFIED'],['missing',undefined]])test('ADMIN '+name+' phone verification cannot mint operational authority through a forged inspection DTO',async()=>{
  const f=await fixture();f.calls.length=0;if(status===undefined)delete f.phone.code_verification_status;else f.phone.code_verification_status=status;
  const inspection=await f.admin.inspect({token:f.token,wabaId:f.policy.wabaId,phoneNumberId:f.policy.phoneNumberId});
  assert.equal(inspection.registered,true);assert.equal(inspection.platformType,'CLOUD_API');assert.equal(Object.hasOwn(inspection,'phoneCodeVerified'),false);
