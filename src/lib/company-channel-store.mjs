@@ -49,13 +49,17 @@ function historicalReplyMatchesChannel(row,connection,environment){
   return true;
  }catch{return false;}
 }
-export async function assertCompanyChannelNoPending(client,c,{allowClosedSameChannelReplies=false,environment=process.env}={}){
+// An own number prepared under a previous reviewed policy waits in NOT_ACCEPTED with
+// no provider call in flight. Only its own CONNECT may prepare it again; the channel
+// stays disabled and without a runtime grant until a new activation succeeds.
+export const ownPreparedAwaitingActivation=c=>Boolean(c?.metadata?.ownCompany)&&c.enabled===false&&!Object.hasOwn(c.metadata,'ownCompanyRuntime')&&c.metadata.customerActivation?.state==='NOT_ACCEPTED'&&['CONNECTED_PENDING','REJECTED'].includes(c.metadata.ownCompanyOperation?.state);
+export async function assertCompanyChannelNoPending(client,c,{allowClosedSameChannelReplies=false,allowOwnPreparedReconnect=false,environment=process.env}={}){
  const project=(await client.query(`SELECT metadata FROM public."Project" WHERE id=$1`,[c.projectId])).rows[0];
  const signup=project?.metadata?.metaSignup;if(signup&&!['CANCELLED','LINKED_PENDING_ACCEPTANCE'].includes(signup.state))fail('COMPANY_CHANNEL_LEGACY_PENDING');
  // Expiring a local lease cannot prove that an already reserved remote call
  // finished. Keep the original lane available for its canonical reconciliation.
  const activation=c.metadata?.customerActivation,recovery=customerLifecycleRecovery(c),coexistence=c.metadata?.coexistence;
- if(activation&&!['ACTIVE','DEACTIVATED'].includes(activation.state)||recovery&&!['RESTORED','KEPT_DISABLED'].includes(recovery.state)||['contacts','history'].some(kind=>coexistence?.[kind]&&!['NOT_SELECTED','COMPLETED','DECLINED','PROVIDER_COMPLETE_OBSERVED'].includes(coexistence[kind].state))||Object.values(c.metadata?.customerTemplateDrafts||{}).some(draft=>['SUBMISSION_STARTED','SUBMISSION_UNKNOWN'].includes(draft?.state)))fail('COMPANY_CHANNEL_LEGACY_PENDING');
+ if(activation&&!['ACTIVE','DEACTIVATED'].includes(activation.state)&&!(allowOwnPreparedReconnect&&ownPreparedAwaitingActivation(c))||recovery&&!['RESTORED','KEPT_DISABLED'].includes(recovery.state)||['contacts','history'].some(kind=>coexistence?.[kind]&&!['NOT_SELECTED','COMPLETED','DECLINED','PROVIDER_COMPLETE_OBSERVED'].includes(coexistence[kind].state))||Object.values(c.metadata?.customerTemplateDrafts||{}).some(draft=>['SUBMISSION_STARTED','SUBMISSION_UNKNOWN'].includes(draft?.state)))fail('COMPANY_CHANNEL_LEGACY_PENDING');
  let events;
  if(!allowClosedSameChannelReplies){
   events=(await client.query(`SELECT EXISTS(SELECT 1 FROM public."WebhookEvent" WHERE "projectId"=$1 AND ((provider='meta-customer-v1' AND status='PENDING') OR (provider='meta-customer-outbound-v1' AND outcome->>'state' IN ('SEND_STARTED','SEND_UNKNOWN')))) AS pending`,[c.projectId])).rows[0].pending;
