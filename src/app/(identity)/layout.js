@@ -37,6 +37,7 @@ export default function IdentityLayout({ children }) {
       colorInputForeground:'#eef4ff',colorBorder:'#6c809c',colorRing:'#acd1ff',
       colorDanger:'#ffb4ab',colorSuccess:'#87dcb5',colorWarning:'#f4b049',
       borderRadius:'0.7rem',fontFamily:'Inter, Arial, sans-serif' } }}>
-    <main className={styles.shell}>{children}</main>
+    <a className={styles.skipLink} href="#contenido-cuenta">Ir al contenido</a>
+    <main id="contenido-cuenta" tabIndex={-1} className={`${styles.shell} ${styles.skipTarget}`}>{children}</main>
   </ClerkProvider>;
 }
