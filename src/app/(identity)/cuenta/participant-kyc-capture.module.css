@@ -28,7 +28,7 @@
 .qrEyebrow{display:inline-block;font-size:.66rem;font-weight:750;letter-spacing:.11em;color:#f3c474}
 .qrPrimaryButton{background:#f0b95b!important;border-color:#f0b95b!important;color:#112335!important;font-weight:750!important;padding:.65rem 1.05rem!important;white-space:nowrap}
 .qrPrimaryButton:hover:not(:disabled){background:#f7cb7d!important;border-color:#f7cb7d!important;color:#112335!important}
-.qrNotice{margin:.5rem 0;padding:.65rem .85rem;border-left:3px solid #d19741;border-radius:0 8px 8px 0;background:#fcf5e8;color:#5a3c12;font-size:.82rem}
+.qrNotice{margin:.5rem 0;padding:.65rem .85rem;border:1px solid #d9b073;border-radius:8px;background:#fcf5e8;color:#5a3c12;font-size:.82rem}
 .qrDivider{display:flex;align-items:center;gap:.75rem;margin:.7rem 0;color:#566d80;font-size:.76rem;font-weight:600}
 .qrDivider::before,.qrDivider::after{content:'';flex:1;height:1px;background:#d2dde7}
 .qrCard{border:1px solid #284b6b;border-radius:16px;background:linear-gradient(160deg,#0f2235,#152f47);color:#eef5fc;padding:1rem 1.1rem;margin:.2rem 0 .9rem;box-shadow:0 12px 28px #08152324}

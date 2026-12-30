@@ -38,7 +38,7 @@
 .step p:last-child{margin-bottom:0}
 .stepsList{padding-left:24px;margin:0}
 .stepsList li{padding-left:4px;margin-bottom:16px}
-.callout{background:#f5f8fc;border:1px solid #ccd9e9;border-left:4px solid #305c85;border-radius:8px;padding:18px 20px;margin-top:22px}
+.callout{background:#f5f8fc;border:1px solid #9db4cf;border-radius:8px;padding:18px 20px;margin-top:22px}
 .callout>strong{display:block;margin-bottom:7px}
 .callout p{font-size:.94rem;margin-bottom:12px}
 .callout p:last-child{margin-bottom:0}

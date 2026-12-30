@@ -11,7 +11,7 @@
 /* Catálogo vacío: primer paso en ámbar. Sin pendientes, la cola de revisión pasa a segundo plano. */
 .reviewQueue[data-review-clear=true]{opacity:.7;border-color:#294737}
 .reviewQueue[data-review-clear=true]:hover,.reviewQueue[data-review-clear=true]:focus-within{opacity:1}
-.empty[data-first-step]{display:block;padding:10px 14px;border:1px solid #987220;border-left:5px solid #c78a30;border-radius:10px;background:#312813;color:#f5d9a0}
+.empty[data-first-step]{display:block;padding:10px 14px;border:1px solid #c78a30;border-radius:10px;background:#312813;color:#f5d9a0}
 .stepBadge{display:inline-block;margin:0 8px 4px 0;padding:2px 10px;border-radius:999px;background:#65450e;color:#e9c495;font-size:.74rem;font-weight:700}
 .panel button[data-first-material]{min-height:46px;font-weight:650}
 

@@ -1710,7 +1710,7 @@ select.form-input option {
     max-width: calc(100vw - 32px);
     padding: 36px;
     box-shadow: 0 20px 50px rgba(0,0,0,0.8);
-    animation: zoomIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: zoomIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
     position: relative;
 }
 
@@ -2463,7 +2463,7 @@ select.form-input option {
   border: 1px solid var(--glass-border-dark);
   box-shadow: var(--premium-shadow);
   border-radius: 24px;
-  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .light-theme .glass-panel-premium {

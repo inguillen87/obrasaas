@@ -8,7 +8,7 @@
 .guide button:disabled{background:#1a2a3c;color:#aec0d3;border-color:#53697f;cursor:not-allowed}
 .guide button:focus-visible,.guide a:focus-visible,.guide summary:focus-visible,.guide input:focus-visible,.current h3:focus,.heading h2:focus,.notice:focus{outline:3px solid #f4b049;outline-offset:4px}
 .intro{color:#d0deed;font-size:.9rem;margin:18px 0 14px}
-.accessNotice{margin:0 0 14px;padding:14px;border:1px solid #ac936a;border-left:3px solid #efb45d;border-radius:8px;background:#203347;color:#f0e6d6}
+.accessNotice{margin:0 0 14px;padding:14px;border:1px solid #ac936a;border-radius:8px;background:#203347;color:#f0e6d6}
 .accessNotice strong{display:block;font-size:.95rem}
 .accessNotice p{margin:8px 0 12px;font-size:.88rem}
 .accessNotice button{max-width:100%;text-align:left}
@@ -25,7 +25,7 @@
 .current details{font-size:.88rem;border-top:1px solid #425a71;margin:14px 0}
 .current summary{padding:12px 0;min-height:44px;cursor:pointer;color:#cde2fa;font-weight:600}
 .current details p{margin:4px 0 14px;color:#c8d9ea}
-.current .dependency{padding:12px 14px;background:#253344;border-left:3px solid #e3b15d;border-radius:4px;color:#f0dfc3!important}
+.current .dependency{padding:12px 14px;background:#253344;border:1px solid color-mix(in srgb,#e3b15d 62%,transparent);border-radius:8px;color:#f0dfc3!important}
 .actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .guide .primary{background:#efb45d;color:#142235;border-color:#efb45d;font-weight:700}
 .guide .primary:hover:not(:disabled){background:#f9c879}

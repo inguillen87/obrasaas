@@ -35,7 +35,7 @@
 .section li{margin-bottom:12px;padding-left:3px}
 .section li:last-child{margin-bottom:0}
 .section strong{color:#172e49;font-weight:700}
-.notice{margin:22px 0;padding:18px 20px;background:#f5f8fc;border:1px solid #ccd9e9;border-left:4px solid #305c85;border-radius:8px}
+.notice{margin:22px 0;padding:18px 20px;background:#f5f8fc;border:1px solid #9db4cf;border-radius:8px}
 .notice>strong{display:block;margin-bottom:8px}
 .notice p{font-size:.94rem}
 .notice:last-child{margin-bottom:0}
