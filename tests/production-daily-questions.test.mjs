@@ -82,4 +82,10 @@ test('lo pendiente de toda la obra: una sola lectura, sin precios ni proveedores
  assert.deepEqual(STANDING_TOPICS,['openIssues','pendingOrders']);
  assert.deepEqual(answerQuestion({question:'¿Qué pasó la semana pasada?',topic:'summary',period:{from:today,to:today},today},[day(today)]).notes,[]);
 });
+test('el Resumen ofrece la consulta sólo a dirección y la envía a la página del parte, sin pedidos automáticos',()=>{
+ const overview=readFileSync(new URL('../src/app/(identity)/cuenta/workspace-overview.js',import.meta.url),'utf8'),form=/\{canManageDecisions===true&&<form className=\{styles\.askWork\}[^\n]*<\/form>\}/.exec(overview)?.[0]||'';
+ assert.match(form,/method="get" action="\/cuenta\/parte#consulta" target="_blank"/);assert.match(form,/name="obra" value=\{project\.id\}/);assert.match(form,/name="acceso" value=\{scope\}/);
+ assert.match(form,/<label htmlFor="ask-work-question">Preguntale a la obra<\/label><input id="ask-work-question" name="pregunta" type="text" maxLength=\{200\}/);
+ assert.doesNotMatch(form,/fetch|onSubmit|useState/);
+});
 

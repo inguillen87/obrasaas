@@ -211,3 +211,11 @@
 .alerts span{flex:1;min-width:0;font-size:.9rem}.alerts small{display:block;color:#c9bda6;font-size:.78rem;overflow-wrap:anywhere}
 .alerts svg{flex-shrink:0;color:#c9bda6}
 .alertsClear{margin:0;color:#b9d8c6;font-size:.88rem}
+.askWork{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.6rem .8rem;margin:0 0 .85rem;padding:.6rem 1rem;border:1px solid #35526c;border-radius:14px;background:#112336}
+.askWork label{color:#edf4fa;font-weight:700;font-size:.95rem;white-space:nowrap}
+.askWork input[type=text]{min-width:0;min-height:44px;padding:0 .8rem;border:1px solid #4d6c88;border-radius:10px;background:#0a1725;color:#edf4fa;font:inherit;font-size:1rem}
+.askWork input[type=text]::placeholder{color:#9db3c8}
+.askWork button{min-height:44px;padding:0 1rem;border:1px solid #4d6c88;border-radius:10px;background:#1b3550;color:#edf4fa;font:inherit;font-weight:700;cursor:pointer}
+.askWork button:hover{border-color:#eaaa56}.askWork input[type=text]:focus-visible,.askWork button:focus-visible{outline:3px solid #eeb263;outline-offset:2px}
+@media(max-width:640px){.askWork{grid-template-columns:minmax(0,1fr) auto}.askWork label{grid-column:1/-1}}
+
