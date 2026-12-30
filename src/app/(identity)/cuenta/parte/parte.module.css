@@ -41,7 +41,7 @@ p.photo{display:grid;place-items:center;min-height:140px;padding:12px;box-sizing
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0}
 .chips a{display:inline-flex;align-items:center;min-height:38px;padding:0 12px;border:1px solid #b9c6d2;border-radius:999px;background:#fff;color:#1d4f77;font-size:.86rem;font-weight:600;text-decoration:none}
 .chips a:hover{background:#e8eef4}
-.answer{display:grid;gap:6px;padding:12px 14px;border-left:4px solid #1d4f77;border-radius:0 10px 10px 0;background:#fff}
+.answer{display:grid;gap:6px;padding:12px 14px;border:1px solid #9db4c8;border-radius:10px;background:#fff}
 .answerHead{margin:0;font-size:1.04rem;font-weight:700;color:#101a26;line-height:1.4}
 .answer ul{margin:0;padding-left:18px;display:grid;gap:4px;line-height:1.45;overflow-wrap:anywhere}
 .answer small{color:#5a6c7e;font-size:.8rem;line-height:1.4}

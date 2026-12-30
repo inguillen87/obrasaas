@@ -8,7 +8,7 @@
 .form .check{min-height:44px}.form .measuredProposal{color:#1c3434}.form .measuredProposal label,.form .measuredProposal p{color:#233e44}.form .measuredProposal h4{color:#162c26}
 .mediaCapture .localReview .actions button{flex:1 1 10rem;min-width:44px;min-height:44px;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:normal;word-break:normal}
 /* Primer paso faltante en ámbar, con su acción como botón principal; motivo visible de los fichajes deshabilitados. */
-.empty[data-first-step]{border:1px solid #987220;border-left:5px solid #c78a30;background:#312813;color:#f5d9a0}
+.empty[data-first-step]{border:1px solid #c78a30;background:#312813;color:#f5d9a0}
 .empty[data-first-step] button{background:#173f73;border-color:#173f73;color:#fff;font-weight:650;min-height:46px}
 .empty[data-first-step] button:hover:not(:disabled){background:#689cdf;border-color:#689cdf}
 .stepBadge{display:inline-block;margin:0 0 6px;padding:2px 10px;border-radius:999px;background:#65450e;color:#e9c495;font-size:.74rem;font-weight:700}
