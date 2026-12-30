@@ -2768,3 +2768,15 @@ select.form-input option {
 }
 @keyframes os-screen-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes os-reveal { from { opacity: 0; } to { opacity: 1; } }
+
+/* Preferencias de accesibilidad (página /accesibilidad). Se guardan en el navegador. */
+html[data-texto="grande"] { zoom: 1.12; }
+html[data-texto="muy-grande"] { zoom: 1.25; }
+html[data-menos-movimiento] *, html[data-menos-movimiento] *::before, html[data-menos-movimiento] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-enlaces-subrayados] :is(p, li, small, dd, td, label, figcaption, blockquote) a { text-decoration: underline; text-underline-offset: 3px; }
+

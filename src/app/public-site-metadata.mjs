@@ -28,6 +28,10 @@ const pages = Object.freeze({
     title: 'Términos de uso | ObraSaaS',
     description: 'Consultá las condiciones de uso de ObraSaaS, el alcance de los permisos y registros, la revisión humana y los requisitos de servicios externos.',
   },
+  '/accesibilidad': {
+    title: 'Accesibilidad | ObraSaaS',
+    description: 'Cómo trabajamos para que ObraSaaS se pueda usar con teclado, lector de pantalla y distintos tamaños de texto. Ajustá tus preferencias y avisanos si encontrás una barrera.',
+  },
   '/eliminacion-datos': {
     title: 'Eliminación de datos | ObraSaaS',
     description: 'Solicitá por correo la eliminación de tus datos en ObraSaaS. Conocé los datos mínimos necesarios, la verificación y el seguimiento manual del pedido.',

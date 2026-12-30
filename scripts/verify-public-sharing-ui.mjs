@@ -10,7 +10,7 @@ import {LAUNCH_PUBLIC_ASSETS} from '../src/lib/legacy-access-boundary.js';
 import {PUBLIC_SITE_PATHS} from '../src/app/public-site-metadata.mjs';
 
 assert.ok(!process.env.VERCEL&&!process.env.VERCEL_ENV&&!process.env.VERCEL_TARGET,'Local public sharing fixture only');
-const publicPaths=['/','/manual','/demo','/privacidad','/terminos','/eliminacion-datos'],legalPaths=['/privacidad','/terminos','/eliminacion-datos'];
+const publicPaths=['/','/manual','/demo','/privacidad','/terminos','/accesibilidad','/eliminacion-datos'],legalPaths=['/privacidad','/terminos','/eliminacion-datos'];
 assert.deepEqual(PUBLIC_SITE_PATHS,publicPaths);
 const root=realpathSync(process.cwd()),parent=path.join(root,'.vercel'),output=path.join(parent,'public-sharing-evidence');mkdirSync(output,{recursive:true});
 const fixture=mkdtempSync(path.join(parent,'public-sharing-ui-')),sources=new Set(),sha=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -18,7 +18,7 @@ function copy(file){if(sources.has(file))return;sources.add(file);const target=p
 function visit(file){if(sources.has(file))return;copy(file);const text=readFileSync(path.join(root,file),'utf8');for(const match of text.matchAll(/(?:from\s*|import\s*)['"]([^'"]+)['"]/g)){
  const name=match[1];if(!name.startsWith('.')&&!name.startsWith('@/'))continue;const relative=name.startsWith('@/')?'src/'+name.slice(2):path.posix.normalize(path.posix.join(path.posix.dirname(file),name));const found=[relative,relative+'.js',relative+'.mjs'].find(value=>existsSync(path.join(root,value)));assert.ok(found,'Missing source dependency: '+relative);if(/\.(?:js|mjs)$/.test(found))visit(found);else copy(found);
 }}
-for(const file of ['src/app/layout.js','src/app/page.js','src/app/manual/page.js','src/app/demo/page.js',...legalPaths.map(route=>'src/app'+route+'/page.js'),'src/app/robots.js','src/app/sitemap.js','src/app/(identity)/layout.js','src/proxy.js'])visit(file);
+for(const file of ['src/app/layout.js','src/app/page.js','src/app/manual/page.js','src/app/demo/page.js',...legalPaths.map(route=>'src/app'+route+'/page.js'),'src/app/accesibilidad/page.js','src/app/robots.js','src/app/sitemap.js','src/app/(identity)/layout.js','src/proxy.js'])visit(file);
 const fonts=JSON.parse(readFileSync(path.join(root,'src/app/fonts/sources.json'),'utf8'));copy('src/app/fonts/sources.json');for(const asset of fonts.assets)for(const file of [asset.path,asset.license.path])copy('src/app/fonts/'+file);
 for(const file of ['src/app/favicon.ico','src/app/icon.png','src/app/apple-icon.png','public/brand/obrasaas-social-v1.png'])copy(file);
 for(const file of LAUNCH_PUBLIC_ASSETS)copy('public'+file);
