@@ -18,3 +18,4 @@
 .reportSheet li small{grid-column:1/-1;color:#5a6c7e;font-size:12px;line-height:1.5}
 @media(max-width:560px){.reportSheet{padding:18px 16px}}
 
+.skipLink{position:fixed;top:8px;left:16px;z-index:80;padding:12px 18px;border-radius:10px;background:#f4b049;color:#121b2a;font-weight:700;text-decoration:none;transform:translateY(-200%)}.skipLink:focus{transform:translateY(0);outline:3px solid #fff;outline-offset:2px}.skipTarget{outline:none;scroll-margin-top:12px}

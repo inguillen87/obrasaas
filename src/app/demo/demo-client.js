@@ -20,7 +20,9 @@ export default function DemoClient(){
  function addExample(){setItems(current=>current.some(item=>item.id===selected)?current:[...current,{id:selected,type:scenario.type,title:scenario.title,status:'PENDING'}]);}
  function reviewExample(id){setItems(current=>current.map(item=>item.id===id?{...item,status:'REVIEWED_EXAMPLE'}:item));}
  return <div ref={shell} className={styles.shell} data-demo-only="true">
+  <a className={styles.skipLink} href="#demo-contenido">Ir al contenido</a>
   <header className={styles.header}><Link href="/" aria-label="ObraSaaS, inicio"><ObraSaasLogo markSize={38} variant="inverse"/></Link><span className={styles.demoBadge}>DEMO</span><Link href="/sign-in" className={styles.account}>Ingresar a mi cuenta <span aria-hidden="true">↗</span></Link></header>
+  <div id="demo-contenido" tabIndex={-1} className={styles.skipTarget}/>
   {screen==='explore'?<DemoExplorer onTour={()=>{focusTarget.current='#demo-tour-title';setSelected('identity');setView('worker');setScreen('tour');}}/>:<>
   <main className={styles.main}>
    <button type="button" className={styles.backToWorkspace} onClick={()=>{focusTarget.current='[data-demo-explorer] h1';setScreen('explore');}}>← Explorar la empresa de ejemplo</button>
