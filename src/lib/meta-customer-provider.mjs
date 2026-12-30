@@ -25,6 +25,11 @@ const planSourceTypes=['application/pdf','application/vnd.openxmlformats-officed
 const customerPhoneFields='id,display_phone_number,verified_name,code_verification_status,status,is_on_biz_app,platform_type';
 const customerPhonePageLimit=10,customerPhoneLimit=1000;
 const phoneCursor=value=>typeof value==='string'&&/^[A-Za-z0-9+/_=-]{1,2048}$/.test(value);
+// Meta lets the ownership code of a registered number expire. A number that is
+// still CONNECTED on Cloud API inside the audited WABA completed that
+// verification in order to register, so a renewal by the same audited owner
+// does not require a new SMS code. Any other status keeps the refusal.
+const ownRegisteredCodeExpired=(phone,inspectionPhase)=>inspectionPhase===META_CUSTOMER_INSPECTION_PHASE.OPERATIONAL&&phone.code_verification_status==='EXPIRED'&&phone.status==='CONNECTED'&&phone.platform_type==='CLOUD_API'&&phone.is_on_biz_app===false;
 function reportOwnPhoneRejection(stage){try{console.warn(JSON.stringify({event:'META_OWN_COMPANY_PHONE_REJECTED',version:1,stage}));}catch{}}
 function ownExpiryVerified(epoch,policy,now){
  if(epoch===0)return typeof policy.localGrantUntil==='string'&&Date.parse(policy.expiresAt)>now;
@@ -502,7 +507,7 @@ export function createMetaCustomerProvider({environment=process.env,fetchImpl=fe
     verifiedBusinessName:typeof phone.verified_name==='string'?phone.verified_name.slice(0,160):null};
    if(readiness===metaCustomerReadiness)assertMetaCustomerPhoneMode(verified,numberMode);
    if(readiness===metaCustomerReadiness&&!ownCapability&&!pilotCapability)transferInventoryProofs.set(verified,Object.freeze({complete:!phones.paging?.next,phoneIds:Object.freeze(phones.data.map(item=>String(item.id)))}));
-    if(ownPolicy){if(sequence!==inspectionSequence){rejectOwnPhone('INSPECTION_SUPERSEDED',sequence);}if(normalizeCompanyPhone(verified.displayPhoneNumber,true)!==ownPolicy.expectedPhoneE164){rejectOwnPhone('DISPLAY_PHONE_MATCH',sequence);}inspectedAssets=Object.freeze({capability:ownCapability,wabaId,phoneNumberId,inspectionPhase,registered:verified.registered,platformType:verified.platformType,phoneCodeVerified:phone.code_verification_status==='VERIFIED',tokenDigest:customerTokenDigest(token),systemUserId:String(data.user_id),tokenExpiresAt:ownTokenExpiry(data),dataAccessExpiresAt:ownDataAccessExpiry(data),checkedAt:new Date(now()).toISOString()});ownInspections.set(verified,inspectedAssets);}
+    if(ownPolicy){if(sequence!==inspectionSequence){rejectOwnPhone('INSPECTION_SUPERSEDED',sequence);}if(normalizeCompanyPhone(verified.displayPhoneNumber,true)!==ownPolicy.expectedPhoneE164){rejectOwnPhone('DISPLAY_PHONE_MATCH',sequence);}inspectedAssets=Object.freeze({capability:ownCapability,wabaId,phoneNumberId,inspectionPhase,registered:verified.registered,platformType:verified.platformType,phoneCodeVerified:phone.code_verification_status==='VERIFIED'||ownRegisteredCodeExpired(phone,inspectionPhase),tokenDigest:customerTokenDigest(token),systemUserId:String(data.user_id),tokenExpiresAt:ownTokenExpiry(data),dataAccessExpiresAt:ownDataAccessExpiry(data),checkedAt:new Date(now()).toISOString()});ownInspections.set(verified,inspectedAssets);}
    if(!pilotCapability&&ownCompanyCapabilityKind(ownCapability)!=='RUNTIME'&&readiness===metaCustomerReadiness)registrationProofs.set(verified,{tokenDigest:customerTokenDigest(token),wabaId,phoneNumberId:verified.phoneNumberId,numberMode,inspectionPhase,expiresAt:now()+60000});
    if(pilotCapability){if(sequence!==inspectionSequence)throw new WorkspaceError('META_DEVELOPMENT_PILOT_OWNER_UNVERIFIED',403);inspectedAssets=Object.freeze({capability:pilotCapability,policyDigest:policy().policyDigest,wabaId,phoneNumberId:verified.phoneNumberId,inspectionPhase,registered:verified.registered,platformType:verified.platformType});pilotInspections.set(verified,inspectedAssets);}return verified;
   },
