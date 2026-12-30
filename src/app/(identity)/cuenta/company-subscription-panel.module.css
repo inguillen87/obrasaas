@@ -2,7 +2,7 @@
 .panel *{box-sizing:border-box}
 .heading{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}
 .heading>div{min-width:0;flex:1 1 280px}
-.eyebrow{margin:0 0 8px!important;color:#84a0ac!important;font-size:.68rem!important;line-height:1.4!important;font-weight:750;letter-spacing:.12em}
+.eyebrow{margin:0 0 8px!important;color:#84a0ac!important;font-size:.75rem!important;line-height:1.4!important;font-weight:750;letter-spacing:.12em}
 .heading h3{display:flex;align-items:center;gap:9px;margin:0;font-size:1.2rem;line-height:1.4;letter-spacing:-.02em}
 .heading h3 svg{color:#83a6b5;flex-shrink:0}
 .heading p{margin:7px 0 0;color:#8ea1ac;font-size:.9rem;line-height:1.6}
