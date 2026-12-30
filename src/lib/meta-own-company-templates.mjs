@@ -64,6 +64,19 @@ function publicReceipt(row,member,scope,projectId){
  if(!row)return {...identity(member),scope,projectId,state:'NOT_OBSERVED',saved:false,definitive:false};
  const m=row.metadata;return {...identity(member),scope,projectId,operationId:m.operationId,action:m.action,connectionId:m.connectionId,blueprintKey:m.blueprintKey,ownerRevision:m.ownerRevision,grantDigest:m.grantDigest,state:m.state,saved:m.state==='RECORDED',definitive:['RECORDED','REJECTED'].includes(m.state),receiptId:row.id,submissionState:m.submissionState||null,providerConfirmed:m.providerConfirmed===true,providerStatus:m.providerStatus||null,sendingAccepted:false,code:m.code||null};
 }
+// A renewal is direct when the same number was suspended once after its grant
+// expired and then reconnected without replacement. A reconnection repeated
+// before the single new activation (an activation the provider refused) keeps
+// the same assets and consecutive revisions, so it is still the same renewal.
+export function ownCompanyDirectRenewalProven(grant,active,history){
+ const from=grant?.origin?.channelRevision,to=active?.origin?.channelRevision;
+ if(!Number.isSafeInteger(from)||from<1||from>=to||!Array.isArray(history)||history.length>8)return false;
+ const suspends=history.filter(item=>item.action==='SUSPEND'),connects=history.filter(item=>item.action==='CONNECT_OWN_NUMBER'&&item.channel.revision>from);
+ const activations=history.filter(item=>item.action==='ACTIVATE_OWN_NUMBER');
+ if(activations.length!==2||activations[0].runtimeGrant?.grantDigest!==grant.grantDigest||activations[1].runtimeGrant?.grantDigest!==active.grantDigest||suspends.length!==1||connects.length<1||connects.length>4)return false;
+ const suspension=suspends[0],revokedAt=Date.parse(suspension.runtimeRevocation?.revokedAt),first=suspension.channel.revision+1;
+ return connects.every((item,index)=>item.replacement===false&&item.channel.revision===first+index)&&connects.at(-1).channel.revision===to&&suspension.channel.revision>from&&revokedAt>=Date.parse(grant.validUntil)&&revokedAt<=Date.parse(active.issuedAt);
+}
 export function createOwnCompanyTemplates({workspace,provider,environment=process.env,now=()=>Date.now(),afterReservation=async()=>{}}){
  const within=(session,context,writable,run)=>workspace.integrationProject(session,context,writable,run);
  async function authority(client,member,session,project,lock=false){
@@ -95,13 +108,8 @@ export function createOwnCompanyTemplates({workspace,provider,environment=proces
       AND action IN ('company.channel.recorded','company.own.number.recorded')
       AND metadata->>'state'='RECORDED' AND metadata->>'action' IN ('SUSPEND','CONNECT_OWN_NUMBER','ACTIVATE_OWN_NUMBER')
       AND (metadata->'channel'->>'revision')::bigint BETWEEN $3 AND $4
-    ORDER BY (metadata->'channel'->>'revision')::bigint LIMIT 6 FOR SHARE`,[member.organizationId,a.connection.id,from,to])).rows.map(row=>row.metadata);
-  if(history.length>5)return false;
-  const suspends=history.filter(item=>item.action==='SUSPEND'),connects=history.filter(item=>item.action==='CONNECT_OWN_NUMBER'&&item.channel.revision>from);
-  const activations=history.filter(item=>item.action==='ACTIVATE_OWN_NUMBER');
-  if(activations.length!==2||activations[0].runtimeGrant?.grantDigest!==grant.grantDigest||activations[1].runtimeGrant?.grantDigest!==active.grantDigest||suspends.length!==1||connects.length!==1)return false;
-  const suspension=suspends[0],renewal=connects[0],revokedAt=Date.parse(suspension.runtimeRevocation?.revokedAt);
-  return renewal.replacement===false&&renewal.channel.revision===to&&suspension.channel.revision===to-1&&suspension.channel.revision>from&&revokedAt>=Date.parse(grant.validUntil)&&revokedAt<=Date.parse(active.issuedAt);
+    ORDER BY (metadata->'channel'->>'revision')::bigint LIMIT 9 FOR SHARE`,[member.organizationId,a.connection.id,from,to])).rows.map(row=>row.metadata);
+  return ownCompanyDirectRenewalProven(grant,active,history);
  }
  function definitionFor(c,input){return buildCustomerTemplate(c,input.payload.review?.blueprintKey||input.payload.blueprintKey);}
  async function saveDraft(client,a,draft){
