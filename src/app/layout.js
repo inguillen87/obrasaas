@@ -64,10 +64,14 @@ export const viewport = {
   themeColor: "#08110F",
 };
 
+const ACCESSIBILITY_BOOT = `try{var p=JSON.parse(localStorage.getItem('obrasaas:accesibilidad')||'{}'),h=document.documentElement;if(p.texto==='grande'||p.texto==='muy-grande')h.setAttribute('data-texto',p.texto);if(p.movimiento===true)h.setAttribute('data-menos-movimiento','');if(p.enlaces===true)h.setAttribute('data-enlaces-subrayados','');}catch(e){}`;
+
 export default function RootLayout({ children }) {
   return (
-    <html lang="es" className={`${inter.variable} ${manrope.variable} ${outfit.variable}`}>
+    <html lang="es" className={`${inter.variable} ${manrope.variable} ${outfit.variable}`} suppressHydrationWarning>
       <head>
+        {/* Preferencias de accesibilidad guardadas en este navegador: se aplican antes de pintar. */}
+        <script dangerouslySetInnerHTML={{ __html: ACCESSIBILITY_BOOT }} />
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
         <link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css" />
         <meta name="apple-mobile-web-app-capable" content="yes" />

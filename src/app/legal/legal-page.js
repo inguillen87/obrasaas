@@ -9,6 +9,7 @@ const documents = [
   ['/privacidad', 'Privacidad'],
   ['/terminos', 'Términos de uso'],
   ['/eliminacion-datos', 'Eliminación de datos'],
+  ['/accesibilidad', 'Accesibilidad'],
 ];
 
 export function LegalSection({ id, title, children }) {
@@ -34,7 +35,7 @@ export function LegalEmail({ subject, children }) {
   return <a href={href}>{children || LEGAL_CONTACT_EMAIL}</a>;
 }
 
-export function LegalPage({ pathname, title, description, contents, children }) {
+export function LegalPage({ pathname, title, description, contents, children, updated = { iso: '2026-10-10', label: LEGAL_UPDATED_DATE }, contactNote = 'Consultas y solicitudes sobre tus datos:' }) {
   return (
     <div className={styles.page} data-public-legal-page={pathname}>
       <a className={styles.skip} href="#contenido-legal">Ir al contenido</a>
@@ -54,7 +55,7 @@ export function LegalPage({ pathname, title, description, contents, children }) 
           <p className={styles.eyebrow}>INFORMACIÓN DEL SERVICIO</p>
           <h1 id="legal-title">{title}</h1>
           <p className={styles.lead}>{description}</p>
-          <p className={styles.updated}>Última actualización: <time dateTime="2026-10-10">{LEGAL_UPDATED_DATE}</time></p>
+          <p className={styles.updated}>Última actualización: <time dateTime={updated.iso}>{updated.label}</time></p>
           <nav className={styles.documents} aria-label="Información legal">
             {documents.map(([href, label]) => (
               <Link key={href} href={href} aria-current={href === pathname ? 'page' : undefined}>{label}</Link>
@@ -67,7 +68,7 @@ export function LegalPage({ pathname, title, description, contents, children }) 
               <h2>En esta página</h2>
               {contents.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
             </nav>
-            <p>Consultas y solicitudes sobre tus datos: <LegalEmail /></p>
+            <p>{contactNote} <LegalEmail /></p>
           </aside>
           <div className={styles.sections}>{children}</div>
         </div>

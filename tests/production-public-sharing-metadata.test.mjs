@@ -8,7 +8,7 @@ import sitemap from '../src/app/sitemap.js';
 import robots from '../src/app/robots.js';
 
 const asset = '/brand/obrasaas-social-v1.png';
-const publicPaths = ['/', '/manual', '/demo', '/privacidad', '/terminos', '/eliminacion-datos'];
+const publicPaths = ['/', '/manual', '/demo', '/privacidad', '/terminos', '/accesibilidad', '/eliminacion-datos'];
 const legalPaths = ['/privacidad', '/terminos', '/eliminacion-datos'];
 test('public social image decodes with horizontal card dimensions and no personal EXIF', async () => {
   const bytes = readFileSync(new URL('../public' + asset, import.meta.url));
@@ -40,7 +40,7 @@ test('public legal pages allow only exact read routes and keep descendants, look
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'TRACE', 'get']) assert.equal(legacyBoundaryKind(path, method), 'private-api');
   }
 });
-test('only the six reviewed public pages enter sitemap and exact robots permissions', () => {
+test('only the seven reviewed public pages enter sitemap and exact robots permissions', () => {
   assert.deepEqual(PUBLIC_SITE_PATHS, publicPaths);
   assert.equal(Object.isFrozen(PUBLIC_SITE_PATHS), true);
   assert.deepEqual(sitemap(), publicPaths.map(path => ({url: PUBLIC_SITE_ORIGIN + path})));
