@@ -178,11 +178,11 @@ export function validateConsumptionFeedbackCi({expectedHead,head,sourceTree,trac
 
 function main(){
  const args=process.argv.slice(2);requireProof(args.length===2&&args[0]==='--expected-head'&&revision(args[1]),'Usage: --expected-head <full Git SHA>');
- const root=process.cwd(),expectedHead=args[1],git=(...values)=>execFileSync('git',values,{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024,windowsHide:true}).trim();
+ const root=process.cwd(),expectedHead=args[1],git=(...values)=>execFileSync('git',values,{cwd:root,encoding:'utf8',maxBuffer:64*1024*1024,windowsHide:true}).trim();
  const head=git('rev-parse','HEAD'),sourceTree=git('rev-parse','HEAD^{tree}'),trackedClean=git('status','--porcelain','--untracked-files=no')==='';
  requireProof(head===expectedHead&&trackedClean,'CLI requires the exact clean expected checkout');
  const committed=new Set(git('ls-tree','-r','--name-only',expectedHead).split('\n')),gitSources=Object.create(null);
- const readSource=file=>{if(!committed.has(file))return null;if(!own(gitSources,file))gitSources[file]=execFileSync('git',['show',expectedHead+':'+file],{cwd:root,maxBuffer:16*1024*1024,windowsHide:true});return gitSources[file];};
+ const readSource=file=>{if(!committed.has(file))return null;if(!own(gitSources,file))gitSources[file]=execFileSync('git',['show',expectedHead+':'+file],{cwd:root,maxBuffer:64*1024*1024,windowsHide:true});return gitSources[file];};
  const validatorPath='scripts/verify-consumption-feedback-ci.mjs',validatorBytes=readFileSync(fileURLToPath(import.meta.url));
  requireProof(readSource(validatorPath)!==null&&sha(validatorBytes)===sha(readSource(validatorPath)),'CI validator itself must match the committed expected source');
  consumptionFeedbackSourceClosure(readSource);consumptionFeedbackSourceClosure(readSource,{ui:true});for(const file of [uiHarness,cleanupHelper,PLAN_MEASUREMENT_CONSUMER_CI_HELPER])requireProof(readSource(file)!==null,'Missing committed producer: '+file);

@@ -161,11 +161,11 @@ export function validateKycReplyFeedbackCi({expectedHead,head,sourceTree,tracked
 }
 function main(){
  const args=process.argv.slice(2);requireProof(args.length===2&&args[0]==='--expected-head'&&revision(args[1]),'Usage: --expected-head <full Git SHA>');
- const root=process.cwd(),expectedHead=args[1],git=(...values)=>execFileSync('git',values,{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024,windowsHide:true}).trim();
+ const root=process.cwd(),expectedHead=args[1],git=(...values)=>execFileSync('git',values,{cwd:root,encoding:'utf8',maxBuffer:64*1024*1024,windowsHide:true}).trim();
  if(process.env.GITHUB_SHA)requireProof(process.env.GITHUB_SHA===expectedHead,'Expected HEAD must match the CI event');
  if(process.env.CI==='true')requireProof(process.env.GITHUB_SHA===expectedHead,'CI needs its exact event SHA');
  const head=git('rev-parse','HEAD'),sourceTree=git('rev-parse','HEAD^{tree}'),trackedClean=git('status','--porcelain','--untracked-files=no')==='';requireProof(head===expectedHead&&trackedClean,'CLI needs the exact clean expected checkout');
- const committed=new Set(git('ls-tree','-r','--name-only',expectedHead).split('\n')),gitSources=Object.create(null),readSource=file=>{if(!committed.has(file))return null;if(!own(gitSources,file))gitSources[file]=execFileSync('git',['show',expectedHead+':'+file],{cwd:root,maxBuffer:16*1024*1024,windowsHide:true});return gitSources[file];};
+ const committed=new Set(git('ls-tree','-r','--name-only',expectedHead).split('\n')),gitSources=Object.create(null),readSource=file=>{if(!committed.has(file))return null;if(!own(gitSources,file))gitSources[file]=execFileSync('git',['show',expectedHead+':'+file],{cwd:root,maxBuffer:64*1024*1024,windowsHide:true});return gitSources[file];};
  const validatorPath='scripts/verify-kyc-reply-feedback-ci.mjs',validatorBytes=readFileSync(fileURLToPath(import.meta.url)),pg=kycReplyFeedbackSourceClosure(readSource),ui=kycReplyFeedbackSourceClosure(readSource,{ui:true});
  for(const file of new Set([validatorPath,PLAN_MEASUREMENT_CONSUMER_CI_HELPER,...pg.files,...ui.files,uiHarness,cleanupHelper,...dependencies]))requireProof(readSource(file)!==null&&sha(readFileSync(path.join(root,file)))===sha(readSource(file)),'Current source must equal committed expected Git bytes: '+file);
  const pgPath='.vercel/private/company-kyc-rejection-feedback-postgres.json',uiPath='.vercel/private/kyc-reply-feedback-evidence/browser.json',pgBytes=readFileSync(path.join(root,pgPath)),uiBytes=readFileSync(path.join(root,uiPath));

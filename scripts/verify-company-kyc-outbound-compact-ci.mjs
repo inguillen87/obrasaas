@@ -255,11 +255,11 @@ export function validateCompanyKycOutboundCompactCi({expectedHead,head,sourceTre
 }
 function main(){
  const args=process.argv.slice(2);requireProof(args.length===2&&args[0]==='--expected-head'&&revision(args[1]),'Usage: --expected-head <full Git SHA>');
- const root=process.cwd(),expectedHead=args[1],git=(...values)=>execFileSync('git',values,{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024,windowsHide:true}).trim();
+ const root=process.cwd(),expectedHead=args[1],git=(...values)=>execFileSync('git',values,{cwd:root,encoding:'utf8',maxBuffer:64*1024*1024,windowsHide:true}).trim();
  if(process.env.GITHUB_SHA||process.env.CI==='true')requireProof(process.env.GITHUB_SHA===expectedHead,'Expected source must equal the CI event');
  const head=git('rev-parse','HEAD'),sourceTree=git('rev-parse','HEAD^{tree}'),trackedClean=git('status','--porcelain','--untracked-files=no')==='';requireProof(head===expectedHead&&trackedClean,'Exact clean expected checkout required');
  const committed=new Set(git('ls-tree','-r','--name-only',expectedHead).split('\n')),gitSources=Object.create(null);
- const readSource=file=>{if(!committed.has(file))return null;if(!Object.hasOwn(gitSources,file))gitSources[file]=execFileSync('git',['show',expectedHead+':'+file],{cwd:root,maxBuffer:16*1024*1024,windowsHide:true});return gitSources[file];};
+ const readSource=file=>{if(!committed.has(file))return null;if(!Object.hasOwn(gitSources,file))gitSources[file]=execFileSync('git',['show',expectedHead+':'+file],{cwd:root,maxBuffer:64*1024*1024,windowsHide:true});return gitSources[file];};
  const closure=companyKycOutboundCompactCiSourceClosure(readSource);
  const contract=JSON.parse(sourceBytes(readSource,KYC_EXPIRED_CURRENT_CONTRACT_PATH)),currentGuardSources=[...(contract.planMeasurementCurrentLineage?.currentValidationSources||[]).map(ref=>ref.path),...(contract.planMeasurementCurrentLineage?.currentProofChanges||[]).map(delta=>contract.extension.proofs.find(spec=>spec.id===delta.id)?.producer),...(contract.fieldOutboundCurrentRevision?.validationSources||[]).map(ref=>ref.path),...(contract.ooxmlAccountingCurrentRevision?.validationSources||[]).map(ref=>ref.path),...(contract.participantPreanalysisCurrentRevision?.validationSources||[]).map(ref=>ref.path),...(contract.integratedIdentityCurrentRevision?.validationSources||[]).map(ref=>ref.path),...preanalysisProducerSources(contract),...participantPreanalysisConsumerValidationFiles(contract)];
  for(const file of [...lineageAuditSources,...currentGuardSources,...closure.files])requireProof(readSource(file)!==null&&sha(readFileSync(path.join(root,file)))===sha(readSource(file)),'Checkout differs from committed expected Git bytes: '+file);

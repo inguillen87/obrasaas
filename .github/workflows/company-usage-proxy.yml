@@ -69,7 +69,7 @@ jobs:
           const sourceManifest=[...files].sort().map(file=>{const committed=execFileSync('git',['show','HEAD:'+file]);assert.deepEqual(readFileSync(file),committed);return {path:file,sha256:hash(committed)};});
           // Authenticate the current Budget companion before its one explicit projection.
           // sourceManifest stays the complete raw current AST closure, including Budget.
-          const committedCache=new Map(),readCommitted=file=>{assert.ok(typeof file==='string'&&path.posix.normalize(file)===file&&!path.posix.isAbsolute(file)&&!/[\\:\x00-\x1f]/.test(file)&&!file.split('/').includes('..'));if(!committedCache.has(file))committedCache.set(file,execFileSync('git',['show','HEAD:'+file],{maxBuffer:16*1024*1024}));return committedCache.get(file);};
+          const committedCache=new Map(),readCommitted=file=>{assert.ok(typeof file==='string'&&path.posix.normalize(file)===file&&!path.posix.isAbsolute(file)&&!/[\\:\x00-\x1f]/.test(file)&&!file.split('/').includes('..'));if(!committedCache.has(file))committedCache.set(file,execFileSync('git',['show','HEAD:'+file],{maxBuffer:64*1024*1024}));return committedCache.get(file);};
           const currentContract=JSON.parse(readCommitted('.github/workspace-acceptance-contract.json'));
           function projectCompanyUsageSources(manifest,contract,readSource){
             const authenticated=verifyPlanBudgetCurrentSources(contract,readSource),budgetPath='src/lib/plan-budget-source.mjs',paths=manifest.map(ref=>ref.path);
@@ -136,7 +136,7 @@ jobs:
           const sourceManifest=[...files].sort().map(file=>{const committed=execFileSync('git',['show','HEAD:'+file]);assert.deepEqual(readFileSync(file),committed);return {path:file,sha256:hash(committed)};});
           // Authenticate the current Budget companion before its one explicit projection.
           // sourceManifest stays the complete raw current AST closure, including Budget.
-          const committedCache=new Map(),readCommitted=file=>{assert.ok(typeof file==='string'&&path.posix.normalize(file)===file&&!path.posix.isAbsolute(file)&&!/[\\:\x00-\x1f]/.test(file)&&!file.split('/').includes('..'));if(!committedCache.has(file))committedCache.set(file,execFileSync('git',['show','HEAD:'+file],{maxBuffer:16*1024*1024}));return committedCache.get(file);};
+          const committedCache=new Map(),readCommitted=file=>{assert.ok(typeof file==='string'&&path.posix.normalize(file)===file&&!path.posix.isAbsolute(file)&&!/[\\:\x00-\x1f]/.test(file)&&!file.split('/').includes('..'));if(!committedCache.has(file))committedCache.set(file,execFileSync('git',['show','HEAD:'+file],{maxBuffer:64*1024*1024}));return committedCache.get(file);};
           const currentContract=JSON.parse(readCommitted('.github/workspace-acceptance-contract.json'));
           function projectCompanyUsageSources(manifest,contract,readSource){
             const authenticated=verifyPlanBudgetCurrentSources(contract,readSource),budgetPath='src/lib/plan-budget-source.mjs',paths=manifest.map(ref=>ref.path);
