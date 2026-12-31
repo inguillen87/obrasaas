@@ -65,7 +65,7 @@ export default async function DailyReportPage({searchParams}){
    <p>De lunes a sábado, a la hora que elijas, quienes dirigen la obra reciben un WhatsApp si a esa hora hay personas habilitadas para fichar que todavía no registraron su ingreso. El mensaje no nombra a nadie: lleva a la cuenta para ver quiénes son. Lo recibe sólo quien tiene su número vinculado y autorizó avisos en Mi WhatsApp.</p>
    <p className={styles.dailyState}>Estado: <strong>{notice.enabled?`Activado, a las ${Number(notice.time.slice(0,2))}:${notice.time.slice(3)}`:'Desactivado'}</strong></p>
    {!notice.channelReady&&<p className={styles.dailyNote}>El WhatsApp de la empresa no está activo para esta obra; mientras tanto no sale ningún aviso.</p>}
-   {notice.channelReady&&!notice.templateApproved&&<p className={styles.dailyNote}>El texto del aviso todavía no está aprobado por WhatsApp. Podés dejarlo activado: empieza a salir cuando lo aprueben.</p>}
+   {notice.channelReady&&!notice.templateApproved&&<p className={styles.dailyNote}>El texto del aviso todavía no figura aprobado por WhatsApp. Podés dejarlo activado: empieza a salir cuando lo aprueben y un administrador lo compruebe en Plantillas.</p>}
    {outcome==='ok'&&<p className={styles.dailyDone} role="status">Cambio guardado.</p>}
    {outcome==='cambio'&&<p className={styles.warning} role="alert">Otra persona cambió este aviso recién. Revisá el estado y probá otra vez.</p>}
    {outcome==='permiso'&&<p className={styles.warning} role="alert">Sólo un administrador de la empresa puede cambiar este aviso.</p>}

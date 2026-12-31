@@ -157,3 +157,10 @@ test('the switch lives on the daily report, verifies the session again and never
  assert.match(css,/@media print\{\.daily\{display:none\}\}/);
  const module=read('src/app/api/_ai/attendance-notice.mjs');assert.ok(!/console\.log/.test(module));assert.match(module,/member\.role!=='ADMIN'/);
 });
+
+test('the reminders panel points to the daily notice switch and the copy states who must confirm the approval',async()=>{
+ const {readFileSync}=await import('node:fs'),read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const panel=read('src/app/(identity)/cuenta/template-send-panel.js'),page=read('src/app/(identity)/cuenta/parte/page.js');
+ assert.match(panel,/data-daily-notice-link>[^<]+<a href=\{'\/cuenta\/parte\?'\+new URLSearchParams\(\{obra:projectId,acceso:scope\}\)\+'#aviso-diario'\}/);
+ assert.match(page,/empieza a salir cuando lo aprueben y un administrador lo compruebe en Plantillas\./);
+});
