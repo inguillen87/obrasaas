@@ -127,6 +127,14 @@ plantillas de utilidad que usa el sistema (invitación del participante, onboard
 recordatorio de asistencia, pedido de evidencia, aviso de revisión de avance). Las
 invitaciones por WhatsApp sólo salen con la plantilla en estado APPROVED.
 
+Los dos recordatorios (jornada abierta y avance pendiente de revisión) se envían desde
+**Recordatorios** por el número de la empresa. Cada envío exige: plantilla APPROVED
+comprobada en Meta bajo la autorización vigente, canal de empresa en modo COMPANY, la
+obra asignada al canal, y un participante aprobado, con su número vinculado y con la
+autorización de avisos otorgada desde **Mi WhatsApp**. El adaptador sólo puede enviar esa
+plantilla, a ese destinatario y para esa reserva, una vez; vuelve a leer la aprobación en
+Meta antes de cada envío. Las demás plantillas no tienen envío manual.
+
 ## 7. Equipo, identidad y "HOLA"
 
 1. **Jefa de obra**: invitarla por email desde **Equipo e identidad** (invitación de Clerk,
