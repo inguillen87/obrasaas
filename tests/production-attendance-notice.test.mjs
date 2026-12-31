@@ -30,7 +30,7 @@ async function fixture({time=inWindow,draft={}}={}){
   if(sql.includes('FROM pg_constraint')||sql.includes('FROM pg_index')||sql.includes('FROM pg_trigger'))return rows([]);
   if(sql.includes('FROM public."WhatsAppCompanyChannel" cc JOIN public."WhatsAppChannelProjectAssignment" a'))return rows([{connectionId:f.connection.id,anchorProjectId:projectId,mode:state.mode,revision:3,assignmentRevision:1}]);
   if(sql.includes('FROM public."WhatsAppConnection" WHERE id=$1 AND "projectId"=$2'))return rows([structuredClone(f.connection)]);
-  if(sql.startsWith('SELECT DISTINCT ON (a."entityId")')){assert.deepEqual(args,[ATTENDANCE_NOTICE_ACTION,26]);const latest=settings()[0];return rows(latest?[{projectId,organizationId,metadata:structuredClone(latest.metadata)}]:[]);}
+  if(sql.startsWith('SELECT DISTINCT ON (a."entityId")')){assert.deepEqual(args,[ATTENDANCE_NOTICE_ACTION,501]);const latest=settings()[0];return rows(latest?[{projectId,organizationId,metadata:structuredClone(latest.metadata)}]:[]);}
   if(sql.startsWith('SELECT metadata FROM public."AuditLog"')&&sql.includes("\"entityType\"='Project'")){assert.deepEqual(args,[organizationId,ATTENDANCE_NOTICE_ACTION,projectId]);return rows(settings().slice(0,1).map(a=>({metadata:structuredClone(a.metadata)})));}
   if(sql.startsWith('SELECT id FROM public."Worker"')){assert.match(sql,/permissions'->>'attendance'='true'/);return rows(state.people.map(id=>({id})));}
   if(sql.startsWith('SELECT DISTINCT "workerId" FROM public."AttendanceEntry"')){const day=new Date(clock.time-3*3600000).toISOString().slice(0,10),from=Date.parse(day+'T03:00:00.000Z');assert.deepEqual(args,[projectId,new Date(from).toISOString(),new Date(from+86400000).toISOString()]);return rows(state.clocked.map(workerId=>({workerId})));}
@@ -64,19 +64,20 @@ async function fixture({time=inWindow,draft={}}={}){
  return {f,service,state,events,audits,member,project,definition,id,clock,projectId,organizationId};
 }
 
-test('the notice window is Monday to Saturday, 9:30 to 10:30 in Argentina',()=>{
+test('the notice window is Monday to Saturday, the hour after the time each work chose (Argentina)',()=>{
+ for(const [instant,start,expected] of [['2026-10-07T10:00:00.000Z','07:00',true],['2026-10-07T09:59:59.000Z','07:00',false],['2026-10-07T10:59:59.000Z','07:00',true],['2026-10-07T11:00:00.000Z','07:00',false],['2026-10-07T13:30:00.000Z','10:30',true],['2026-10-07T14:29:59.000Z','10:30',true],['2026-10-07T14:30:00.000Z','10:30',false],['2026-10-07T12:40:00.000Z','06:00',false],['2026-10-07T12:40:00.000Z','9:30',false],['2026-10-11T10:10:00.000Z','07:00',false]])assert.equal(attendanceNoticeWindow(Date.parse(instant),start),expected,instant+' '+start);
  for(const [instant,expected] of [['2026-10-07T12:29:59.000Z',false],['2026-10-07T12:30:00.000Z',true],['2026-10-07T13:29:59.000Z',true],['2026-10-07T13:30:00.000Z',false],['2026-10-10T12:45:00.000Z',true],['2026-10-11T12:45:00.000Z',false],['2026-10-12T02:45:00.000Z',false]])assert.equal(attendanceNoticeWindow(Date.parse(instant)),expected,instant);
 });
 
 test('it stays off until an administrator turns it on, and each change is recorded once',async()=>{
  const x=await fixture();
  assert.deepEqual(await x.service.sweep(),{durable:true,checked:0,results:[],notices:{SENT:0,REJECTED:0,SEND_UNKNOWN:0,SKIPPED:0}});assert.equal(x.state.posts.length,0);
- assert.deepEqual(await x.service.read(session,{projectId:x.projectId,scope}),{scope,projectId:x.projectId,enabled:false,revision:0,canManage:true,channelReady:true,templateApproved:true});
- const on=await x.service.set(session,{projectId:x.projectId,scope,enabled:true,revision:0});assert.deepEqual(on,{scope,projectId:x.projectId,enabled:true,revision:1,changed:true});
+ assert.deepEqual(await x.service.read(session,{projectId:x.projectId,scope}),{scope,projectId:x.projectId,enabled:false,revision:0,time:'09:30',times:['07:00','07:30','08:00','08:30','09:00','09:30','10:00','10:30'],canManage:true,channelReady:true,templateApproved:true});
+ const on=await x.service.set(session,{projectId:x.projectId,scope,enabled:true,revision:0});assert.deepEqual(on,{scope,projectId:x.projectId,enabled:true,time:'09:30',revision:1,changed:true});
  assert.equal((await x.service.set(session,{projectId:x.projectId,scope,enabled:true,revision:1})).changed,false);
  await assert.rejects(x.service.set(session,{projectId:x.projectId,scope,enabled:false,revision:0}),{code:'ATTENDANCE_NOTICE_REVISION_CHANGED'});
  x.member.role='DIRECTOR';await assert.rejects(x.service.set(session,{projectId:x.projectId,scope,enabled:false,revision:1}),{code:'ATTENDANCE_NOTICE_ADMIN_REQUIRED'});assert.equal((await x.service.read(session,{projectId:x.projectId,scope})).canManage,false);
- for(const bad of [{enabled:'true',revision:1},{enabled:true,revision:-1},{enabled:true,revision:1.5}])await assert.rejects(x.service.set(session,{projectId:x.projectId,scope,...bad}),{code:'ATTENDANCE_NOTICE_INPUT_INVALID'});
+ for(const bad of [{enabled:'true',revision:1},{enabled:true,revision:-1},{enabled:true,revision:1.5},{enabled:true,revision:1,time:'06:30'},{enabled:true,revision:1,time:'9:30'},{enabled:true,revision:1,time:'09:15'}])await assert.rejects(x.service.set(session,{projectId:x.projectId,scope,...bad}),{code:'ATTENDANCE_NOTICE_INPUT_INVALID'});
  assert.equal(x.audits.filter(a=>a.action===ATTENDANCE_NOTICE_ACTION).length,1);
 });
 
@@ -88,6 +89,21 @@ test('once on, a supervisor who consented gets one notice per day while someone 
  assert.equal(x.audits.filter(a=>a.action==='integration.whatsapp.attendance_notice.reserved').length,1);
  const second=await x.service.sweep();assert.equal(second.checked,0);assert.equal(x.state.posts.length,1);
  x.clock.time+=24*3600000;const nextDay=await x.service.sweep();assert.equal(nextDay.checked,1);
+});
+
+test('each work is notified at the time it chose, and changing only the time is recorded as a change',async()=>{
+ // 07:40 de Argentina: sólo la obra que eligió las 7:30 entra en su ventana.
+ const early=Date.parse('2026-10-07T10:40:00.000Z');
+ let x=await fixture({time:early});await x.service.set(session,{projectId:x.projectId,scope,enabled:true,revision:0});
+ assert.equal((await x.service.sweep()).checked,0);assert.equal(x.state.posts.length,0);
+ const moved=await x.service.set(session,{projectId:x.projectId,scope,enabled:true,revision:1,time:'07:30'});assert.deepEqual(moved,{scope,projectId:x.projectId,enabled:true,time:'07:30',revision:2,changed:true});
+ assert.equal((await x.service.read(session,{projectId:x.projectId,scope})).time,'07:30');
+ const result=await x.service.sweep();assert.equal(result.checked,1);assert.equal(result.notices.SENT,1);assert.equal(x.state.posts.length,1);
+ // A las 9:40 esa obra ya está fuera de su hora.
+ x=await fixture();await x.service.set(session,{projectId:x.projectId,scope,enabled:true,revision:0,time:'07:30'});
+ assert.equal((await x.service.sweep()).checked,0);assert.equal(x.state.posts.length,0);
+ // Desactivar conserva la hora elegida.
+ const off=await x.service.set(session,{projectId:x.projectId,scope,enabled:false,revision:1});assert.equal(off.time,'07:30');assert.equal(off.enabled,false);
 });
 
 test('nothing is sent when everyone clocked in, only the supervisor is missing, or it is outside the window',async()=>{
@@ -130,13 +146,13 @@ test('only the scheduled job with its secret starts the sweep, and it answers wi
  const broken=createAttendanceNoticeJob({notice:{sweep:async()=>{throw new Error('synthetic');}},exactSecretMatch,environment:{CRON_SECRET:secret}});const failed=await broken(new Request(url,{headers:{authorization:'Bearer '+secret}}));assert.equal(failed.status,503);assert.deepEqual(await failed.json(),{code:'ATTENDANCE_NOTICE_UNCONFIRMED'});
  assert.equal(legacyBoundaryKind('/api/meta/attendance-notice','GET'),'signed-protocol');assert.notEqual(legacyBoundaryKind('/api/meta/attendance-notice','POST'),'signed-protocol');
  const {readFileSync}=await import('node:fs'),crons=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8')).crons;
- assert.deepEqual(crons.find(row=>row.path==='/api/meta/attendance-notice'),{path:'/api/meta/attendance-notice',schedule:'*/5 12,13 * * 1-6'});
+ assert.deepEqual(crons.find(row=>row.path==='/api/meta/attendance-notice'),{path:'/api/meta/attendance-notice',schedule:'*/5 10-14 * * 1-6'});
 });
 
 test('the switch lives on the daily report, verifies the session again and never names a recipient',async()=>{
  const {readFileSync}=await import('node:fs'),read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
  const page=read('src/app/(identity)/cuenta/parte/page.js'),action=read('src/app/(identity)/cuenta/parte/actions.js'),css=read('src/app/(identity)/cuenta/parte/parte.module.css');
- assert.match(page,/data-attendance-notice=\{notice\.enabled\?'on':'off'\}/);assert.match(page,/notice\.canManage\?<form action=\{attendanceNoticeAction\}>/);
+ assert.match(page,/data-attendance-notice=\{notice\.enabled\?'on':'off'\}/);assert.match(page,/notice\.canManage\?<form className=\{styles\.dailyForm\} action=\{attendanceNoticeAction\}>/);assert.match(page,/<select className=\{styles\.dailySelect\} id="aviso-diario-hora" name="hora"/);
  assert.match(action,/^'use server';/);assert.match(action,/verifyWorkspaceSession\(await headers\(\)\)/);assert.match(action,/productionAttendanceNotice\.set\(session,/);
  assert.match(css,/@media print\{\.daily\{display:none\}\}/);
  const module=read('src/app/api/_ai/attendance-notice.mjs');assert.ok(!/console\.log/.test(module));assert.match(module,/member\.role!=='ADMIN'/);

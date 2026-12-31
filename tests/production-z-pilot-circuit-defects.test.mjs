@@ -306,7 +306,9 @@ test('OWN template recovery and draft submission survive same-asset token rotati
  const orphan={metadata:{...original.metadata,action:'RECOVER_OWN_TEMPLATE',operationId:randomUUID(),lastObservation:{observationRevision:2}}};
  assert.equal(ownCompanyTemplateTransferPending(f.connection,[...recordedReceipts,orphan]),true);
 
- // 3. SUBMIT_OWN_TEMPLATE on rotated DRAFT participant_onboarding_v1 preserves DRAFT under EXPIRED and submits cleanly once VERIFIED.
+ // 3. SUBMIT_OWN_TEMPLATE on rotated DRAFT participant_onboarding_v1 preserves DRAFT under NOT_VERIFIED and submits cleanly once VERIFIED.
+ // A lapsed code on a connected Cloud number no longer closes the catalogue; an unverified one still does.
+ f.phone.code_verification_status='NOT_VERIFIED';
  const deniedOnb=await service.command(f.context.session,{scope,projectId:f.connection.projectId,action:'SUBMIT_OWN_TEMPLATE',operationId:randomUUID(),payload:{connectionId:f.connection.id,ownerRevision:owner.revision,grantDigest:f.runtimeGrant.grantDigest,review:{blueprintKey:'participant_onboarding_v1',expectedName:onbDef.name,contentSha256:onbDef.contentSha256,confirmed:true}}});
  assert.equal(deniedOnb.state,'REJECTED');assert.equal(deniedOnb.code,'META_OWN_COMPANY_PHONE_REJECTED');
  assert.equal(f.connection.metadata.ownCompanyTemplateDrafts.participant_onboarding_v1.state,'DRAFT');

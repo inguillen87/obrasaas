@@ -255,3 +255,9 @@ el número continúa `CONNECTED` en Cloud API, fuera de la app Business, dentro 
 auditada y con el mismo token inspeccionado. Un número sin registrar, sin verificar o en
 la app Business mantiene el rechazo y requiere completar la verificación en Meta.
 
+El catálogo de plantillas de la empresa sigue la misma regla: con el código vencido se
+puede solicitar una plantilla nueva sólo si el número continúa `CONNECTED` en Cloud API y
+fuera de la app Business. Se conservan las comprobaciones de dueño, activos, número
+mostrado, suscripción y autorización vigente. `NOT_VERIFIED`, un número sin conectar, otra
+plataforma o la app Business mantienen el rechazo.
+

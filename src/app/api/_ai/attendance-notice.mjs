@@ -13,21 +13,29 @@ import {argentineToday,shiftDate} from './daily-report.mjs';
 // No nombra a nadie: avisa que hay ingresos sin registrar y lleva a la cuenta.
 export const ATTENDANCE_NOTICE_TEMPLATE='attendance_missing_notice';
 export const ATTENDANCE_NOTICE_ACTION='project.attendance_notice.updated';
-const WINDOW_START=9*60+30,WINDOW_END=10*60+30,PROJECT_LIMIT=25,RECIPIENT_LIMIT=5;
+const WINDOW_MINUTES=60,PROJECT_LIMIT=25,RECIPIENT_LIMIT=5,SETTING_SCAN_LIMIT=501;
+// Cada obra elige su hora entre estas; sin elección vale la de siempre.
+export const ATTENDANCE_NOTICE_TIMES=Object.freeze(['07:00','07:30','08:00','08:30','09:00','09:30','10:00','10:30']);
+export const ATTENDANCE_NOTICE_DEFAULT_TIME='09:30';
+const startMinutes=time=>Number(time.slice(0,2))*60+Number(time.slice(3));
 const SUPERVISOR_ROLES=['ADMIN','DIRECTOR'];
 export const attendanceNoticeOutboundId=(organizationId,projectId,workerId,date)=>'customer_outbound_'+digest(['attendance-missing-notice-v1',organizationId,projectId,workerId,date]);
-// Lunes a sábado, de 9:30 a 10:30 de Argentina. El cron corre cada cinco
-// minutos; la reserva diaria por destinatario impide un segundo mensaje.
-export function attendanceNoticeWindow(time){
- const local=new Date(time-3*3600000),minutes=local.getUTCHours()*60+local.getUTCMinutes();
- return local.getUTCDay()!==0&&minutes>=WINDOW_START&&minutes<WINDOW_END;
+// Lunes a sábado, durante la hora que sigue a la elegida por la obra (hora de
+// Argentina). El cron corre cada cinco minutos; la reserva diaria por
+// destinatario impide un segundo mensaje.
+export function attendanceNoticeWindow(time,start=ATTENDANCE_NOTICE_DEFAULT_TIME){
+ if(!ATTENDANCE_NOTICE_TIMES.includes(start))return false;
+ const local=new Date(time-3*3600000),minutes=local.getUTCHours()*60+local.getUTCMinutes(),from=startMinutes(start);
+ return local.getUTCDay()!==0&&minutes>=from&&minutes<from+WINDOW_MINUTES;
 }
+const anyNoticeWindow=time=>ATTENDANCE_NOTICE_TIMES.some(start=>attendanceNoticeWindow(time,start));
+const settingTime=value=>value.time===undefined?ATTENDANCE_NOTICE_DEFAULT_TIME:value.time;
 const settingId=(organizationId,projectId,revision)=>'attendance_notice_setting_'+digest([organizationId,projectId,revision]);
 export async function readAttendanceNoticeSetting(client,organizationId,projectId){
  const row=(await client.query(`SELECT metadata FROM public."AuditLog" WHERE "organizationId"=$1 AND action=$2 AND "entityType"='Project' AND "entityId"=$3 ORDER BY (metadata->>'revision')::int DESC LIMIT 1`,[organizationId,ATTENDANCE_NOTICE_ACTION,projectId])).rows[0],value=row?.metadata;
- if(!value)return {enabled:false,revision:0};
- if(value.version!==1||value.projectId!==projectId||typeof value.enabled!=='boolean'||!Number.isSafeInteger(value.revision)||value.revision<1)throw new WorkspaceError('ATTENDANCE_NOTICE_SETTING_INVALID',503);
- return {enabled:value.enabled,revision:value.revision};
+ if(!value)return {enabled:false,revision:0,time:ATTENDANCE_NOTICE_DEFAULT_TIME};
+ if(value.version!==1||value.projectId!==projectId||typeof value.enabled!=='boolean'||!Number.isSafeInteger(value.revision)||value.revision<1||!ATTENDANCE_NOTICE_TIMES.includes(settingTime(value)))throw new WorkspaceError('ATTENDANCE_NOTICE_SETTING_INVALID',503);
+ return {enabled:value.enabled,revision:value.revision,time:settingTime(value)};
 }
 async function missingClockIns(client,projectId,date,exceptWorkerId=null){
  const from=new Date(date+'T00:00:00.000-03:00').toISOString(),until=new Date(shiftDate(date,1)+'T00:00:00.000-03:00').toISOString();
@@ -46,7 +54,8 @@ export function createAttendanceNotice({workspace=null,connect,resolveRecipient,
  async function facts(client,target,date){
   const recipient=await resolve(client,target),connection=recipient.connection,time=now();
   if(recipient.kind!=='TEMPLATE_RECIPIENT_VERIFIED'||recipient.worker.id!==target.workerId||recipient.project.id!==target.projectId||!SUPERVISOR_ROLES.includes(recipient.member.role)||!companyReady(connection,target.projectId,target.organizationId,time,environment))throw new WorkspaceError('ATTENDANCE_NOTICE_RECIPIENT_REQUIRED',403);
-  if((await readAttendanceNoticeSetting(client,target.organizationId,target.projectId)).enabled!==true)throw new WorkspaceError('ATTENDANCE_NOTICE_DISABLED',409);
+  const setting=await readAttendanceNoticeSetting(client,target.organizationId,target.projectId);
+  if(setting.enabled!==true||!attendanceNoticeWindow(time,setting.time))throw new WorkspaceError('ATTENDANCE_NOTICE_DISABLED',409);
   const missing=await missingClockIns(client,target.projectId,date,target.workerId);if(missing<1)throw new WorkspaceError('ATTENDANCE_NOTICE_NOT_APPLICABLE',409);
   const approved=approvedOwnCompanyTemplate(connection,ATTENDANCE_NOTICE_TEMPLATE,environment,time),message={name:approved.definition.name,language:approved.definition.language,bodyParameters:[recipient.project.name]};customerTemplateMessage(message);
   return {recipient,connection,approved,message,missing,time};
@@ -97,10 +106,10 @@ export function createAttendanceNotice({workspace=null,connect,resolveRecipient,
  return {
   // Called by the existing five-minute cron. It reports counts only.
   async sweep(){
-   const time=now();if(!attendanceNoticeWindow(time))return {durable:true,checked:0,results:[]};
+   const time=now();if(!anyNoticeWindow(time))return {durable:true,checked:0,results:[]};
    const date=argentineToday(new Date(time));
    const targets=await customerJobTransaction(connect,async client=>{
-    const rows=(await client.query(`SELECT DISTINCT ON (a."entityId") a."entityId" AS "projectId",a."organizationId",a.metadata FROM public."AuditLog" a JOIN public."Project" p ON p.id=a."entityId" AND p."organizationId"=a."organizationId" AND p.status='ACTIVE' WHERE a.action=$1 AND a."entityType"='Project' ORDER BY a."entityId",(a.metadata->>'revision')::int DESC LIMIT $2`,[ATTENDANCE_NOTICE_ACTION,PROJECT_LIMIT+1])).rows.filter(row=>row.metadata?.version===1&&row.metadata.enabled===true&&workspaceId(row.projectId)&&workspaceId(row.organizationId)).slice(0,PROJECT_LIMIT),out=[];
+    const rows=(await client.query(`SELECT DISTINCT ON (a."entityId") a."entityId" AS "projectId",a."organizationId",a.metadata FROM public."AuditLog" a JOIN public."Project" p ON p.id=a."entityId" AND p."organizationId"=a."organizationId" AND p.status='ACTIVE' WHERE a.action=$1 AND a."entityType"='Project' ORDER BY a."entityId",(a.metadata->>'revision')::int DESC LIMIT $2`,[ATTENDANCE_NOTICE_ACTION,SETTING_SCAN_LIMIT])).rows.filter(row=>row.metadata?.version===1&&row.metadata.enabled===true&&workspaceId(row.projectId)&&workspaceId(row.organizationId)&&attendanceNoticeWindow(time,settingTime(row.metadata))).slice(0,PROJECT_LIMIT),out=[];
     for(const row of rows){
      if(await missingClockIns(client,row.projectId,date)<1)continue;
      const supervisors=(await client.query(`SELECT w.id FROM public."Worker" w WHERE w."projectId"=$1 AND w.active=true AND w.metadata->'participant'->>'status'='ACTIVE' AND EXISTS(SELECT 1 FROM public."PlatformUser" u JOIN public."TenantMembership" tm ON tm."userId"=u.id WHERE u."clerkUserId"=w.metadata->'participant'->>'clerkUserId' AND tm."organizationId"=$2 AND tm.status='ACTIVE' AND tm."tenantRole" IN ('ADMIN','DIRECTOR')) ORDER BY w.id LIMIT $3`,[row.projectId,row.organizationId,RECIPIENT_LIMIT])).rows;
@@ -122,20 +131,21 @@ export function createAttendanceNotice({workspace=null,connect,resolveRecipient,
     const setting=await readAttendanceNoticeSetting(client,member.organizationId,project.id),time=now();
     let channel=false,template=false;
     try{const connection=await companyConnectionForProject(client,member.organizationId,project.id,false);channel=Boolean(connection)&&companyReady(connection,project.id,member.organizationId,time,environment);if(channel){approvedOwnCompanyTemplate(connection,ATTENDANCE_NOTICE_TEMPLATE,environment,time);template=true;}}catch(error){if(!(error instanceof WorkspaceError))throw error;}
-    return {scope:currentScope,projectId:project.id,enabled:setting.enabled,revision:setting.revision,canManage:member.role==='ADMIN',channelReady:channel,templateApproved:template};
+    return {scope:currentScope,projectId:project.id,enabled:setting.enabled,revision:setting.revision,time:setting.time,times:[...ATTENDANCE_NOTICE_TIMES],canManage:member.role==='ADMIN',channelReady:channel,templateApproved:template};
    });
   },
-  async set(session,{projectId,scope,enabled,revision}){
+  async set(session,{projectId,scope,enabled,revision,time}){
    if(typeof workspace?.integrationProject!=='function')throw new TypeError('Explicit workspace store required');
-   if(typeof enabled!=='boolean'||!Number.isSafeInteger(revision)||revision<0)throw new WorkspaceError('ATTENDANCE_NOTICE_INPUT_INVALID',400);
+   if(typeof enabled!=='boolean'||!Number.isSafeInteger(revision)||revision<0||time!==undefined&&!ATTENDANCE_NOTICE_TIMES.includes(time))throw new WorkspaceError('ATTENDANCE_NOTICE_INPUT_INVALID',400);
    return workspace.integrationProject(session,{projectId,scope},true,async(client,member,currentScope,project)=>{
     if(member.role!=='ADMIN')throw new WorkspaceError('ATTENDANCE_NOTICE_ADMIN_REQUIRED',403);
     const current=await readAttendanceNoticeSetting(client,member.organizationId,project.id);
     if(current.revision!==revision)throw new WorkspaceError('ATTENDANCE_NOTICE_REVISION_CHANGED',409);
-    if(current.enabled===enabled)return {scope:currentScope,projectId:project.id,enabled,revision:current.revision,changed:false};
+    const chosen=time===undefined?current.time:time;
+    if(current.enabled===enabled&&current.time===chosen)return {scope:currentScope,projectId:project.id,enabled,time:chosen,revision:current.revision,changed:false};
     const next=current.revision+1;
-    await client.query(`INSERT INTO public."AuditLog"(id,"organizationId","actorId",action,"entityType","entityId",metadata) VALUES($1,$2,$3,$4,'Project',$5,$6::jsonb)`,[settingId(member.organizationId,project.id,next),member.organizationId,member.actorId,ATTENDANCE_NOTICE_ACTION,project.id,JSON.stringify({version:1,projectId:project.id,enabled,revision:next,changedAt:new Date(now()).toISOString()})]);
-    return {scope:currentScope,projectId:project.id,enabled,revision:next,changed:true};
+    await client.query(`INSERT INTO public."AuditLog"(id,"organizationId","actorId",action,"entityType","entityId",metadata) VALUES($1,$2,$3,$4,'Project',$5,$6::jsonb)`,[settingId(member.organizationId,project.id,next),member.organizationId,member.actorId,ATTENDANCE_NOTICE_ACTION,project.id,JSON.stringify({version:1,projectId:project.id,enabled,time:chosen,revision:next,changedAt:new Date(now()).toISOString()})]);
+    return {scope:currentScope,projectId:project.id,enabled,time:chosen,revision:next,changed:true};
    });
   },
  };

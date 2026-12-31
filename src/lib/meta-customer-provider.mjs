@@ -531,8 +531,15 @@ export function createMetaCustomerProvider({environment=process.env,fetchImpl=fe
    // An expired ownership code does not unregister an already connected number.
    // Continue every original mode/display/subscription/fence check; this never
    // grants setup authority or changes the internal phoneCodeVerified fact.
-   const registeredExpiredTransport=transportInspection&&operation.active&&phone.code_verification_status==='EXPIRED'&&phone.status==='CONNECTED'&&phone.platform_type==='CLOUD_API'&&phone.is_on_biz_app===false;
-   if(ownCompanyCapabilityKind(ownCapability)==='RUNTIME'&&phone.code_verification_status!=='VERIFIED'&&!registeredExpiredTransport){rejectOwnPhone('VERIFICATION_STATUS',sequence);}
+   const registeredExpired=phone.code_verification_status==='EXPIRED'&&phone.status==='CONNECTED'&&phone.platform_type==='CLOUD_API'&&phone.is_on_biz_app===false;
+   const registeredExpiredTransport=transportInspection&&operation.active&&registeredExpired;
+   // The same holds for the company's template catalogue: Meta lets the code
+   // lapse on a number that stays connected and serving, and asks for no new
+   // code to manage its templates. NOT_VERIFIED, a number that is not
+   // connected, another platform or the Business app remain refused, and the
+   // owner, asset, display, subscription and fence checks are unchanged.
+   const registeredExpiredAdministration=ownTemplateAdministration!==null&&numberMode==='DEDICATED'&&inspectionPhase===META_CUSTOMER_INSPECTION_PHASE.OPERATIONAL&&registeredExpired;
+   if(ownCompanyCapabilityKind(ownCapability)==='RUNTIME'&&phone.code_verification_status!=='VERIFIED'&&!registeredExpiredTransport&&!registeredExpiredAdministration){rejectOwnPhone('VERIFICATION_STATUS',sequence);}
    if(numberMode==='BUSINESS_APP'&&!customerBusinessApp&&eligible.length!==1)throw new WorkspaceError('META_CUSTOMER_PHONE_SELECTION_REQUIRED',409);
    if(pilotCapability&&(phone.is_on_biz_app!==false||!['CLOUD_API','NOT_APPLICABLE'].includes(phone.platform_type)||phone.platform_type==='NOT_APPLICABLE'&&phone.status==='CONNECTED'||inspectionPhase===META_CUSTOMER_INSPECTION_PHASE.OPERATIONAL&&(phone.platform_type!=='CLOUD_API'||phone.status!=='CONNECTED')))throw new WorkspaceError('META_DEVELOPMENT_PILOT_DEDICATED_UNVERIFIED',403);
    // Phone verification is not the Cloud API registration signal.
