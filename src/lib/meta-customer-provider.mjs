@@ -14,6 +14,10 @@ const ownAudits=new WeakMap(),ownInspections=new WeakMap();
 const ownTemplateAdministrations=new WeakMap();
 const ownRuntimeTemplateLookups=new WeakMap();
 const ownParticipantOnboardingScopes=new WeakMap();
+// Company reminders reuse the purpose-marker slot with their own private map:
+// an onboarding marker can never open a reminder scope, nor the reverse.
+const ownOperationalTemplateScopes=new WeakMap();
+const OWN_OPERATIONAL_TEMPLATES=Object.freeze(['open_attendance_reminder','progress_review_notification']);
 // Only the internal forConnection inspection can consume this purpose. Neither
 // an exported factory option nor a copied capability/inspection can mint it.
 const ownTransportInspections=new WeakMap();
@@ -284,6 +288,20 @@ export function createMetaCustomerProvider({environment=process.env,fetchImpl=fe
   if(exact.length!==1||!scope.matches(exact[0],scope.definition)||String(exact[0].id)!==scope.providerId||exact[0].status!=='APPROVED'||exact[0].category!=='UTILITY')throw new WorkspaceError('PARTICIPANT_ONBOARDING_TEMPLATE_APPROVAL_REQUIRED',409);
   return exact[0];
  }
+ function operationalTemplateScope(){
+  const scope=ownOperationalTemplateScopes.get(ownParticipantOnboardingScope);
+  if(!scope||!ownCapability||scope.capability!==ownCapability)throw new WorkspaceError('META_OWN_COMPANY_ADAPTER_UNAVAILABLE',409);
+  return scope;
+ }
+ async function readOwnOperationalTemplate({token,wabaId,name}){
+  const scope=operationalTemplateScope();
+  if(customerTokenDigest(token||'')!==scope.tokenDigest||wabaId!==scope.wabaId||name!==scope.definition.name)throw new WorkspaceError('META_OWN_COMPANY_ASSET_REJECTED',403);
+  const result=await request(wabaId+'/message_templates?'+new URLSearchParams({name,fields:'id,name,status,language,category,components',limit:'100'}),{token});
+  if(!Array.isArray(result.data)||result.paging?.next)throw new WorkspaceError('META_CUSTOMER_TEMPLATE_LOOKUP_UNCONFIRMED',503);
+  const exact=result.data.filter(item=>item.name===name);
+  if(exact.length!==1||!scope.matches(exact[0],scope.definition)||String(exact[0].id)!==scope.providerId||exact[0].status!=='APPROVED'||exact[0].category!=='UTILITY')throw new WorkspaceError('META_CUSTOMER_TEMPLATE_APPROVAL_REQUIRED',409);
+  return exact[0];
+ }
  async function lookupTemplateByName({token,wabaId,name}){
    if(!metaAssetId(wabaId)||!/^[a-z0-9_]{1,512}$/.test(name||''))throw new WorkspaceError('META_CUSTOMER_TEMPLATE_INVALID');
    const result=await request(wabaId+'/message_templates?'+new URLSearchParams({name,fields:'id,name,status,language,category,components',limit:'100'}),{token});
@@ -336,6 +354,30 @@ export function createMetaCustomerProvider({environment=process.env,fetchImpl=fe
     if(scope.sendClaimed||!scope.expectedMessage||customerTokenDigest(token||'')!==scope.tokenDigest||phoneNumberId!==scope.binding.phoneNumberId||to!==scope.to||correlationId!==scope.correlationId||digest(message)!==digest(scope.expectedMessage))throw new WorkspaceError('META_CUSTOMER_TEMPLATE_MESSAGE_INVALID',400);
     await readOwnOnboardingTemplate({token,wabaId:scope.binding.wabaId,name:scope.definition.name});
     if(scope.sendClaimed||digest(message)!==digest(scope.expectedMessage))throw new WorkspaceError('META_CUSTOMER_TEMPLATE_MESSAGE_INVALID',400);scope.sendClaimed=true;
+    const result=await request(phoneNumberId+'/messages',{token,method:'POST',body:{messaging_product:'whatsapp',recipient_type:'individual',to,...customerTemplateMessage(scope.expectedMessage),biz_opaque_callback_data:correlationId}});
+    const id=result.messages?.length===1?result.messages[0].id:null;if(!/^wamid\.[A-Za-z0-9+/_=-]{8,1024}$/.test(id||''))throw new WorkspaceError('META_CUSTOMER_SEND_UNCONFIRMED',503);return {messageId:id};
+   },
+   // One approved reminder, one recipient and one outbound reservation. The
+   // returned adapter has no create, reply, media or generic-send method.
+   async forOwnOperationalTemplate({capability,connection,token,beforeExternal,blueprintKey,to,correlationId,message}){
+    if(ownCapability||pilotCapability||typeof beforeExternal!=='function'||!OWN_OPERATIONAL_TEMPLATES.includes(blueprintKey))throw new WorkspaceError('META_OWN_COMPANY_ADAPTER_UNAVAILABLE',409);
+    const {buildCustomerTemplate,customerRemoteTemplateMatches}=await import('./meta-customer-templates.mjs');
+    const current=ownCompanyTransportPolicy(capability,environment,now()),canonical=ownCompanyConnectionPolicy(connection,environment,now());
+    if(ownCompanyCapabilityKind(capability)!=='RUNTIME'||!Object.hasOwn(connection?.metadata||{},'ownCompanyRuntime')||current.grantDigest!==canonical?.grantDigest||current.connectionId!==connection.id||current.tokenDigest!==customerTokenDigest(token||'')||connection.phoneNumberId!==current.phoneNumberId||connection.whatsappBusinessId!==current.wabaId)throw new WorkspaceError('META_OWN_COMPANY_UNAVAILABLE',403);
+    const definition=buildCustomerTemplate(connection,blueprintKey),draft=connection.metadata.ownCompanyTemplateDrafts?.[blueprintKey];
+    if(!draft||draft.grantDigest!==canonical.grantDigest||draft.state!=='SUBMITTED'||draft.providerStatus!=='APPROVED'||draft.providerCategory!=='UTILITY'||draft.definition?.name!==definition.name||draft.definition?.contentSha256!==definition.contentSha256||!metaAssetId(String(draft.providerId||''))||!Number.isSafeInteger(draft.observationRevision)||draft.observationRevision<1)throw new WorkspaceError('META_CUSTOMER_TEMPLATE_APPROVAL_REQUIRED',409);
+    customerTemplateMessage(message);
+    if(message.name!==definition.name||message.language!==definition.language||message.bodyParameters.length!==1||!/^[1-9]\d{7,14}$/.test(to||'')||!/^customer_outbound_[a-f0-9]{64}$/.test(correlationId||''))throw new WorkspaceError('META_CUSTOMER_TEMPLATE_MESSAGE_INVALID',400);
+    const marker=Object.freeze({});ownOperationalTemplateScopes.set(marker,{capability,definition,providerId:String(draft.providerId),matches:customerRemoteTemplateMatches,tokenDigest:customerTokenDigest(token),wabaId:current.wabaId,phoneNumberId:current.phoneNumberId,to,correlationId,expectedMessage:structuredClone(message),sendClaimed:false});
+    const scoped=await ownConnectionProvider({capability,connection,token,beforeExternal},null,marker);
+    return Object.freeze({readiness:()=>scoped.readiness(),findTemplate:input=>scoped.readOwnOperationalTemplate(input),sendTemplate:input=>scoped.sendOwnOperationalTemplate(input)});
+   },
+   async readOwnOperationalTemplate(input){return readOwnOperationalTemplate(input);},
+   async sendOwnOperationalTemplate({token,phoneNumberId,to,message,correlationId}){
+    const scope=operationalTemplateScope();
+    if(scope.sendClaimed||customerTokenDigest(token||'')!==scope.tokenDigest||phoneNumberId!==scope.phoneNumberId||to!==scope.to||correlationId!==scope.correlationId||digest(message)!==digest(scope.expectedMessage))throw new WorkspaceError('META_CUSTOMER_TEMPLATE_MESSAGE_INVALID',400);
+    await readOwnOperationalTemplate({token,wabaId:scope.wabaId,name:scope.definition.name});
+    if(scope.sendClaimed)throw new WorkspaceError('META_CUSTOMER_TEMPLATE_MESSAGE_INVALID',400);scope.sendClaimed=true;
     const result=await request(phoneNumberId+'/messages',{token,method:'POST',body:{messaging_product:'whatsapp',recipient_type:'individual',to,...customerTemplateMessage(scope.expectedMessage),biz_opaque_callback_data:correlationId}});
     const id=result.messages?.length===1?result.messages[0].id:null;if(!/^wamid\.[A-Za-z0-9+/_=-]{8,1024}$/.test(id||''))throw new WorkspaceError('META_CUSTOMER_SEND_UNCONFIRMED',503);return {messageId:id};
    },
