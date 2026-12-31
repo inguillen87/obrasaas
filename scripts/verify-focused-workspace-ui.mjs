@@ -163,6 +163,11 @@ export async function verifyFocusedWorkspaceUi(args=process.argv.slice(2)){
     if(mode==='home-negative-evidence')body.evidence.pending=-1;
     if(mode==='home-late'&&homeReads===1){firstHomeRequest=request;settleHome=homeSettled;homeReady();await new Promise(resolve=>{releaseHome=resolve;});}
    }
+   // The Home reads its own daily alerts once after its decisions confirmed the current access. A quiet synthetic day keeps the same account boundary.
+   else if(url.pathname==='/api/identity/daily-alerts'){
+    assert.ok(['ADMIN','DIRECTOR'].includes(role));assert.equal(request.method(),'GET');assert.deepEqual([...url.searchParams.keys()].sort(),['projectId','scope']);assert.equal(url.searchParams.get('scope'),scope);assert.equal(url.searchParams.get('projectId'),'project-a');
+    body={scope,projectId:'project-a',date:'2026-10-28',purchases:0,requests:0,issues:0,attendanceReview:0,identities:0,clock:{expected:0,present:0,missing:[],more:0}};
+   }
    else if(url.pathname==='/api/identity/participants')body={scope,projectId:'project-a',records:mode==='wizard'?[{id:'worker-other',name:'Otra ficha sintética primero en la lista',active:true,self:false,status:'ACTIVE',accountLinked:true,revision:'2026-10-16T12:00:00.000000',kycChatChallenge:null,invitation:null,kyc:{status:'NOT_SUBMITTED',images:[],review:null,processing:null,ocrConsent:{allowed:false},biometricConsent:{allowed:false}},permissions:{attendance:false,report:false}}, {id:'worker-self',name:'Perfil propio sintético segundo en la lista',active:true,self:true,status:'ACTIVE',accountLinked:true,revision:'2026-10-16T12:00:00.000000',kycChatChallenge:null,invitation:null,kyc:{status:'NOT_SUBMITTED',images:[],review:null,processing:null,ocrConsent:{allowed:false},biometricConsent:{allowed:false}},permissions:{attendance:false,report:false}}]:[],existingAccounts:[],canManage:role==='ADMIN',canInvite:false,
     privacyNotice:{version:PARTICIPANT_NOTICE_VERSION,text:PARTICIPANT_NOTICE,sha256:sha(Buffer.from(PARTICIPANT_NOTICE))},documentBackNotice:{version:PARTICIPANT_DOCUMENT_BACK_NOTICE_VERSION,text:PARTICIPANT_DOCUMENT_BACK_NOTICE,sha256:PARTICIPANT_DOCUMENT_BACK_NOTICE_SHA256},externalOcrNotice,privateBiometricNotice:mode==='wizard'?capturePrivateBiometricNotice:privateBiometricNotice};
    else{status=403;body={saved:false,code:'WORKSPACE_PROJECT_UNAVAILABLE'};}

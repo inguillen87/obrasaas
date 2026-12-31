@@ -175,10 +175,10 @@ export function validateParticipantKycPreanalysisCi(proof,{expectedHead,expected
 
 async function main(){
  const [mode,flag,expectedHead]=process.argv.slice(2);requireProof(['native','verify'].includes(mode)&&flag==='--expected-head'&&/^[a-f0-9]{40}$/.test(expectedHead),'Use native|verify --expected-head <commit>');
- const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',maxBuffer:12*1024*1024}).trim();
+ const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',maxBuffer:64*1024*1024}).trim();
  const head=git('rev-parse','HEAD'),tree=git('rev-parse','HEAD^{tree}');requireProof(head===expectedHead&&git('status','--porcelain','--untracked-files=no')==='','Exact clean committed source required');
  const committed=new Set(git('ls-tree','-r','--name-only',head).split('\n')),sourceCache=new Map();
- const readSource=file=>{if(!committed.has(file))return null;if(!sourceCache.has(file))sourceCache.set(file,execFileSync('git',['show',head+':'+file],{cwd:root,maxBuffer:12*1024*1024}));return sourceCache.get(file);};
+ const readSource=file=>{if(!committed.has(file))return null;if(!sourceCache.has(file))sourceCache.set(file,execFileSync('git',['show',head+':'+file],{cwd:root,maxBuffer:64*1024*1024}));return sourceCache.get(file);};
  const contract=JSON.parse(readSource(PARTICIPANT_PREANALYSIS_CONTRACT_PATH)),spec=contract.extension.proofs.find(row=>row.id===PARTICIPANT_PREANALYSIS_PROOF_ID),revision=contract.participantPreanalysisCurrentRevision;
  verifyParticipantPreanalysisCurrentSources(contract,readSource);
  const readEvidence=file=>readFileSync(path.join(root,file));
