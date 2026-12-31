@@ -46,3 +46,5 @@ p.photo{display:grid;place-items:center;min-height:140px;padding:12px;box-sizing
 .answer ul{margin:0;padding-left:18px;display:grid;gap:4px;line-height:1.45;overflow-wrap:anywhere}
 .answer small{color:#5a6c7e;font-size:.8rem;line-height:1.4}
 @media(max-width:560px){.askForm{grid-template-columns:minmax(0,1fr)}.chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}.chips a{flex:none}}
+.daily{display:grid;gap:10px;padding:14px 16px;border:1px solid #dbe2ea;border-radius:14px;background:#f5f8fb;scroll-margin-top:12px}.daily h2{margin:0;font-size:1.08rem;color:#101a26}.daily p{margin:0;color:#33475a;font-size:.95rem;line-height:1.5}.dailyState{color:#16212e}.dailyNote{color:#44576a;font-size:.9rem}.dailyDone{color:#17603f;font-weight:700}.dailyOff{min-height:46px;padding:0 18px;border:1px solid #9fb0c0;border-radius:10px;background:#fff;color:#16212e;font:inherit;font-weight:700;cursor:pointer}.daily button:focus-visible{outline:3px solid #b87516;outline-offset:3px}
+@media print{.daily{display:none}}

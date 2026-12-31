@@ -11,7 +11,7 @@
       "excludeFiles": "{work/**,.vercel/**,tests/**,docs/**,data/**,scratch/**,node_modules/**,.next/**,src/**,scripts/**,public/**}"
     }
   },
-  "crons": [{"path":"/api/meta/customer-process","schedule":"*/5 * * * *"}],
+  "crons": [{"path":"/api/meta/customer-process","schedule":"*/5 * * * *"},{"path":"/api/meta/attendance-notice","schedule":"*/5 12,13 * * 1-6"}],
   "git": {
     "deploymentEnabled": {
       "feat/integral-worksite-pilot-completion-20261028": false,
