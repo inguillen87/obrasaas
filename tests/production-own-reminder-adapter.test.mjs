@@ -63,3 +63,16 @@ test('reminder and onboarding scopes do not open each other',async()=>{
  await assert.rejects(plain.readOwnOperationalTemplate({token:x.f.token,wabaId:x.f.policy.wabaId,name:x.definition.name}),{code:'META_OWN_COMPANY_ADAPTER_UNAVAILABLE'});
  assert.equal(x.state.posts.length,0);
 });
+
+test('the daily pending clock-in notice is a fixed utility text that only the job can send',async()=>{
+ const {validateCustomerTemplateSend}=await import('../src/lib/meta-customer-template-send.mjs');
+ const f=await ownCompanyRuntimeFixture(),definition=buildCustomerTemplate(f.connection,'attendance_missing_notice');
+ assert.equal(definition.category,'UTILITY');assert.equal(definition.language,'es_AR');
+ assert.deepEqual(definition.components,[{type:'BODY',text:'Hay personas del equipo de {{1}} que todavía no registraron su ingreso de hoy. Abrí tu cuenta de ObraSaaS para ver quiénes son: https://obrasaas.com/cuenta',example:{body_text:[['Obra de ejemplo']]}}]);
+ assert.throws(()=>validateCustomerTemplateSend({projectId:'project-a',scope:'a'.repeat(64),operationId:'11111111-1111-4111-8111-111111111111',workerId:'worker-a',templateKey:'attendance_missing_notice'}),{code:'META_CUSTOMER_TEMPLATE_SEND_INVALID'});
+ const posts=[];f.connection.metadata.ownCompanyTemplateDrafts={attendance_missing_notice:{definition,state:'SUBMITTED',grantDigest:f.runtimeGrant.grantDigest,providerId:'280000009',providerStatus:'APPROVED',providerCategory:'UTILITY',observationRevision:1}};
+ const fetchImpl=async(url,request={})=>{const path=new URL(url).pathname.slice('/v25.0/'.length);if(path===f.policy.wabaId+'/message_templates')return Response.json({data:[{id:'280000009',name:definition.name,language:definition.language,category:definition.category,components:definition.components,status:'APPROVED'}]});if(path===f.policy.phoneNumberId+'/messages'){posts.push(JSON.parse(request.body));return Response.json({messages:[{id:'wamid.syntheticnotice0001'}]});}return f.fetchImpl(url,request);};
+ const provider=createMetaCustomerProvider({environment:f.environment,fetchImpl,now:()=>f.time}),message={name:definition.name,language:definition.language,bodyParameters:['Obra sintética']};
+ const scoped=await provider.forOwnOperationalTemplate({capability:await f.capability(),connection:f.connection,token:f.token,beforeExternal:f.beforeExternal,blueprintKey:'attendance_missing_notice',to,correlationId,message});
+ assert.deepEqual(await scoped.sendTemplate({token:f.token,phoneNumberId:f.policy.phoneNumberId,to,message,correlationId}),{messageId:'wamid.syntheticnotice0001'});assert.equal(posts.length,1);assert.equal(posts[0].template.name,definition.name);
+});

@@ -17,7 +17,7 @@ const ownParticipantOnboardingScopes=new WeakMap();
 // Company reminders reuse the purpose-marker slot with their own private map:
 // an onboarding marker can never open a reminder scope, nor the reverse.
 const ownOperationalTemplateScopes=new WeakMap();
-const OWN_OPERATIONAL_TEMPLATES=Object.freeze(['open_attendance_reminder','progress_review_notification']);
+const OWN_OPERATIONAL_TEMPLATES=Object.freeze(['open_attendance_reminder','progress_review_notification','attendance_missing_notice']);
 // Only the internal forConnection inspection can consume this purpose. Neither
 // an exported factory option nor a copied capability/inspection can mint it.
 const ownTransportInspections=new WeakMap();
