@@ -38,6 +38,7 @@ async function fixture({time=inWindow,draft={}}={}){
   if(sql.startsWith('INSERT INTO public."WebhookEvent"')){assert.ok(!events.has(args[0]));events.set(args[0],{id:args[0],projectId:args[1],eventType:args[2],payload:JSON.parse(args[3]),outcome:JSON.parse(args[4]),leaseToken:args[5],leaseExpiresAt:new Date(args[6])});return {rowCount:1,rows:[]};}
   if(sql.startsWith('UPDATE public."WebhookEvent" SET outcome=outcome||')){const row=events.get(args[0]);if(!row||row.leaseToken!==args[2])return {rowCount:0,rows:[]};row.outcome={...row.outcome,...JSON.parse(args[3])};return {rowCount:1,rows:[]};}
   if(sql.startsWith('UPDATE public."WebhookEvent" SET status=\'PROCESSED\'')){const row=events.get(args[0]);if(!row||row.leaseToken!==args[2])return {rowCount:0,rows:[]};row.outcome=JSON.parse(args[3]);row.leaseToken=null;row.leaseExpiresAt=null;return {rowCount:1,rows:[]};}
+  if(sql.startsWith("SELECT payload->>'noticeDate' AS date")){assert.deepEqual(args,[projectId,key]);const tally=new Map();for(const row of events.values()){const k=row.payload.noticeDate+'|'+row.outcome.state;tally.set(k,(tally.get(k)||0)+1);}return rows([...tally].map(([k,count])=>({date:k.split('|')[0],state:k.split('|')[1],count})).sort((a,b)=>b.date.localeCompare(a.date)));}
   if(sql.includes('FROM public."WebhookEvent"')){
    if(sql.includes('WHERE id=$1'))return rows(events.has(args[0])?[structuredClone(events.get(args[0]))]:[]);
    return rows([...events.values()].filter(row=>row.payload.workerId===args[1]&&['SEND_STARTED','SEND_UNKNOWN'].includes(row.outcome.state)).map(row=>({id:row.id})));
@@ -72,7 +73,7 @@ test('the notice window is Monday to Saturday, the hour after the time each work
 test('it stays off until an administrator turns it on, and each change is recorded once',async()=>{
  const x=await fixture();
  assert.deepEqual(await x.service.sweep(),{durable:true,checked:0,results:[],notices:{SENT:0,REJECTED:0,SEND_UNKNOWN:0,SKIPPED:0}});assert.equal(x.state.posts.length,0);
- assert.deepEqual(await x.service.read(session,{projectId:x.projectId,scope}),{scope,projectId:x.projectId,enabled:false,revision:0,time:'09:30',times:['07:00','07:30','08:00','08:30','09:00','09:30','10:00','10:30'],canManage:true,channelReady:true,templateApproved:true});
+ assert.deepEqual(await x.service.read(session,{projectId:x.projectId,scope}),{scope,projectId:x.projectId,enabled:false,revision:0,time:'09:30',times:['07:00','07:30','08:00','08:30','09:00','09:30','10:00','10:30'],canManage:true,channelReady:true,templateApproved:true,lastNotice:null});
  const on=await x.service.set(session,{projectId:x.projectId,scope,enabled:true,revision:0});assert.deepEqual(on,{scope,projectId:x.projectId,enabled:true,time:'09:30',revision:1,changed:true});
  assert.equal((await x.service.set(session,{projectId:x.projectId,scope,enabled:true,revision:1})).changed,false);
  await assert.rejects(x.service.set(session,{projectId:x.projectId,scope,enabled:false,revision:0}),{code:'ATTENDANCE_NOTICE_REVISION_CHANGED'});
@@ -88,6 +89,7 @@ test('once on, a supervisor who consented gets one notice per day while someone 
  const row=x.events.get(x.id);assert.equal(row.outcome.state,'SENT');assert.equal(row.outcome.automatic,true);assert.equal(row.payload.templateKey,key);assert.equal(row.payload.noticeDate,date);assert.ok(!JSON.stringify(row.payload).includes('5491100003333'));
  assert.equal(x.audits.filter(a=>a.action==='integration.whatsapp.attendance_notice.reserved').length,1);
  const second=await x.service.sweep();assert.equal(second.checked,0);assert.equal(x.state.posts.length,1);
+ assert.deepEqual((await x.service.read(session,{projectId:x.projectId,scope})).lastNotice,{date,sent:1,rejected:0,unknown:0});
  x.clock.time+=24*3600000;const nextDay=await x.service.sweep();assert.equal(nextDay.checked,1);
 });
 
@@ -163,4 +165,10 @@ test('the reminders panel points to the daily notice switch and the copy states 
  const panel=read('src/app/(identity)/cuenta/template-send-panel.js'),page=read('src/app/(identity)/cuenta/parte/page.js');
  assert.match(panel,/data-daily-notice-link>[^<]+<a href=\{'\/cuenta\/parte\?'\+new URLSearchParams\(\{obra:projectId,acceso:scope\}\)\+'#aviso-diario'\}/);
  assert.match(page,/empieza a salir cuando lo aprueben y un administrador lo compruebe en Plantillas\./);
+});
+
+test('the manual explains the daily notice: off by default, who turns it on and who receives it',async()=>{
+ const {readFileSync}=await import('node:fs'),manual=readFileSync(new URL('../src/app/manual/page.js',import.meta.url),'utf8');
+ assert.match(manual,/<strong>Aviso diario de fichajes pendientes<\/strong><p>Es el único aviso automático y viene desactivado\. Un ADMIN lo activa y elige la hora al pie del <strong>Parte del día<\/strong>/);
+ assert.match(manual,/Sale como máximo un mensaje por persona y por día, y no nombra a nadie/);
 });

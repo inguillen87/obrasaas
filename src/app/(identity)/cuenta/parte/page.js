@@ -66,6 +66,7 @@ export default async function DailyReportPage({searchParams}){
    <p className={styles.dailyState}>Estado: <strong>{notice.enabled?`Activado, a las ${Number(notice.time.slice(0,2))}:${notice.time.slice(3)}`:'Desactivado'}</strong></p>
    {!notice.channelReady&&<p className={styles.dailyNote}>El WhatsApp de la empresa no está activo para esta obra; mientras tanto no sale ningún aviso.</p>}
    {notice.channelReady&&!notice.templateApproved&&<p className={styles.dailyNote}>El texto del aviso todavía no figura aprobado por WhatsApp. Podés dejarlo activado: empieza a salir cuando lo aprueben y un administrador lo compruebe en Plantillas.</p>}
+   {notice.lastNotice&&<p className={styles.dailyNote} data-last-notice>Último aviso, {Number(notice.lastNotice.date.slice(8))}/{Number(notice.lastNotice.date.slice(5,7))}: {[notice.lastNotice.sent>0&&`WhatsApp aceptó el envío a ${notice.lastNotice.sent===1?'1 persona':notice.lastNotice.sent+' personas'}`,notice.lastNotice.rejected>0&&`${notice.lastNotice.rejected===1?'1 no se pudo enviar':notice.lastNotice.rejected+' no se pudieron enviar'}`,notice.lastNotice.unknown>0&&`${notice.lastNotice.unknown} sin confirmar`].filter(Boolean).join(' · ')}.</p>}
    {outcome==='ok'&&<p className={styles.dailyDone} role="status">Cambio guardado.</p>}
    {outcome==='cambio'&&<p className={styles.warning} role="alert">Otra persona cambió este aviso recién. Revisá el estado y probá otra vez.</p>}
    {outcome==='permiso'&&<p className={styles.warning} role="alert">Sólo un administrador de la empresa puede cambiar este aviso.</p>}

@@ -131,7 +131,10 @@ export function createAttendanceNotice({workspace=null,connect,resolveRecipient,
     const setting=await readAttendanceNoticeSetting(client,member.organizationId,project.id),time=now();
     let channel=false,template=false;
     try{const connection=await companyConnectionForProject(client,member.organizationId,project.id,false);channel=Boolean(connection)&&companyReady(connection,project.id,member.organizationId,time,environment);if(channel){approvedOwnCompanyTemplate(connection,ATTENDANCE_NOTICE_TEMPLATE,environment,time);template=true;}}catch(error){if(!(error instanceof WorkspaceError))throw error;}
-    return {scope:currentScope,projectId:project.id,enabled:setting.enabled,revision:setting.revision,time:setting.time,times:[...ATTENDANCE_NOTICE_TIMES],canManage:member.role==='ADMIN',channelReady:channel,templateApproved:template};
+    // Resultado del último día con avisos: cuenta por estado, sin destinatarios.
+    const rows=(await client.query(`SELECT payload->>'noticeDate' AS date,outcome->>'state' AS state,COUNT(*)::int AS count FROM public."WebhookEvent" WHERE "projectId"=$1 AND provider='meta-customer-outbound-v1' AND "eventType"='template' AND payload->>'templateKey'=$2 GROUP BY 1,2 ORDER BY 1 DESC LIMIT 12`,[project.id,ATTENDANCE_NOTICE_TEMPLATE])).rows,date=rows[0]?.date,last={sent:0,rejected:0,unknown:0};
+    for(const row of rows)if(row.date===date)last[row.state==='SENT'?'sent':row.state==='REJECTED'?'rejected':'unknown']+=row.count;
+    return {scope:currentScope,projectId:project.id,enabled:setting.enabled,revision:setting.revision,time:setting.time,times:[...ATTENDANCE_NOTICE_TIMES],canManage:member.role==='ADMIN',channelReady:channel,templateApproved:template,lastNotice:typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)?{date,...last}:null};
    });
   },
   async set(session,{projectId,scope,enabled,revision,time}){
