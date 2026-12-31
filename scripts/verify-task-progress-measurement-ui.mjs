@@ -57,7 +57,7 @@ function copyClosure(entry) {
     assert.ok(inside(destination,fixture));mkdirSync(path.dirname(destination),{recursive:true});copyFileSync(filename,destination);assert.deepEqual(readFileSync(destination),bytes);
     sourceManifest.push({path:relative.split(path.sep).join('/'),sha256:sha(bytes)});
     for (const specifier of importsOf(bytes,filename)) {
-      if (!specifier.startsWith('.')) {assert.ok(['react','lucide-react','jsqr','next/navigation'].includes(specifier),'Unexpected browser dependency '+specifier);externalImports.add(specifier);continue;}
+      if (!specifier.startsWith('.')) {assert.ok(['react','lucide-react','jsqr','next/navigation','next/link'].includes(specifier),'Unexpected browser dependency '+specifier);externalImports.add(specifier);continue;}
       const absolute = path.resolve(path.dirname(filename),specifier);
       const dependency = [absolute,absolute+'.js',absolute+'.mjs',absolute+'.css',path.join(absolute,'index.js')].find(candidate => existsSync(candidate) && lstatSync(candidate).isFile());
       assert.ok(dependency,'Missing dependency '+specifier);copy(dependency);
