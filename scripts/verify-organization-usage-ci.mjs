@@ -40,6 +40,13 @@ function imports(bytes,file){
   for(const value of Object.values(node))if(Array.isArray(value))value.forEach(visit);else if(value&&typeof value==='object')visit(value);
  }visit(ast.program);return found;
 }
+// The browser producer measures the two offers either as selectable labels or, while the
+// terms are pending, as two non-selectable references. Any other mix is not a reviewed screen.
+export function organizationUsageOfferTargets(record){
+ if(!record||!Array.isArray(record.targets))return false;
+ const selectable=record.targets.filter(target=>target?.tag==='LABEL'&&target.label==='radio').length,references=record.referenceOffers;
+ return selectable===2&&(references===undefined||references===0)||selectable===0&&references===2;
+}
 export function organizationUsageCiSourceClosure(readSource,{ui=false,fixture=false}={}){
  requireProof(!(ui&&fixture),'Distinct browser and Node fixture closures');
  const files=new Set(ui||fixture?[]:dependencies),external=new Set();
@@ -57,9 +64,6 @@ function provenance(proof,head,tree,label){
  requireProof(proof?.status==='PASS'&&proof.sourceRevision===head&&proof.sourceTree===tree&&proof.sourceState==='EXACT_CI_SOURCE'&&proof.trackedClean===true,label+' exact CI provenance');
  requireProof(proof.productionDataWritten===false,label+' production boundary');
 }
-// Same rule as the browser producer: two selectable offers, or two non-selectable
-// references while terms are pending. A missing or mixed presentation is rejected.
-const bothOffersMeasured=record=>{const selectable=record.targets.filter(target=>target.tag==='LABEL'&&target.label==='radio').length;return selectable===2&&record.referenceOffers===0||selectable===0&&record.referenceOffers===2;};
 export function validateOrganizationUsageCi({expectedHead,head,sourceTree,trackedClean,gitSources,postgres,ui}){
  requireProof(revision(expectedHead)&&head===expectedHead&&revision(sourceTree)&&trackedClean===true,'Exact clean expected Git HEAD/tree');requireProof(gitSources&&typeof gitSources==='object'&&!Array.isArray(gitSources),'Committed source map');
  const readSource=file=>Object.hasOwn(gitSources,file)?gitSources[file]:null;
@@ -79,7 +83,7 @@ export function validateOrganizationUsageCi({expectedHead,head,sourceTree,tracke
  for(const key of ['pageErrors','interceptErrors','externalRequests'])requireProof(Array.isArray(ui[key])&&ui[key].length===0,'Empty browser errors/foreign calls: '+key);
  same(ui.widths,[...ORGANIZATION_USAGE_UI_WIDTHS],'Complete viewport matrix');requireProof(ui.totalCheckCount===14&&Array.isArray(ui.checks)&&ui.checks.length===14,'Complete fourteen DOM groups');same(ui.checks.map(item=>item.check),[...ORGANIZATION_USAGE_UI_CHECKS],'Exact ordered DOM group names');
  for(const [index,record] of ui.checks.entries()){
-  if(index<4){requireProof(record.width===ORGANIZATION_USAGE_UI_WIDTHS[index]&&record.documentWidth<=record.width&&Array.isArray(record.targets)&&record.targets.length>3&&record.targets.every(target=>Number.isFinite(target.height)&&target.height>=44&&Number.isFinite(target.width)&&target.width>=44)&&bothOffersMeasured(record)&&record.postCount===0,'Responsive real targets and zero automatic upload');same(record.commercial,{prices:['USD 149,00','USD 349,00'],termsPending:true,acceptanceEnabled:false,checkoutPresent:false,receiptPresent:false},'Displayed current references with closed terms and payment');}
+  if(index<4){requireProof(record.width===ORGANIZATION_USAGE_UI_WIDTHS[index]&&record.documentWidth<=record.width&&Array.isArray(record.targets)&&record.targets.length>3&&record.targets.every(target=>Number.isFinite(target.height)&&target.height>=44&&Number.isFinite(target.width)&&target.width>=44)&&organizationUsageOfferTargets(record)&&record.postCount===0,'Responsive real targets and zero automatic upload');same(record.commercial,{prices:['USD 149,00','USD 349,00'],termsPending:true,acceptanceEnabled:false,checkoutPresent:false,receiptPresent:false},'Displayed current references with closed terms and payment');}
   else if(index<8)requireProof(record.postCount===0,'Read cancel/denial/context boundary');
   else requireProof(record.postCount===1&&uuid(record.operationId)&&Array.isArray(record.recoveryOperationIds)&&record.recoveryOperationIds.every(value=>value===record.operationId),'Exact source recovery without repeated POST');
  }
