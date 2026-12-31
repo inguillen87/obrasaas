@@ -77,9 +77,9 @@ jobs:
             const delta=contract.planBudgetCurrentRevision.sourceSetDeltas.find(row=>row.family==='UNIT');assert.deepEqual(delta?.additions,[budgetPath],'Only the authenticated Budget source addition may be projected');
             assert.ok(paths.includes(budgetPath),'The current Budget source is required before historical projection');
             for(const ref of manifest){assert.deepEqual(Object.keys(ref).sort(),['path','sha256']);assert.equal(ref.sha256,hash(readSource(ref.path)),'Actual source hash must match its complete raw committed bytes');}
-            const historical=manifest.filter(ref=>ref.path!==budgetPath),additions=['src/lib/organization-resource-usage-policy.mjs','src/lib/organization-resource-usage-store.mjs','src/lib/plan-baseline-policy.mjs','src/lib/plan-import-document-curve.mjs','src/lib/plan-measurement-policy.mjs','src/lib/plan-measurement-source.mjs'];
-            assert.equal(historical.length,51,'The complete historical closure remains fifty-one paths');
-            assert.ok(additions.every(file=>historical.some(ref=>ref.path===file)),'Every one of the six original additions remains required');
+            const historical=manifest.filter(ref=>ref.path!==budgetPath),additions=['src/lib/organization-resource-usage-policy.mjs','src/lib/organization-resource-usage-store.mjs','src/lib/plan-baseline-policy.mjs','src/lib/plan-budget-csv-source.mjs','src/lib/plan-import-document-curve.mjs','src/lib/plan-measurement-policy.mjs','src/lib/plan-measurement-source.mjs'];
+            assert.equal(historical.length,52,'The complete historical closure remains fifty-two paths');
+            assert.ok(additions.every(file=>historical.some(ref=>ref.path===file)),'Every one of the seven reviewed additions remains required');
             const previousPaths=historical.map(ref=>ref.path).filter(file=>!additions.includes(file));assert.equal(previousPaths.length,45);
             assert.equal(hash(JSON.stringify(previousPaths)),'7b80374f19fbef78313555d34f04ebe46d415a0005e60cb2feed08079896bdb1');
             const source=manifest.find(ref=>ref.path===budgetPath);
@@ -144,9 +144,9 @@ jobs:
             const delta=contract.planBudgetCurrentRevision.sourceSetDeltas.find(row=>row.family==='UNIT');assert.deepEqual(delta?.additions,[budgetPath],'Only the authenticated Budget source addition may be projected');
             assert.ok(paths.includes(budgetPath),'The current Budget source is required before historical projection');
             for(const ref of manifest){assert.deepEqual(Object.keys(ref).sort(),['path','sha256']);assert.equal(ref.sha256,hash(readSource(ref.path)),'Actual source hash must match its complete raw committed bytes');}
-            const historical=manifest.filter(ref=>ref.path!==budgetPath),additions=['src/lib/organization-resource-usage-policy.mjs','src/lib/organization-resource-usage-store.mjs','src/lib/plan-baseline-policy.mjs','src/lib/plan-import-document-curve.mjs','src/lib/plan-measurement-policy.mjs','src/lib/plan-measurement-source.mjs'];
-            assert.equal(historical.length,51,'The complete historical closure remains fifty-one paths');
-            assert.ok(additions.every(file=>historical.some(ref=>ref.path===file)),'Every one of the six original additions remains required');
+            const historical=manifest.filter(ref=>ref.path!==budgetPath),additions=['src/lib/organization-resource-usage-policy.mjs','src/lib/organization-resource-usage-store.mjs','src/lib/plan-baseline-policy.mjs','src/lib/plan-budget-csv-source.mjs','src/lib/plan-import-document-curve.mjs','src/lib/plan-measurement-policy.mjs','src/lib/plan-measurement-source.mjs'];
+            assert.equal(historical.length,52,'The complete historical closure remains fifty-two paths');
+            assert.ok(additions.every(file=>historical.some(ref=>ref.path===file)),'Every one of the seven reviewed additions remains required');
             const previousPaths=historical.map(ref=>ref.path).filter(file=>!additions.includes(file));assert.equal(previousPaths.length,45);
             assert.equal(hash(JSON.stringify(previousPaths)),'7b80374f19fbef78313555d34f04ebe46d415a0005e60cb2feed08079896bdb1');
             const source=manifest.find(ref=>ref.path===budgetPath);
