@@ -266,9 +266,16 @@ test('expired transport purpose is consumed and cannot authorize a standalone in
  assert.equal(f.calls.filter(call=>call.method==='POST').length,0);
 });
 
-test('expired runtime transport neither enters template administration nor exposes setup or template mutations',async()=>{
+test('expired runtime transport exposes no setup or template mutation, and the catalogue opens only for a connected Cloud number',async()=>{
  const f=await expiredTransportFixture(),scoped=await f.runtime();f.calls.length=0;
- await assert.rejects(f.base.forOwnTemplateAdministration({capability:await f.capability(),connection:f.connection,token:f.token,beforeExternal:f.fence,context:f.context,blueprintKey:'open_attendance_reminder'}),{code:'META_OWN_COMPANY_PHONE_REJECTED'});
+ const administration=async()=>f.base.forOwnTemplateAdministration({capability:await f.capability(),connection:f.connection,token:f.token,beforeExternal:f.fence,context:f.context,blueprintKey:'open_attendance_reminder'});
+ // Connected, Cloud API, outside the Business app: the lapsed code does not close the catalogue.
+ const catalogue=await administration();
+ assert.equal(typeof catalogue.createTemplate,'function');assert.equal(catalogue.requestCode,undefined);assert.equal(catalogue.verifyCode,undefined);
+ for(const [apply,restore] of [[()=>{f.phone.code_verification_status='NOT_VERIFIED';},()=>{f.phone.code_verification_status='EXPIRED';}],[()=>{f.state.registered=false;},()=>{f.state.registered=true;}],[()=>{f.phone.is_on_biz_app=true;},()=>{f.phone.is_on_biz_app=false;}],[()=>{f.phone.platform_type='ON_PREMISE';},()=>{f.phone.platform_type='CLOUD_API';}]]){
+  apply();await assert.rejects(administration());restore();
+ }
+ f.calls.length=0;
  for(const execute of [()=>scoped.subscribe({token:f.token,wabaId:f.policy.wabaId}),()=>scoped.register({token:f.token,phoneNumberId:f.policy.phoneNumberId,pin:'123456'}),()=>scoped.templates({token:f.token,wabaId:f.policy.wabaId}),()=>scoped.createTemplate({token:f.token,wabaId:f.policy.wabaId,definition:{}}),()=>scoped.sendTemplate({...reply(f),message:{}})])await assert.rejects(execute,{code:'META_OWN_COMPANY_ADAPTER_UNAVAILABLE'});
  assert.ok(f.calls.every(call=>call.method==='GET'&&!call.path.endsWith('/message_templates')));
 });

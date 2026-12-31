@@ -94,17 +94,27 @@ test('lost provider ACK is recorded honestly and subsequent recovery is GET-only
  const original=f.audits.get(unknown.receiptId);assert.equal(original.metadata.requestDigest,digest(normalizeOwnTemplateCommand(submit)));assert.equal(original.metadata.action,'SUBMIT_OWN_TEMPLATE');
 });
 
-test('an expired ownership code cannot authorize submission of a new template',async()=>{
+test('a connected Cloud number whose ownership code lapsed submits one new template, and nothing else relaxes',async()=>{
  const f=await fixture();await f.send(f.body('PREPARE_OWN_TEMPLATE'));f.phone.code_verification_status='EXPIRED';
+ for(const [apply,restore] of [[()=>{f.graphState.registered=false;},()=>{f.graphState.registered=true;}],[()=>{f.phone.is_on_biz_app=true;},()=>{f.phone.is_on_biz_app=false;}],[()=>{f.phone.platform_type='ON_PREMISE';},()=>{f.phone.platform_type='CLOUD_API';}]]){
+  apply();const denied=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));assert.equal(denied.state,'REJECTED');assert.equal(denied.submissionState,null);assert.equal(f.postCount(),0);restore();
+ }
+ const result=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
+ assert.equal(result.state,'RECORDED');assert.equal(result.submissionState,'SUBMITTED');assert.equal(result.providerConfirmed,true);assert.equal(result.providerStatus,'PENDING');assert.equal(result.code,null);
+ assert.equal(f.postCount(),1);
+});
+
+test('an unverified ownership code cannot authorize submission of a new template',async()=>{
+ const f=await fixture();await f.send(f.body('PREPARE_OWN_TEMPLATE'));f.phone.code_verification_status='NOT_VERIFIED';
  const result=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
  assert.equal(result.state,'REJECTED');assert.equal(result.submissionState,null);
  assert.equal(result.code,'META_OWN_COMPANY_PHONE_REJECTED');assert.equal(result.providerConfirmed,false);
  assert.equal(f.postCount(),0);assert.equal(f.calls.some(call=>call.path.endsWith('/message_templates')),false);
 });
 
-test('pre-create expired phone denial preserves DRAFT for participant_onboarding_v1 and submits cleanly once official verification returns',async()=>{
+test('pre-create unverified phone denial preserves DRAFT for participant_onboarding_v1 and submits cleanly once official verification returns',async()=>{
  const key='participant_onboarding_v1',f=await fixture({blueprintKey:key});
- await f.send(f.body('PREPARE_OWN_TEMPLATE'));f.phone.code_verification_status='EXPIRED';
+ await f.send(f.body('PREPARE_OWN_TEMPLATE'));f.phone.code_verification_status='NOT_VERIFIED';
  const first=f.body('SUBMIT_OWN_TEMPLATE'),denied=await f.send(first);
  assert.equal(denied.state,'REJECTED');assert.equal(denied.saved,false);assert.equal(denied.definitive,true);
  assert.equal(denied.submissionState,null);assert.equal(denied.providerConfirmed,false);assert.equal(denied.code,'META_OWN_COMPANY_PHONE_REJECTED');
@@ -256,10 +266,10 @@ test('any failure at or after createTemplate POST stays SUBMISSION_UNKNOWN and r
  }
 });
 
-test('chained pre-create EXPIRED denial, verified lost POST ACK and EXPIRED GET-only recovery finish at observationRevision 3 with one POST',async()=>{
+test('chained pre-create unverified denial, verified lost POST ACK and EXPIRED GET-only recovery finish at observationRevision 3 with one POST',async()=>{
  const key='participant_onboarding_v1',f=await fixture({blueprintKey:key});
  await f.send(f.body('PREPARE_OWN_TEMPLATE'));
- f.phone.code_verification_status='EXPIRED';
+ f.phone.code_verification_status='NOT_VERIFIED';
  const first=await f.send(f.body('SUBMIT_OWN_TEMPLATE'));
  assert.equal(first.state,'REJECTED');assert.equal(first.submissionState,null);assert.equal(first.code,'META_OWN_COMPANY_PHONE_REJECTED');
  assert.equal(f.postCount(),0);assert.equal(f.connection.metadata.ownCompanyTemplateDrafts[key].state,'DRAFT');

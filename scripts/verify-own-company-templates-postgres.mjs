@@ -51,6 +51,8 @@ try{
  assert.equal(auditAfter.lastObservation.providerMutationAuthorized,false);assert.equal(recovered.sendingAccepted,false);
  checks.push('expired-code-recovery-rechecks-cloud-phone-and-subscription-one-named-GET-without-provider-mutation');
  await store.command(session,input('PREPARE_OWN_TEMPLATE',randomUUID(),null,'participant_onboarding_v1'));
+ // A lapsed code on a connected Cloud number no longer closes the catalogue; an unverified one still does.
+ f.phone.code_verification_status='NOT_VERIFIED';
  const expiredSubmit=input('SUBMIT_OWN_TEMPLATE',randomUUID(),null,'participant_onboarding_v1'),deniedSubmit=await store.command(session,expiredSubmit);
  assert.equal(deniedSubmit.state,'REJECTED');assert.equal(deniedSubmit.submissionState,null);assert.equal(deniedSubmit.code,'META_OWN_COMPANY_PHONE_REJECTED');assert.equal(creates,1);
  assert.equal((await readChannel()).metadata.ownCompanyTemplateDrafts.participant_onboarding_v1.state,'DRAFT');

@@ -62,15 +62,20 @@ export default async function DailyReportPage({searchParams}){
   {report.truncated&&<p className={styles.warning}>Hay más de 200 registros en alguna sección; se muestran los primeros.</p>}
   {notice&&<section className={styles.daily} id="aviso-diario" aria-labelledby="aviso-diario-titulo" data-attendance-notice={notice.enabled?'on':'off'}>
    <h2 id="aviso-diario-titulo">Aviso diario por WhatsApp</h2>
-   <p>De lunes a sábado, a las 9:30, quienes dirigen la obra reciben un WhatsApp si a esa hora hay personas habilitadas para fichar que todavía no registraron su ingreso. El mensaje no nombra a nadie: lleva a la cuenta para ver quiénes son. Lo recibe sólo quien tiene su número vinculado y autorizó avisos en Mi WhatsApp.</p>
-   <p className={styles.dailyState}>Estado: <strong>{notice.enabled?'Activado':'Desactivado'}</strong></p>
+   <p>De lunes a sábado, a la hora que elijas, quienes dirigen la obra reciben un WhatsApp si a esa hora hay personas habilitadas para fichar que todavía no registraron su ingreso. El mensaje no nombra a nadie: lleva a la cuenta para ver quiénes son. Lo recibe sólo quien tiene su número vinculado y autorizó avisos en Mi WhatsApp.</p>
+   <p className={styles.dailyState}>Estado: <strong>{notice.enabled?`Activado, a las ${Number(notice.time.slice(0,2))}:${notice.time.slice(3)}`:'Desactivado'}</strong></p>
    {!notice.channelReady&&<p className={styles.dailyNote}>El WhatsApp de la empresa no está activo para esta obra; mientras tanto no sale ningún aviso.</p>}
-   {notice.channelReady&&!notice.templateApproved&&<p className={styles.dailyNote}>El texto del aviso todavía espera la aprobación de WhatsApp. Podés dejarlo activado: empieza a salir cuando esté aprobado.</p>}
+   {notice.channelReady&&!notice.templateApproved&&<p className={styles.dailyNote}>El texto del aviso todavía no está aprobado por WhatsApp. Podés dejarlo activado: empieza a salir cuando lo aprueben.</p>}
    {outcome==='ok'&&<p className={styles.dailyDone} role="status">Cambio guardado.</p>}
    {outcome==='cambio'&&<p className={styles.warning} role="alert">Otra persona cambió este aviso recién. Revisá el estado y probá otra vez.</p>}
    {outcome==='permiso'&&<p className={styles.warning} role="alert">Sólo un administrador de la empresa puede cambiar este aviso.</p>}
    {outcome==='error'&&<p className={styles.warning} role="alert">No se pudo guardar el cambio. Probá otra vez.</p>}
-   {notice.canManage?<form action={attendanceNoticeAction}><input type="hidden" name="obra" value={query.projectId}/><input type="hidden" name="acceso" value={query.scope}/><input type="hidden" name="revision" value={notice.revision}/><input type="hidden" name="estado" value={notice.enabled?'desactivar':'activar'}/><button className={notice.enabled?styles.dailyOff:styles.askButton} type="submit">{notice.enabled?'Desactivar aviso diario':'Activar aviso diario'}</button></form>:<p className={styles.dailyNote}>Lo activa o desactiva un administrador de la empresa.</p>}
+   {notice.canManage?<form className={styles.dailyForm} action={attendanceNoticeAction}>
+    <input type="hidden" name="obra" value={query.projectId}/><input type="hidden" name="acceso" value={query.scope}/><input type="hidden" name="revision" value={notice.revision}/>
+    <label className={styles.dailyLabel} htmlFor="aviso-diario-hora">Hora del aviso</label>
+    <select className={styles.dailySelect} id="aviso-diario-hora" name="hora" defaultValue={notice.time}>{notice.times.map(time=><option key={time} value={time}>{Number(time.slice(0,2))}:{time.slice(3)}</option>)}</select>
+    {notice.enabled?<><button className={styles.askButton} type="submit" name="estado" value="guardar">Guardar hora</button><button className={styles.dailyOff} type="submit" name="estado" value="desactivar">Desactivar aviso diario</button></>:<button className={styles.askButton} type="submit" name="estado" value="activar">Activar aviso diario</button>}
+   </form>:<p className={styles.dailyNote}>Lo activa o desactiva un administrador de la empresa.</p>}
   </section>}
   <footer className={styles.foot}>Armado con lo registrado en ObraSaaS hasta el momento de la consulta. Horarios de Argentina.</footer>
  </article>;
