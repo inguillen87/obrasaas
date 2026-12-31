@@ -108,7 +108,25 @@ async function visibleElementClick(page,handle){
   assert.ok(await page.evaluate(node=>node.isConnected&&node.getClientRects().length>0&&!node.closest('[hidden],[inert],[aria-hidden="true"]'),element),'Disclosure summary must already be visible');await element.click();await summary.dispose();
  }
  assert.ok(await page.evaluate(node=>node.isConnected&&node.getClientRects().length>0&&!node.closest('[hidden],[inert],[aria-hidden="true"]'),handle),'Click target must be visible in the current screen');
+ // A person taps what is on screen: wait until the target stops moving and is the
+ // element actually under the pointer. This never clicks twice or bypasses the UI.
+ await settledClickTarget(page,handle);
  await handle.click();
+}
+async function settledClickTarget(page,handle){
+ try{
+  await page.waitForFunction(node=>{
+   if(!node?.isConnected)return false;
+   const box=node.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2;
+   if(x<0||y<0||x>=innerWidth||y>=innerHeight){node.scrollIntoView({block:'center',inline:'center',behavior:'instant'});return false;}
+   const now=[box.left,box.top,box.width,box.height].join('|'),state=window.__clickTarget?.node===node?window.__clickTarget:window.__clickTarget={node,rect:'',frames:0};
+   state.frames=state.rect===now?state.frames+1:0;state.rect=now;
+   const hit=document.elementFromPoint(x,y);return state.frames>=2&&Boolean(hit)&&(node.contains(hit)||hit.contains(node));
+  },{polling:'raf',timeout:15000},handle);
+ }catch(error){
+  const observed=await page.evaluate(node=>{const box=node.getBoundingClientRect(),hit=document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);return {connected:node.isConnected,text:node.textContent.trim().slice(0,80),box:[box.left,box.top,box.width,box.height].map(Math.round),viewport:[innerWidth,innerHeight],hit:hit?hit.tagName+'.'+String(hit.className).slice(0,80):null};},handle);
+  throw new Error('Click target never settled: '+JSON.stringify(observed),{cause:error});
+ }
 }
 async function click(page,label){
  const hiddenScreen=await page.evaluate(text=>{const matches=[...document.querySelectorAll('button')].filter(button=>!button.disabled&&(button.textContent.trim()===text||button.hasAttribute('aria-pressed')&&button.querySelector('span')?.textContent.trim()===text));if(matches.some(button=>!button.closest('[hidden]')))return null;return matches[0]?.closest('[data-workspace-screen]')?.dataset.workspaceScreen||null;},label);
@@ -608,7 +626,10 @@ try{
  if(server.exitCode===null){if(process.platform==='win32')await new Promise(resolve=>{const kill=spawn('taskkill',['/PID',String(server.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});kill.on('exit',resolve);kill.on('error',resolve);});else{try{process.kill(-server.pid,'SIGTERM');}catch{}}}
  for(let attempt=0;!serverClosed&&attempt<200;attempt++)await pause(50);
  assert.equal(serverClosed,true,'Identity UI fixture server did not stop');
- assert.equal(path.dirname(path.resolve(fixture)),path.resolve(root,'.vercel'));rmSync(fixture,{recursive:true,force:true});assert.equal(existsSync(fixture),false);
+ assert.equal(path.dirname(path.resolve(fixture)),path.resolve(root,'.vercel'));
+ // A closing Next worker may write once more after the first removal; the directory must still end absent.
+ for(let attempt=0;attempt<5;attempt++){rmSync(fixture,{recursive:true,force:true});await pause(100);if(!existsSync(fixture))break;}
+ assert.equal(existsSync(fixture),false,'Identity UI fixture must be removed');
  if(resultProof){
   assert.deepEqual(sourceIdentity(),identityBefore,'Identity UI source changed before cleanup');
   const proof={...resultProof,fixtureRemoved:true,browserClosed:true,serverStopped:true};

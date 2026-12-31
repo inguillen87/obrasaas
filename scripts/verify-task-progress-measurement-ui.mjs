@@ -106,6 +106,8 @@ async function check(page,contains){
 async function idle(page){await page.waitForFunction(()=>!document.querySelector('[data-measurement-editor] button[type=submit]')||!document.querySelector('[data-measurement-editor] button[type=submit]').textContent.includes('Guardando'));await wait(80);}
 async function references(page){return page.evaluate(()=>window.__journal.list('a'.repeat(64)));}
 async function layout(page,width){
+ // A saved operation keeps its transient recovery entry until its receipt settles.
+ await page.waitForFunction(()=>!document.querySelector('[aria-labelledby="pending-receipts-title"] li'),{timeout:15000});
  const result=await page.evaluate(()=>({width:innerWidth,documentWidth:document.documentElement.scrollWidth,targets:[...document.querySelectorAll('main button,main input:not([type=checkbox]),main select,main textarea,main label:has(input[type=checkbox])')].filter(node=>node.getClientRects().length).map(node=>({tag:node.tagName,text:node.textContent.slice(0,100),width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height}))}));
  assert.equal(result.width,width);assert.ok(result.documentWidth<=width,'Horizontal overflow at '+width);assert.ok(result.targets.every(target=>target.height>=44&&target.width>=44),'Small target '+JSON.stringify(result.targets.filter(target=>target.height<44||target.width<44)));return result;
 }

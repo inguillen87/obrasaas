@@ -103,9 +103,11 @@ try{
     const geometry=await page.$$eval('[data-brand="obrasaas-v3"]',nodes=>nodes.map(node=>{
       const rect=node.getBoundingClientRect(),ancestors=[];for(let current=node;current;current=current.parentElement)ancestors.push(current);
       const visible=rect.width>0&&rect.height>0&&ancestors.every(current=>{const style=getComputedStyle(current);return style.display!=='none'&&style.visibility!=='hidden'&&Number(style.opacity)>0;});
-      return {text:node.textContent.replace(/\s/g,''),visible,width:rect.width,height:rect.height,font:getComputedStyle(node.querySelector('strong')).fontFamily,fontSize:parseFloat(getComputedStyle(node.querySelector('strong')).fontSize),markHeight:node.querySelector('svg').getBoundingClientRect().height};
+      return {region:node.closest('header')?'header':node.closest('footer')?'footer':'main',text:node.textContent.replace(/\s/g,''),visible,width:rect.width,height:rect.height,font:getComputedStyle(node.querySelector('strong')).fontFamily,fontSize:parseFloat(getComputedStyle(node.querySelector('strong')).fontSize),markHeight:node.querySelector('svg').getBoundingClientRect().height};
     }));
-    assert.ok(geometry.length>=(route==='/'?3:1),route+' canonical brand count');
+    // The landing keeps one logo in its header and one in its footer; the hero no longer repeats it.
+    if(route==='/')assert.deepEqual(geometry.map(item=>item.region).sort(),['footer','header'],'/ canonical brand regions');
+    assert.ok(geometry.length>=1,route+' canonical brand count');
     assert.ok(geometry.every(item=>item.visible&&item.text==='ObraSaaS'&&item.font.includes('Manrope')&&item.fontSize>=18&&item.markHeight>=28),route+' '+width+' visible brand');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,route+' '+width+' overflow');
     const fonts=await platformFonts(session,'[data-brand="obrasaas-v3"] strong');assert.ok(fonts.some(font=>font.isCustomFont&&font.familyName.startsWith('Manrope')&&font.glyphCount>0),'Brand rendered with local custom Manrope');
