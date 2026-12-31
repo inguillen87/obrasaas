@@ -62,14 +62,14 @@ export const ownCompanyChannel=connection=>Boolean(connection?.metadata)&&Object
 const ownTransportGates=['app','secret','version','vault','callback'];
 const transportReady=(readiness,connection)=>ownCompanyChannel(connection)?ownTransportGates.every(key=>readiness?.gates?.[key]===true):metaCustomerTransportReady(readiness);
 const projectChannel=(connection,project,organizationId)=>ownCompanyChannel(connection)?connection.company?.mode==='COMPANY'&&connection.company.targetProjectId===project.id&&connection.company.organizationId===organizationId:connection.projectId===project.id;
-function approvedOwnDefinition(connection,key,environment,time){
+export function approvedOwnCompanyTemplate(connection,key,environment=process.env,time=Date.now()){
  const definition=buildCustomerTemplate(connection,key),draft=connection.metadata.ownCompanyTemplateDrafts?.[key];let policy=null;
  try{policy=ownCompanyConnectionPolicy(connection,environment,time);}catch(error){if(!(error instanceof WorkspaceError))throw error;}
  if(!policy||!draft||draft.grantDigest!==policy.grantDigest||draft.state!=='SUBMITTED'||draft.providerStatus!=='APPROVED'||draft.providerCategory!=='UTILITY'||draft.definition?.name!==definition.name||draft.definition?.contentSha256!==definition.contentSha256||!/^\d{5,32}$/.test(draft.providerId||'')||!Number.isSafeInteger(draft.observationRevision)||draft.observationRevision<1||draft.lastConfirmedObservation?.source!=='PROVIDER_READBACK'||String(draft.lastConfirmedObservation.providerId)!==String(draft.providerId))throw new WorkspaceError('META_CUSTOMER_TEMPLATE_APPROVAL_REQUIRED',409);
  return {definition,providerId:draft.providerId,observationRevision:draft.observationRevision,grantDigest:policy.grantDigest};
 }
 function approvedDefinition(connection,project,key,environment=process.env,time=Date.now()){
- if(ownCompanyChannel(connection))return approvedOwnDefinition(connection,key,environment,time);
+ if(ownCompanyChannel(connection))return approvedOwnCompanyTemplate(connection,key,environment,time);
  const definition=buildCustomerTemplate(connection,key),draft=connection.metadata?.customerTemplateDrafts?.[key];
  if(project.metadata?.metaSignup?.id!==connection.metadata?.customerSignupId||!draft||draft.state!=='SUBMITTED'||draft.providerStatus!=='APPROVED'||draft.providerCategory!=='UTILITY'||draft.definition?.name!==definition.name||draft.definition?.contentSha256!==definition.contentSha256||!/^\d{5,32}$/.test(draft.providerId||''))throw new WorkspaceError('META_CUSTOMER_TEMPLATE_APPROVAL_REQUIRED',409);
  return {definition,providerId:draft.providerId,observationRevision:draft.observationRevision};

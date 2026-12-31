@@ -6,6 +6,8 @@ import {WorkspaceError} from '../../../../lib/workspace-policy.mjs';
 import {createDailyReport,dailyReportQuery,dailyReportShareText,dailyReportSummary,shiftDate,DAILY_REPORT_ZONE} from '../../../api/_ai/daily-report.mjs';
 import {QUESTION_EXAMPLES,QUESTION_MAX_LENGTH,STANDING_TOPICS,answerQuestion,answerStanding,questionDays,questionPeriod,questionText,questionTopic} from '../../../api/_ai/daily-questions.mjs';
 import {CopyButton,PrintButton} from './print-button';
+import {productionAttendanceNotice} from '../../../api/_ai/attendance-notice-runtime.mjs';
+import {attendanceNoticeAction} from './actions';
 import {ReportPhoto} from './photo';
 import styles from './parte.module.css';
 export const dynamic='force-dynamic';
@@ -22,21 +24,22 @@ function Problem({error}){
 }
 async function load(searchParams){
  try{
-  const params=await searchParams,query=dailyReportQuery(params),session=await verifyWorkspaceSession(await headers()),store=createDailyReport({workspace:productionWorkspace}),report=await store.read(session,query),question=questionText(params?.pregunta);
-  if(!question)return {query,report,question};
+  const params=await searchParams,query=dailyReportQuery(params),session=await verifyWorkspaceSession(await headers()),store=createDailyReport({workspace:productionWorkspace}),report=await store.read(session,query),question=questionText(params?.pregunta),outcome=typeof params?.aviso==='string'?params.aviso:'';
+  let notice=null;try{notice=await productionAttendanceNotice.read(session,query);}catch(error){if(!(error instanceof WorkspaceError))console.error('ATTENDANCE_NOTICE_UNAVAILABLE');}
+  if(!question)return {query,report,question,notice,outcome};
   // La respuesta sale de los mismos partes, uno por día y de a uno, sin consultas nuevas.
   try{
    const topic=questionTopic(question);
-   if(STANDING_TOPICS.includes(topic))return {query,report,question,answer:answerStanding(topic,await store.standing(session,query))};
+   if(STANDING_TOPICS.includes(topic))return {query,report,question,notice,outcome,answer:answerStanding(topic,await store.standing(session,query))};
    const period=questionPeriod(question,query.today,query.date),reports=[];
    for(const date of questionDays(period))reports.push(date===query.date?report:await store.read(session,{...query,date}));
-   return {query,report,question,answer:answerQuestion({question,topic,period,today:query.today},reports)};
-  }catch(error){if(!(error instanceof WorkspaceError))console.error('DAILY_QUESTION_UNAVAILABLE');return {query,report,question,answerFailed:true};}
+   return {query,report,question,notice,outcome,answer:answerQuestion({question,topic,period,today:query.today},reports)};
+  }catch(error){if(!(error instanceof WorkspaceError))console.error('DAILY_QUESTION_UNAVAILABLE');return {query,report,question,notice,outcome,answerFailed:true};}
  }
  catch(error){if(!(error instanceof WorkspaceError))console.error('DAILY_REPORT_UNAVAILABLE');return {error};}
 }
 export default async function DailyReportPage({searchParams}){
- const {query,report,error,question,answer,answerFailed}=await load(searchParams);
+ const {query,report,error,question,answer,answerFailed,notice,outcome}=await load(searchParams);
  if(!report)return <Problem error={error}/>;
  const share=dailyReportShareText(report,longDate(report.date));
  const link=(date,ask)=>'/cuenta/parte?'+new URLSearchParams({obra:query.projectId,acceso:query.scope,fecha:date,...(ask?{pregunta:ask}:{})})+(ask?'#consulta':'');
@@ -57,6 +60,18 @@ export default async function DailyReportPage({searchParams}){
   <Block title="Fotos, audios y videos" count={report.evidence.length} empty="Sin registros de obra."><ul className={styles.media}>{report.evidence.map((row,index)=><li key={index} data-has-photo={row.photo||undefined}>{row.photo&&<ReportPhoto projectId={query.projectId} scope={query.scope} evidenceId={row.id} alt={row.caption||row.task||row.kind} className={styles.photo}/>}<strong>{row.task||row.kind}</strong>{row.caption&&<p>{row.caption}</p>}<small>{row.kind} · {clock(row.at)}{row.worker&&' · '+row.worker}{!row.reviewed&&' · sin revisar'}</small></li>)}</ul></Block>
   <Block title="Incidencias" count={report.issues.length} empty="Sin incidencias informadas."><ul className={styles.list}>{report.issues.map((row,index)=><li key={index}><strong>{row.title}</strong>{row.description&&<p>{row.description}</p>}<small>{row.open?'Abierta':'Resuelta'} · {clock(row.at)}{row.sector&&' · '+row.sector}</small></li>)}</ul></Block>
   {report.truncated&&<p className={styles.warning}>Hay más de 200 registros en alguna sección; se muestran los primeros.</p>}
+  {notice&&<section className={styles.daily} id="aviso-diario" aria-labelledby="aviso-diario-titulo" data-attendance-notice={notice.enabled?'on':'off'}>
+   <h2 id="aviso-diario-titulo">Aviso diario por WhatsApp</h2>
+   <p>De lunes a sábado, a las 9:30, quienes dirigen la obra reciben un WhatsApp si a esa hora hay personas habilitadas para fichar que todavía no registraron su ingreso. El mensaje no nombra a nadie: lleva a la cuenta para ver quiénes son. Lo recibe sólo quien tiene su número vinculado y autorizó avisos en Mi WhatsApp.</p>
+   <p className={styles.dailyState}>Estado: <strong>{notice.enabled?'Activado':'Desactivado'}</strong></p>
+   {!notice.channelReady&&<p className={styles.dailyNote}>El WhatsApp de la empresa no está activo para esta obra; mientras tanto no sale ningún aviso.</p>}
+   {notice.channelReady&&!notice.templateApproved&&<p className={styles.dailyNote}>El texto del aviso todavía espera la aprobación de WhatsApp. Podés dejarlo activado: empieza a salir cuando esté aprobado.</p>}
+   {outcome==='ok'&&<p className={styles.dailyDone} role="status">Cambio guardado.</p>}
+   {outcome==='cambio'&&<p className={styles.warning} role="alert">Otra persona cambió este aviso recién. Revisá el estado y probá otra vez.</p>}
+   {outcome==='permiso'&&<p className={styles.warning} role="alert">Sólo un administrador de la empresa puede cambiar este aviso.</p>}
+   {outcome==='error'&&<p className={styles.warning} role="alert">No se pudo guardar el cambio. Probá otra vez.</p>}
+   {notice.canManage?<form action={attendanceNoticeAction}><input type="hidden" name="obra" value={query.projectId}/><input type="hidden" name="acceso" value={query.scope}/><input type="hidden" name="revision" value={notice.revision}/><input type="hidden" name="estado" value={notice.enabled?'desactivar':'activar'}/><button className={notice.enabled?styles.dailyOff:styles.askButton} type="submit">{notice.enabled?'Desactivar aviso diario':'Activar aviso diario'}</button></form>:<p className={styles.dailyNote}>Lo activa o desactiva un administrador de la empresa.</p>}
+  </section>}
   <footer className={styles.foot}>Armado con lo registrado en ObraSaaS hasta el momento de la consulta. Horarios de Argentina.</footer>
  </article>;
 }
