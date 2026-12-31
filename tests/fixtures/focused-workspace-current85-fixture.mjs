@@ -32,7 +32,7 @@ function literalTap(names){return Buffer.from('TAP version 13\n'+names.map((name
 function fact(c,pathValue,projectId=null){return{width:c.width,role:c.role,mode:c.mode,path:pathValue,method:'GET',projectId};}
 function projection(requests){
  const indices=[];let home=0;
- requests.forEach((r,index)=>{if(r.mode.startsWith('home-')||r.mode.startsWith('identity-'))return;if(r.mode==='navigation'&&r.path==='/api/identity/operations-status'){home++;return;}indices.push(index);});
+ requests.forEach((r,index)=>{if(r.mode.startsWith('home-')||r.mode.startsWith('identity-'))return;if(r.mode==='navigation'&&r.path==='/api/identity/operations-status'){home++;return;}if(r.mode==='navigation'&&r.path==='/api/identity/daily-alerts')return;indices.push(index);});
  return{baseChecks:59,selectedRequestCount:406,selectedRequestIndices:indices,frozenRequestMatrixSha256:CURRENT85_SPEC.frozenHistory.legacy59MatrixSha256Declared,navigationHomeObservedReads:home,navigationHomeSourceInitialContexts:4,navigationHomeTimerReadsHaveNoFittedExactCount:true,rawNeverRewritten:true,raw59Or77Fabricated:false};
 }
 
