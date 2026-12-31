@@ -56642,7 +56642,7 @@ export const PLAN_BUDGET_CURRENT_REVISION=Object.freeze({
       {
         "pointer": "/packageLockSha256",
         "before": "efc8bb1f69a79a087c7e374e6028bc944707393d91ec19d0f548592d489dc71a",
-        "after": "dbcf1654bf390d12db18c5bed1eeef530bfd2a8daada58ee3475aa4999b6caea"
+        "after": "56a7d914c9f4048d99aef6502f03b2fffe5b6172a7623cfb73ae9060d0a5c8d6"
       },
       {
         "pointer": "/planBudgetCurrentRevision/browser/investmentSourceCount",

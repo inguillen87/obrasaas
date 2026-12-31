@@ -3,7 +3,7 @@
   "sourceCommit": "61d316a8983c268d43f8af6de10df9743a46278e",
   "sourceWorkflowGitBlobSha256": "f61343f8ec83df2ca814a4fb770eed8d78b18ab2f80f95b4e9e2b84d0f5e89ed",
   "sourceWorkflowCheckoutSha256": "f61343f8ec83df2ca814a4fb770eed8d78b18ab2f80f95b4e9e2b84d0f5e89ed",
-  "packageLockSha256": "dbcf1654bf390d12db18c5bed1eeef530bfd2a8daada58ee3475aa4999b6caea",
+  "packageLockSha256": "56a7d914c9f4048d99aef6502f03b2fffe5b6172a7623cfb73ae9060d0a5c8d6",
   "requirementsSha256": "c7c242770337d501756cdde2437ad8e7cdc0e5d7d269481beac6e1f1abafb34d",
   "workflow": {
     "name": "Authorized workspace acceptance",
@@ -96045,7 +96045,7 @@
         {
           "pointer": "/packageLockSha256",
           "before": "efc8bb1f69a79a087c7e374e6028bc944707393d91ec19d0f548592d489dc71a",
-          "after": "dbcf1654bf390d12db18c5bed1eeef530bfd2a8daada58ee3475aa4999b6caea"
+          "after": "56a7d914c9f4048d99aef6502f03b2fffe5b6172a7623cfb73ae9060d0a5c8d6"
         },
         {
           "pointer": "/planBudgetCurrentRevision/browser/investmentSourceCount",
