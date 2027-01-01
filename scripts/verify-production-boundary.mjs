@@ -138,7 +138,11 @@ try {
     for(const text of publicIdentityText)assert.ok(identity.text.includes(text),'Public identity at '+width+': '+text);
     const footerHeight=await page.$eval('footer',node=>node.getBoundingClientRect().height);
     if(width<=768)assert.ok(footerHeight<=400,'Mobile footer must remain compact at '+width+': '+footerHeight+'px');
-    assert.equal(await page.$$eval('footer a',links=>links.every(link=>link.getBoundingClientRect().height>=44)),true,'Footer touch targets at '+width);
+    // Up to 360 px the footer omits only the account link, which stays reachable in the header.
+    const footerLinks=await page.$$eval('footer a',links=>links.map(link=>({href:link.getAttribute('href'),rendered:link.getClientRects().length>0,height:link.getBoundingClientRect().height})));
+    assert.deepEqual(footerLinks.filter(link=>!link.rendered).map(link=>link.href),width<=360?['/cuenta']:[],'Footer links rendered at '+width);
+    if(width<=360)assert.equal(await page.$$eval('header a[href="/cuenta"]',links=>links.some(link=>link.getClientRects().length>0)),true,'Header account link at '+width);
+    assert.ok(footerLinks.filter(link=>link.rendered).every(link=>link.height>=44),'Footer touch targets at '+width);
     if([320,1280].includes(width))await (await page.$('footer')).screenshot({path:path.join(folder,`public-identity-${width}.png`)});
     publicIdentityViewports.push({width,javascript:false,visible:true,withinViewport:true,textWraps:true,footerHeight,touchTargetsAtLeast44:true});
   }

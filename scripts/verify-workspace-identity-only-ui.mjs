@@ -108,9 +108,9 @@ async function visibleElementClick(page,handle){
   assert.ok(await page.evaluate(node=>node.isConnected&&node.getClientRects().length>0&&!node.closest('[hidden],[inert],[aria-hidden="true"]'),element),'Disclosure summary must already be visible');await element.click();await summary.dispose();
  }
  assert.ok(await page.evaluate(node=>node.isConnected&&node.getClientRects().length>0&&!node.closest('[hidden],[inert],[aria-hidden="true"]'),handle),'Click target must be visible in the current screen');
- // A real pointer click needs a resting target: wait until its box and the page scroll repeat across frames.
+ // A real pointer click needs a resting target that nothing covers: wait until its box and the page scroll repeat across frames.
  // The observation is kept only to explain a failed run; it never replaces the rendered click.
- const resting=await page.evaluate(node=>new Promise(resolve=>{let previous='',stable=0,frames=0;const read=()=>{const box=node.getBoundingClientRect();return [Math.round(box.left),Math.round(box.top),Math.round(box.width),Math.round(box.height),Math.round(scrollX),Math.round(scrollY)].join(',');};const step=()=>{const current=read();stable=current===previous?stable+1:0;previous=current;frames++;if(stable>=3||frames>=120){const box=node.getBoundingClientRect(),hit=document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);resolve({box:current,frames,settled:stable>=3,hash:location.hash,target:node.tagName+':'+node.textContent.trim().slice(0,40),hit:hit?hit.tagName+':'+hit.textContent.trim().slice(0,40):null,hitIsTarget:Boolean(hit&&(hit===node||node.contains(hit)))});}else requestAnimationFrame(step);};requestAnimationFrame(step);}),handle);
+ const resting=await page.evaluate(node=>new Promise(resolve=>{let previous='',stable=0,frames=0;const read=()=>{const box=node.getBoundingClientRect();return [Math.round(box.left),Math.round(box.top),Math.round(box.width),Math.round(box.height),Math.round(scrollX),Math.round(scrollY)].join(',');};const step=()=>{const current=read();stable=current===previous?stable+1:0;previous=current;frames++;const box=node.getBoundingClientRect(),hit=document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);if(stable>=3&&hit&&(hit===node||node.contains(hit))||frames>=120){resolve({box:current,frames,settled:stable>=3,hash:location.hash,target:node.tagName+':'+node.textContent.trim().slice(0,40),hit:hit?hit.tagName+':'+hit.textContent.trim().slice(0,40):null,hitIsTarget:Boolean(hit&&(hit===node||node.contains(hit)))});}else requestAnimationFrame(step);};requestAnimationFrame(step);}),handle);
  if(active?.current)active.current.lastClick=resting;
  await handle.click();
 }
@@ -612,7 +612,10 @@ try{
  if(server.exitCode===null){if(process.platform==='win32')await new Promise(resolve=>{const kill=spawn('taskkill',['/PID',String(server.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});kill.on('exit',resolve);kill.on('error',resolve);});else{try{process.kill(-server.pid,'SIGTERM');}catch{}}}
  for(let attempt=0;!serverClosed&&attempt<200;attempt++)await pause(50);
  assert.equal(serverClosed,true,'Identity UI fixture server did not stop');
- assert.equal(path.dirname(path.resolve(fixture)),path.resolve(root,'.vercel'));rmSync(fixture,{recursive:true,force:true});assert.equal(existsSync(fixture),false);
+ assert.equal(path.dirname(path.resolve(fixture)),path.resolve(root,'.vercel'));
+ // A closing Next worker may write once more after the first removal; the directory must still end absent.
+ for(let attempt=0;attempt<5;attempt++){rmSync(fixture,{recursive:true,force:true});await pause(100);if(!existsSync(fixture))break;}
+ assert.equal(existsSync(fixture),false,'Identity UI fixture must be removed');
  if(resultProof){
   assert.deepEqual(sourceIdentity(),identityBefore,'Identity UI source changed before cleanup');
   const proof={...resultProof,fixtureRemoved:true,browserClosed:true,serverStopped:true};
