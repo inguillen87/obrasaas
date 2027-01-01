@@ -68,3 +68,8 @@ test('las porciones del consumo cubren el total y no dividen por cero',()=>{
  assert.deepEqual(shares.map(slice=>[slice.start,slice.size,slice.percent]),[[0,.75,75],[.75,.25,25]]);
  assert.equal(usageShares([{key:'a',label:'A',inputTokens:0,outputTokens:0}])[0].size,0);
 });
+test('con la sesión dormida el panel reintenta una sola vez y no revela nada',()=>{
+ const source=readFileSync(new URL('../src/app/(identity)/cuenta/plataforma/not-found.js',import.meta.url),'utf8');
+ assert.match(source,/if \(!isLoaded \|\| !isSignedIn \|\| retried\.current\) return;/);assert.match(source,/retried\.current = true;[\s\S]*router\.refresh\(\)/);
+ const shown=source.slice(source.indexOf('return <section'));assert.match(shown,/This page could not be found\./);assert.doesNotMatch(shown,/plataforma|administra|Centro de control/i);
+});
