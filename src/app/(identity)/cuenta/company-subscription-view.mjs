@@ -142,7 +142,7 @@ export function companySubscriptionView(value, expected = {}) {
     scope:value.scope,organizationId:value.organization.id,companyName:value.organization.name,observedAt:value.observedAt,observedAtLabel:dateLabel(value.observedAt),
     configurationReady:config.state === 'READY',catalogVersion:commercial.catalogVersion,commercial,offers,acceptance,attempt,recovery:value.recovery,termsVerified:false,
     planLabel:attempt?.planLabel || plans[subscription.plan],statusLabel,tone:trialCurrent || attempt?.paidCovered?'positive':'attention',
-    trialCurrent,trialExpiryLabel:subscription.trialEndsAt === null?null:dateLabel(subscription.trialEndsAt),
+    trialCurrent,trialDaysLeft:trialCurrent&&subscription.trialEndsAt!==null?Math.max(0,Math.ceil((Date.parse(subscription.trialEndsAt)-Date.parse(value.observedAt))/86400000)):null,trialExpiryLabel:subscription.trialEndsAt === null?null:dateLabel(subscription.trialEndsAt),
     paymentLabel:attempt?.paidCovered?'Pago confirmado para el período vigente.':attempt?.paymentConfirmed?'Hay un pago registrado; el período vigente requiere confirmación.':'Todavía no hay un pago confirmado.',
     purchaseEligible:value.recovery === null && config.state === 'READY' && (attempt === null && ['TRIALING','CANCELED'].includes(subscription.status) || closedAttempt === true),canBegin:false,
     canCancel:attempt?.canCancel === true,

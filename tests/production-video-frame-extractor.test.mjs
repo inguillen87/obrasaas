@@ -72,7 +72,12 @@ test('overlong, audio-only, unsupported codec and malformed containers fail clos
  for(const [buffer,mimeType] of [[mp4,'video/webm'],[Buffer.alloc(0),'video/mp4'],[Buffer.alloc(VIDEO_LIMITS.bytes+1),'video/mp4']])await assert.rejects(createVideoFrameExtractor()({buffer,mimeType}),{code:'FIELD_VIDEO_INPUT_INVALID'});
 });
 test('decoder deadline kills actual process and removes its private temporary input',async()=>{
+ // Carpeta temporal propia: otras pruebas en paralelo también crean obrasaas-video-* en la común.
+ const own=await mkdtemp(join(tmpdir(),'obrasaas-deadline-test-')),saved={TMPDIR:process.env.TMPDIR,TEMP:process.env.TEMP,TMP:process.env.TMP};
+ process.env.TMPDIR=process.env.TEMP=process.env.TMP=own;
+ try{
  const before=new Set((await readdir(tmpdir())).filter(name=>name.startsWith('obrasaas-video-')));
  await assert.rejects(createVideoFrameExtractor({timeoutMs:1})({buffer:mp4,mimeType:'video/mp4'}),{code:'FIELD_VIDEO_DECODE_TIMEOUT'});
  const remaining=(await readdir(tmpdir())).filter(name=>name.startsWith('obrasaas-video-')&&!before.has(name));assert.deepEqual(remaining,[]);
+ }finally{for(const [key,value] of Object.entries(saved)){if(value===undefined)delete process.env[key];else process.env[key]=value;}await rm(own,{recursive:true,force:true});}
 });
