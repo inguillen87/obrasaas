@@ -2125,18 +2125,18 @@ export function validateIntegratedIdentityWorkspaceContract(contract){
 function facts(actual,expected,label){
  requireLineage(plain(actual),'Actual '+label+' required');for(const [key,value]of Object.entries(expected))requireLineage(same(actual[key],value),'Current native fact differs: '+label+'.'+key);
 }
-// The published matrix keeps the notice that was current when it was reviewed. Actual
-// CURRENT evidence must carry its reviewed brand-free successor, and nothing else moves.
-const COMPANY_CURRENT_NOTICE=Object.freeze({published:'participant-external-ocr-v2',current:'participant-external-ocr-v3'});
-function currentCompanyCaseFacts(value){
- const rows=structuredClone(value.companyCurrentCaseFacts),noticed=rows.filter(row=>row.ocrNoticeVersion===COMPANY_CURRENT_NOTICE.published);
- requireLineage(noticed.length===1,'Exactly one published CURRENT case declares its OCR notice');noticed[0].ocrNoticeVersion=COMPANY_CURRENT_NOTICE.current;return rows;
+// The reviewed case matrix stays frozen. Only the automatic reading notice offered to people
+// advances, and its version is taken from the committed consent source, never from the proof.
+function companyCurrentCaseFacts(value,readSource){
+ const bytes=readSource('src/lib/participant-analysis-consent.mjs');requireLineage(Buffer.isBuffer(bytes),'Committed consent notice source required');
+ const declared=[...bytes.toString('utf8').matchAll(/^export const PARTICIPANT_AUTO_OCR_NOTICE_VERSION='(participant-external-ocr-v[1-9]\d*)';/gm)];requireLineage(declared.length===1,'Exactly one current automatic reading notice version required');
+ return value.companyCurrentCaseFacts.map(row=>Object.hasOwn(row,'ocrNoticeVersion')?{...structuredClone(row),ocrNoticeVersion:declared[0][1]}:structuredClone(row));
 }
 export function validateIntegratedCompanyCurrentNative(proof,contract,readSource){
  const value=revision(contract);if(!value)return null;verifyIntegratedIdentityCurrentSources(contract,readSource);
  const native=proof?.currentImageNative;facts(native,value.companyCurrentSummary,'COMPANY CURRENT');
  requireLineage(Array.isArray(native.cases)&&same(native.cases.map(row=>row?.name),value.companyCurrentCaseNames),'All seventeen actual COMPANY CURRENT cases are required in order');
- requireLineage(value.companyCurrentCaseFacts.length===17,'Exact current COMPANY case fact matrix required');native.cases.forEach((row,index)=>facts(row,currentCompanyCaseFacts(value)[index],'COMPANY CURRENT '+index));
+ requireLineage(value.companyCurrentCaseFacts.length===17,'Exact current COMPANY case fact matrix required');const expected=companyCurrentCaseFacts(value,readSource);native.cases.forEach((row,index)=>facts(row,expected[index],'COMPANY CURRENT '+index));
  const local=['scripts/lib/kyc-current-image-native.mjs','scripts/lib/synthetic-capture-quality.mjs','scripts/verify-company-channel-kyc-postgres.mjs','package.json','package-lock.json'].map(file=>({path:file,sha256:sha(readSource(file))}));requireLineage(same(native.sourceManifest,local),'Original CURRENT helper and parent native RAW source references required');
  requireLineage(native.identityCertified===false&&native.permissionsGranted===false&&native.humanAccepted===false&&native.realProviderCalls===0,'CURRENT capture cannot certify identity or grant permissions');
  return{version:1,cases:17,postgresExecuted:true,proofRewritten:false,realIdentityCertified:false};
@@ -2154,7 +2154,7 @@ export function validateIntegratedOwnCurrentNative(proof,contract,readSource){
 // emitted as native/browser evidence and do not claim a PostgreSQL execution.
 export function integratedCompanyCurrentShadowFixture(contract,readSource){
  const value=revision(contract);if(!value)return null;
- return{...structuredClone(value.companyCurrentSummary),cases:currentCompanyCaseFacts(value),sourceManifest:['scripts/lib/kyc-current-image-native.mjs','scripts/lib/synthetic-capture-quality.mjs','scripts/verify-company-channel-kyc-postgres.mjs','package.json','package-lock.json'].map(file=>({path:file,sha256:sha(readSource(file))})),sqlStatements:1};
+ return{...structuredClone(value.companyCurrentSummary),cases:companyCurrentCaseFacts(value,readSource),sourceManifest:['scripts/lib/kyc-current-image-native.mjs','scripts/lib/synthetic-capture-quality.mjs','scripts/verify-company-channel-kyc-postgres.mjs','package.json','package-lock.json'].map(file=>({path:file,sha256:sha(readSource(file))})),sqlStatements:1};
 }
 export function integratedOwnCurrentShadowFixture(contract){
  const value=revision(contract);if(!value)return null;
