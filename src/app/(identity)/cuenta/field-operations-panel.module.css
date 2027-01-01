@@ -27,3 +27,8 @@
 .panel>.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.panel>.tabs button{width:100%;min-height:44px;padding:6px 4px;font-size:.84rem;line-height:1.15}
 .panel>.toolbar{margin:8px 0;gap:8px}
 }
+/* Escritorio: la sección se apoya en el fondo del panel, sin un marco de otro color. */
+@media(min-width:1100px){.panel.panel:not(.panel *){margin:0;padding:6px 0 0;border:0;border-radius:0;background:none;box-shadow:none}}
+/* El fichaje que corresponde ahora se destaca; los demás quedan apagados hasta que tengan sentido. */
+.panel [data-clock-actions]>button:not(:disabled){min-height:50px;padding-inline:22px;border-color:#3fb68b;background:#3fb68b;color:#06241a;font-weight:800;transition:background-color .16s ease,transform .16s ease}
+.panel [data-clock-actions]>button:not(:disabled):hover{border-color:#6ad3ab;background:#6ad3ab;color:#06241a}.panel [data-clock-actions]>button:not(:disabled):active{transform:scale(.98)}

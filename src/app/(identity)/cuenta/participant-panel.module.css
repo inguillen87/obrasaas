@@ -172,3 +172,5 @@
 .list>.card.card[data-intake-row=registered]{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,48%);align-items:center;gap:10px;padding:8px 12px}.card[data-intake-row=registered]>p{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.list>.card.card[data-intake-row=registered]>button{width:100%;margin:0;padding:6px 12px;line-height:1.2}
 .card[data-intake-row=pending]>p{margin:2px 0;font-size:.84rem;line-height:1.45}
 }
+/* Escritorio: la sección se apoya en el fondo del panel, sin un marco de otro color. */
+@media(min-width:1100px){.panel.panel:not(.panel *){margin:0;padding:6px 0 0;border:0;border-radius:0;background:none;box-shadow:none}}

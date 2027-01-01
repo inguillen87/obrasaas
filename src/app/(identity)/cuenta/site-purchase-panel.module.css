@@ -11,3 +11,5 @@
 .panel>.heading>button{flex:0 0 auto;width:auto;max-width:46%;padding:8px 12px;font-size:.82rem;line-height:1.2}
 .panel>.caption{margin:6px 0;font-size:.82rem;line-height:1.45}.records{gap:.6rem}.records article,.form{padding:.8rem}
 }
+/* Escritorio: la sección se apoya en el fondo del panel, sin un marco de otro color. */
+@media(min-width:1100px){.panel.panel:not(.panel *){margin:0;padding:6px 0 0;border:0;border-radius:0;background:none;box-shadow:none}}

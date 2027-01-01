@@ -9,3 +9,5 @@
 .panel>.intro,.panel>.note{margin:6px 0;font-size:.82rem;line-height:1.45}.context{padding:8px 12px;border-radius:10px;font-size:.84rem;gap:2px}
 .summary{margin:8px 0;gap:6px}.summary span{padding:5px 9px;font-size:.8rem}.filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}.filters label{gap:3px;font-size:.8rem}
 }
+/* Escritorio: la sección se apoya en el fondo del panel, sin un marco de otro color. */
+@media(min-width:1100px){.panel.panel:not(.panel *){margin:0;padding:6px 0 0;border:0;border-radius:0;background:none;box-shadow:none}}
