@@ -31,3 +31,19 @@
 .records:not(.proposalRecords){display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
 .records:not(.proposalRecords)>*{margin:0}
 }
+/* Celular: filtros y cantidades en una fila, aprobar y rechazar lado a lado. */
+@media(max-width:760px){
+.panel.panel{margin:0;padding:0;border:0;border-radius:0;background:none}
+.panel>.panel.panel{margin-top:10px;padding:12px;border:1px solid #24303b;border-radius:12px;background:#101820}
+.panel>.heading>div>.eyebrow{display:none}.panel>.heading{flex-wrap:nowrap;gap:10px}.panel>.heading h3{font-size:1.05rem;line-height:1.25}
+.panel>.heading>button{flex:0 0 auto;width:auto;max-width:46%;padding:8px 12px;font-size:.82rem;line-height:1.2}
+.panel .caption{margin:6px 0;font-size:.82rem;line-height:1.45}
+.queueHeading{gap:8px}
+.queueTabs.queueTabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;width:100%}.queueTabs.queueTabs button{width:100%;padding:8px 4px;font-size:.84rem;line-height:1.2}
+.queueCounts.queueCounts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}.queueCounts.queueCounts>div{padding:8px 10px}
+.proposalRecords .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.proposalRecords .actions>button{width:100%;padding:8px;font-size:.88rem;line-height:1.2}
+.proposalRecords .actions>button:only-child{grid-column:1/-1}
+.stockPhotoResult{font-size:.8rem;line-height:1.4}
+.panel>div>p[role=status],.queueHeading p{margin:4px 0;font-size:.82rem;line-height:1.45}.reviewQueue{margin:10px 0;padding:12px}.queueCounts.queueCounts dt{font-size:.8rem;line-height:1.3}.queueCounts.queueCounts dd{font-size:1.3rem}
+.panel>.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.panel>.actions>button{width:100%;padding:8px;font-size:.86rem;line-height:1.25}
+}

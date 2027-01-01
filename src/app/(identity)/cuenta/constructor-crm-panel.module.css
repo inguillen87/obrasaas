@@ -94,3 +94,10 @@
 .panel>.search label{font-size:.76rem}.panel>.search label input{margin-top:3px}
 .panel>.search p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
 }
+/* Celular: la sección sin marco propio y con el título en una línea. */
+@media(max-width:760px){
+.panel.panel{margin-top:0;padding:0;border:0;border-radius:0;background:none}
+.panel>.heading{flex-flow:row nowrap;align-items:center;gap:10px}.panel>.heading .eyebrow{display:none}.panel>.heading h3{margin:0;font-size:1.05rem;line-height:1.25}
+.panel>.heading>button{flex:0 0 auto;width:auto;max-width:46%;padding:8px 12px;font-size:.82rem;line-height:1.2}
+.panel>p{margin:6px 0;font-size:.82rem;line-height:1.45}.panel>.context,.panel>.search{margin:8px 0;padding:10px}.panel>.search p{margin:4px 0;font-size:.8rem}.panel>.search input{margin:4px 0 8px}
+}

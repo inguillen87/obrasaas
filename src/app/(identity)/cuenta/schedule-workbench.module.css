@@ -59,3 +59,24 @@
 @media(max-width:640px){.taskHeading{flex-direction:row;flex-wrap:wrap;align-items:center;gap:.5rem}.taskBody{gap:.6rem;margin-top:.7rem}.taskActions{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.7rem;padding-top:.6rem}.taskActions button{width:100%;white-space:normal;line-height:1.25}}
 @media(max-width:330px){.taskActions{grid-template-columns:1fr}}
 @media(min-width:1300px){.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}.tasks>*{margin:0;min-width:0}}
+/* Celular: cuatro indicadores en una fila y filtros en dos, para llegar antes a las tareas. */
+@media(max-width:760px){
+.workbench{margin-top:0}
+.overview{padding:.4rem;border-radius:12px}.overview>.overviewHeading,.overview>.context{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.metric{display:flex;flex-direction:column-reverse;align-items:center;justify-content:flex-end;gap:.15rem;padding:.45rem 0;text-align:center}
+.metric dt{justify-content:center;font-size:.75rem;line-height:1.2}.metric dt svg{display:none}.metric dd{margin:0;font-size:1.4rem}
+.review{margin-top:.5rem;padding:.5rem .6rem}
+.taskList{margin-top:.8rem}.listHeading{flex-direction:row;align-items:center}
+.toolbar{grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin:.5rem 0}.toolbar .search{grid-column:1/-1}.toolbar label{gap:.2rem;font-size:.75rem}.toolbar .search{font-size:0;gap:0}.toolbar .search input{font-size:1rem}.toolbar select{padding:.4rem .3rem;text-overflow:ellipsis}
+.result{margin:.3rem 0}.gantt{margin:.6rem 0}.ganttContext{margin:.4rem 0;font-size:.76rem;line-height:1.45}.ganttHeading{gap:.4rem}
+.tasks{gap:.6rem;margin:.6rem 0}.task{padding:.8rem}
+.taskHeading{flex-wrap:nowrap;align-items:flex-start}.taskHeading h5{flex:1 1 0;font-size:.95rem;line-height:1.3}
+.taskBody{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:.3rem .9rem;margin-top:.5rem}.track:not(:has(.bar)){display:none}
+.taskActions{margin-top:.5rem;padding-top:.5rem}.taskActions button{padding:.45rem .5rem;font-size:.84rem}
+.gantt:not(:has(.ganttScroll))>.ganttContext:not(:last-child),.gantt:not(:has(.ganttScroll)) .zoom{display:none}
+}
+/* Gantt que acompaña al mouse: el día bajo el puntero, hoy y la tarea señalada. */
+.calendarLines>i{position:absolute;top:0;bottom:0;width:0}.todayLine{border-left:2px solid #6cc5f0}.todayLegend{color:#8fd3f5}
+.probeLine{border-left:1px dashed #ffdb9e}
+.probeDay{position:absolute;bottom:3px;z-index:1;transform:translateX(-50%);padding:.1rem .5rem;border-radius:999px;background:#ffdb9e;color:#172434;font-size:.75rem;line-height:1.5;white-space:nowrap;pointer-events:none}
+@media(hover:hover){.ganttRow:hover,.ganttRow:hover .ganttLabel{background:#183149}.ganttRow:hover .plannedBar{background:#ffcb7d;box-shadow:0 0 0 3px #edb66440}}
