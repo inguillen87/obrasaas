@@ -351,3 +351,8 @@ main:has(>.shell [data-cockpit]){padding:6px}
 .schedule.schedule{margin:0;padding:0;border:0}.schedule>.heading{flex-wrap:wrap;gap:.3rem .6rem;padding:0}.schedule>.heading .eyebrow{display:none}.schedule>.heading h3{margin:0;font-size:1.05rem}
 .overview>.overviewHeading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
+/* Consultar con la obra ya abierta no empuja la pantalla: aviso flotante, y lo que estabas mirando queda quieto. */
+.workspace[data-cockpit]:has(>.workbench)>.loading{position:fixed;z-index:60;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;width:max-content;max-width:min(92vw,460px);min-height:0;margin:0;padding:.6rem 1.1rem;box-sizing:border-box;transform:translateX(-50%);border:1px solid #eaaa56;border-radius:999px;background:#14263af5;color:#fff;font-size:.88rem;line-height:1.35;text-align:center;box-shadow:0 14px 34px #02070fb3;pointer-events:none}
+.workspace[data-cockpit]:has(>.workbench)>.loading::after{display:none}
+/* Lo que en el celular va al pie está antes en el documento: no debe servir de ancla del desplazamiento. */
+@media(max-width:760px){.shell:has([data-cockpit])>:not(.workspace),.workspace[data-cockpit]>:not(.workbench){overflow-anchor:none}.workspace[data-cockpit]>.liveLine{min-height:5.1rem;align-content:flex-start;box-sizing:border-box}}

@@ -157,7 +157,7 @@
 @media(max-width:760px){
 .panel.panel{margin-top:0;padding:0;border:0;border-radius:0;background:none}
 .panel>.heading>div>.eyebrow{display:none}.panel>.heading{gap:10px}.panel>.heading h3{margin:0;font-size:1.05rem;line-height:1.25}
-.panel>.heading>button{flex:0 0 auto;width:auto;max-width:46%;padding:8px 12px;font-size:.82rem;line-height:1.2}
+.panel>.heading>button{flex:0 0 auto;width:auto;max-width:46%;padding:8px 12px;line-height:1.2}
 .panel>p,.panel>div>p{margin:6px 0;font-size:.84rem;line-height:1.45}
 .addPerson.addPerson{gap:8px;margin:8px 0;padding:8px}.addPerson.addPerson a{width:100%;justify-content:center;box-sizing:border-box}.addPerson span{flex-basis:100%;font-size:.8rem}
 .card{padding:12px}.card p{line-height:1.45}
