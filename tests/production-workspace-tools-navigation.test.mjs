@@ -9,18 +9,18 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {loadBindings,transform} from 'next/dist/build/swc/index.js';
 
-let fixtureDirectory,WorkspaceToolsNavigation;
+let fixtureDirectory,WorkspaceToolsNavigation,workspaceFinderResults;
 before(async()=>{
  await loadBindings();
  const require=createRequire(import.meta.url),reactUrl=pathToFileURL(require.resolve('react')).href,lucideUrl=pathToFileURL(require.resolve('lucide-react')).href;
  const source=readFileSync(new URL('../src/app/(identity)/cuenta/workspace-tools-navigation.js',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'');
  // Preserve the real hook, icons, navigation policy and JSX. Only CSS class names are stubbed.
  const routingUrl=new URL('../src/app/(identity)/cuenta/workspace-view-routing.mjs',import.meta.url).href;
- const imports=`import React from ${JSON.stringify(reactUrl)};\nimport lucide from ${JSON.stringify(lucideUrl)};\nimport {workspaceDestination,workspaceViewAllowed} from ${JSON.stringify(routingUrl)};\nconst {House,CalendarDays,UsersRound,HardHat,Package,ShoppingBag,BriefcaseBusiness,MessageCircle,Settings2,Clock3,CreditCard}=lucide;\nconst styles=new Proxy({}, {get:(_target,key)=>String(key)});\n`;
+ const imports=`import React from ${JSON.stringify(reactUrl)};\nimport lucide from ${JSON.stringify(lucideUrl)};\nimport {workspaceDestination,workspaceViewAllowed} from ${JSON.stringify(routingUrl)};\nconst {useEffect,useRef,useState}=React;\nconst {Search,House,CalendarDays,UsersRound,HardHat,Package,ShoppingBag,BriefcaseBusiness,MessageCircle,Settings2,Clock3,CreditCard}=lucide;\nconst styles=new Proxy({}, {get:(_target,key)=>String(key)});\n`;
  const compiled=await transform(imports+source,{filename:'workspace-tools-navigation.js',jsc:{parser:{syntax:'ecmascript',jsx:true},target:'es2022',transform:{react:{runtime:'classic'}}},module:{type:'es6'}});
  fixtureDirectory=mkdtempSync(path.join(tmpdir(),'obrasaas-workspace-tools-navigation-'));
  const compiledPath=path.join(fixtureDirectory,'workspace-tools-navigation.mjs');writeFileSync(compiledPath,compiled.code);
- ({WorkspaceToolsNavigation}=await import(pathToFileURL(compiledPath).href));
+ ({WorkspaceToolsNavigation,workspaceFinderResults}=await import(pathToFileURL(compiledPath).href));
 });
 
 after(()=>{
@@ -99,4 +99,17 @@ test('la barra del celular ofrece sólo secciones permitidas y no aparece sin ob
  assert.equal((admin.match(/aria-current="page"/g)||[]).length,1);
  assert.equal(bar(render({role:'ADMIN',projectAvailable:false})),null);
  assert.equal(bar(render({role:'ADMIN',canManageIntegrations:true,pending:{field:true}})),null,'con una acción en curso no tapa el formulario');
+});
+
+test('the finder understands everyday words, accents and partial text',()=>{
+ const ids=['workspace-home-title','schedule-title','participant-title','inventory-title','own-company-templates-title'];
+ const first=query=>workspaceFinderResults(query,ids,true)[0];
+ assert.equal(first('albañil').id,'participant-title');assert.equal(first('CEMENTO').action,'REQUEST_MATERIAL');assert.equal(first('fichar').action,'ATTENDANCE');
+ assert.equal(first('gantt').id,'schedule-title');assert.equal(first('plantil').id,'own-company-templates-title');
+ assert.equal(first('materiales').id,'inventory-title','A section named like the query comes before a related word');
+ assert.deepEqual(workspaceFinderResults('zzz',ids,true),[]);
+});
+test('the finder never lists a section or action outside the current capabilities',()=>{
+ assert.deepEqual(workspaceFinderResults('',['workspace-home-title'],false).map(row=>row.id),['workspace-home-title']);
+ const html=render({role:'FIELD'});assert.match(html,/data-workspace-finder/);assert.doesNotMatch(html,/<dialog/);
 });
