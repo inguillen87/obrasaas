@@ -58,10 +58,11 @@ function VersionWatch(){
 // registrar la entrada o salida en esa obra.
 // Confirmaciones visibles: las pantallas son largas y el resultado de una acción suele quedar
 // fuera de la vista. Si un mensaje de estado cambia mientras no se ve, aparece un aviso flotante
-// que lleva hasta él. El texto se dibuja con CSS para no duplicar el mensaje en el documento.
+// que lleva hasta él. Sólo después de tocar un botón: abrir una sección muestra estados ya conocidos
+// y no es una confirmación. El texto se dibuja con CSS para no duplicar el mensaje en el documento.
 const TOAST_OK=/confirmad|guardad|registrad|enviad|aprobad|rechazad|descartad|aplicad|actualizad|cancelad|vinculad|recibo/i;
 function StatusToaster(){
- const s=useState(null),toast=s[0],show=s[1],target=useRef(null),timer=useRef(0),last=useRef('');
+ const s=useState(null),toast=s[0],show=s[1],target=useRef(null),timer=useRef(0),last=useRef(''),acted=useRef(0);
  useEffect(()=>{
   if(typeof MutationObserver!=='function')return undefined;
   const check=node=>{
@@ -72,13 +73,15 @@ function StatusToaster(){
    const box=status.getBoundingClientRect();
    if(box.width===0||box.height===0||box.bottom>0&&box.top<window.innerHeight)return;
    const alert=status.getAttribute('role')==='alert';
-   if(!alert&&!TOAST_OK.test(text))return;
+   if(!alert&&(!TOAST_OK.test(text)||Date.now()-acted.current>45000))return;
    last.current=text;target.current=status;show({text,alert});
    window.clearTimeout(timer.current);timer.current=window.setTimeout(()=>{show(null);last.current='';},7000);
   };
   const observer=new MutationObserver(records=>{for(const record of records){check(record.target);for(const node of record.addedNodes)check(node.nodeType===1&&node.querySelector?.('[role="status"],[role="alert"]')||node);}});
   observer.observe(document.body,{childList:true,subtree:true,characterData:true});
-  return()=>{observer.disconnect();window.clearTimeout(timer.current);};
+  const act=event=>{const node=event.target;if(!node?.closest)return;if(event.type==='change'){if(node.closest('nav'))acted.current=0;return;}if(node.closest('nav,a[href]'))acted.current=0;else if(node.closest('button'))acted.current=Date.now();};
+  document.addEventListener('click',act,true);document.addEventListener('change',act,true);
+  return()=>{document.removeEventListener('click',act,true);document.removeEventListener('change',act,true);observer.disconnect();window.clearTimeout(timer.current);};
  },[show]);
  if(!toast)return null;
  return <button type="button" className={styles.statusToast} data-status-toast data-kind={toast.alert?'alert':'ok'} data-text={toast.text} aria-hidden="true" tabIndex={-1} onClick={()=>{const node=target.current;show(null);last.current='';if(node?.isConnected)node.scrollIntoView({block:'center',behavior:'smooth'});}}/>;
