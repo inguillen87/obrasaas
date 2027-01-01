@@ -153,7 +153,7 @@ function DailyAlerts({projectId,scope,active,blocked,getSessionToken}){
  const rows=alertRows.filter(([key])=>data[key]>0),clock=data.clock,absent=clock.expected-clock.present;
  return <section className={styles.alerts} aria-labelledby="home-alerts-title" data-daily-alerts>
   <h4 id="home-alerts-title">Avisos de hoy</h4>
-  {rows.length===0&&absent===0?<p className={styles.alertsClear}>Todo al día: no hay nada esperando tu decisión.</p>:<ul>
+  {rows.length===0&&absent===0?<p className={styles.alertsClear}>Sin otros avisos por hoy.</p>:<ul>
    {clock.expected>0&&absent>0&&<li data-alert="clock"><a href="#field-title"><b>{absent}</b><span>{absent===1?'persona todavía no fichó hoy':'personas todavía no ficharon hoy'}<small>{clock.missing.join(', ')}{clock.more>0?` y ${clock.more} más`:''}</small></span><ArrowUpRight size={16} aria-hidden="true"/></a></li>}
    {rows.map(([key,target,one,many])=><li key={key} data-alert={key}><a href={'#'+target}><b>{data[key]}</b><span>{data[key]===1?one:many}</span><ArrowUpRight size={16} aria-hidden="true"/></a></li>)}
   </ul>}

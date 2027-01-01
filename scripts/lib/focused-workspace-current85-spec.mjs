@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {WHATSAPP_FIELD_CONTINUITY_FOCUSED_UI as historical59} from './whatsapp-field-continuity-current-ci-lineage.mjs';
 const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};
 const declared={
-  "producerSha256": "7a88cdb3e398c9d47fc39a007171162adb18c573e1fb27edeefa9c205258b654",
+  "producerSha256": "d253c345cdfd55c5bb98915cbfb738688d7924f0055905074daeacffb92350f6",
   "currentCaseCount": 85,
   "partitions": [
     20,

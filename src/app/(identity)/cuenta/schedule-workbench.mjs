@@ -124,3 +124,14 @@ export function scheduledBar(task, calendar) {
  if (end <= start) return null;
  return {left: (start - calendar.start) / (calendar.end - calendar.start) * 100, width: (end - start) / (calendar.end - calendar.start) * 100, continuesBefore: plannedStart < calendar.start, continuesAfter: plannedEnd > calendar.end};
 }
+// Guía del Gantt: qué día queda bajo el puntero (0 a 1 sobre el eje) y dónde cae hoy en hora argentina.
+export function calendarDayAt(calendar, fraction) {
+ const start = calendarDay(calendar?.startsOn), last = calendarDay(calendar?.endsOn);
+ if (start === null || last === null || last < start || !Number.isFinite(fraction)) return null;
+ const days = (last - start) / DAY + 1, index = Math.min(days - 1, Math.max(0, Math.floor(fraction * days)));
+ return {date: new Date(start + index * DAY).toISOString().slice(0, 10), left: (index + .5) / days * 100};
+}
+export function calendarToday(calendar, now) {
+ const start = calendarDay(calendar?.startsOn), last = calendarDay(calendar?.endsOn), today = Math.floor((now - 3 * 3600000) / DAY) * DAY;
+ return start === null || last === null || !Number.isFinite(now) || today < start || today > last ? null : {date: new Date(today).toISOString().slice(0, 10), left: ((today - start) / DAY + .5) / ((last - start) / DAY + 1) * 100};
+}

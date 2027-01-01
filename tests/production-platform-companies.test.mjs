@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {platformCompanyCounts,platformCompanyRows,selectPlatformCompanies,usageShares} from '../src/app/(identity)/cuenta/plataforma/plataforma-view.mjs';
 import {readFileSync} from 'node:fs';
 import {TRIAL_EXTENSION_DAYS,extendCompanyTrial,readPlatformCompanies} from '../src/app/api/_ai/platform-companies.mjs';
 const environment={OBRASAAS_PLATFORM_ADMIN_USER_IDS:'user_PlatformAdmin01'},admin={authenticated:true,userId:'user_PlatformAdmin01'};
@@ -48,8 +49,22 @@ test('la lista es de sólo lectura y marca qué prueba venció',async()=>{
  assert.deepEqual(await readPlatformCompanies({connect:async()=>{throw new Error('db');}}),{available:false,truncated:false,companies:[]});
 });
 test('la acción vuelve a comprobar la cuenta y la página sólo ofrece extender pruebas',()=>{
- const action=readFileSync(new URL('../src/app/(identity)/cuenta/plataforma/actions.js',import.meta.url),'utf8'),page=readFileSync(new URL('../src/app/(identity)/cuenta/plataforma/page.js',import.meta.url),'utf8');
+ const action=readFileSync(new URL('../src/app/(identity)/cuenta/plataforma/actions.js',import.meta.url),'utf8'),page=readFileSync(new URL('../src/app/(identity)/cuenta/plataforma/page.js',import.meta.url),'utf8'),panel=readFileSync(new URL('../src/app/(identity)/cuenta/plataforma/plataforma-panel.js',import.meta.url),'utf8');
  assert.match(action,/^'use server';/);assert.match(action,/verifyProductionSession\(await headers\(\)\)/);assert.match(action,/extendCompanyTrial\(\{connect:connectWorkspace,session,/);
  assert.ok(page.indexOf('if (!isPlatformAdmin(session)) notFound();')<page.indexOf('readPlatformCompanies({'));
- assert.match(page,/company\.trial \? <form action=\{extendTrialAction\}/);
+ assert.match(panel,/company\.trial \? <form action=\{extendTrialAction\}/);assert.doesNotMatch(panel,/fetch\(/);
+});
+
+test('el centro de control ordena por vencimiento y cada indicador filtra lo que cuenta',()=>{
+ const now=Date.parse('2027-01-01T12:00:00Z'),company=(id,plan,status,ends,extra={})=>({id,name:id,plan,status,trialEndsAt:ends,projects:0,members:1,trial:plan==='TRIAL'&&status==='TRIALING',expired:plan==='TRIAL'&&(!ends||Date.parse(ends)<=now),...extra});
+ const rows=platformCompanyRows([company('Vencida vieja','TRIAL','TRIALING','2026-08-01T00:00:00Z'),company('Lejana','TRIAL','TRIALING','2027-03-29T00:00:00Z'),company('Paga','ENTERPRISE','ACTIVE',null),company('Próxima','TRIAL','TRIALING','2027-01-05T00:00:00Z'),company('Vencida nueva','TRIAL','TRIALING','2026-12-30T00:00:00Z'),company('Baja','PRO','CANCELED',null)],now);
+ assert.deepEqual(platformCompanyCounts(rows),{all:6,trial:2,soon:1,expired:2,active:1});
+ assert.deepEqual(selectPlatformCompanies(rows).map(row=>row.name),['Próxima','Lejana','Paga','Baja','Vencida nueva','Vencida vieja']);
+ for(const filter of ['all','trial','soon','expired','active'])assert.equal(selectPlatformCompanies(rows,{filter}).length,platformCompanyCounts(rows)[filter]);
+ assert.deepEqual(selectPlatformCompanies(rows,{query:' PROXIMA '}).map(row=>row.daysLeft),[4]);
+});
+test('las porciones del consumo cubren el total y no dividen por cero',()=>{
+ const shares=usageShares([{key:'a',label:'A',inputTokens:60,outputTokens:15},{key:'b',label:'B',inputTokens:25,outputTokens:0}]);
+ assert.deepEqual(shares.map(slice=>[slice.start,slice.size,slice.percent]),[[0,.75,75],[.75,.25,25]]);
+ assert.equal(usageShares([{key:'a',label:'A',inputTokens:0,outputTokens:0}])[0].size,0);
 });

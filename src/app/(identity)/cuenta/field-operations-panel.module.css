@@ -18,3 +18,12 @@
 /* sistema unico de botones: accion principal */
 .actions.actions button:first-child{background:var(--action,#eaaa56);border-color:var(--action,#eaaa56);color:var(--action-ink,#152434);font-weight:700}.actions.actions button:first-child:not(:disabled):hover{background:var(--action-hover,#f4c382);border-color:var(--action-hover,#f4c382);color:var(--action-ink,#152434)}
 .qrActions.qrActions button:first-child:not(:disabled),.empty.empty[data-first-step] button:not(:disabled){background:var(--action,#eaaa56);border-color:var(--action,#eaaa56);color:var(--action-ink,#152434);font-weight:700}.qrActions.qrActions button:first-child:not(:disabled):hover,.empty.empty[data-first-step] button:not(:disabled):hover{background:var(--action-hover,#f4c382);border-color:var(--action-hover,#f4c382);color:var(--action-ink,#152434)}
+/* Celular: la sección sin marco propio y con el título en una línea. */
+@media(max-width:760px){
+.panel.panel{margin-top:0;padding:0;border:0;border-radius:0;background:none}
+.panel>.heading{flex-flow:row nowrap;align-items:center;gap:10px}.panel>.heading .eyebrow{display:none}.panel>.heading h3{margin:0;font-size:1.05rem;line-height:1.25}
+.panel>.heading>button{flex:0 0 auto;width:auto;max-width:46%;padding:8px 12px;font-size:.82rem;line-height:1.2}
+.panel>.intro{margin:6px 0;font-size:.82rem;line-height:1.45}
+.panel>.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.panel>.tabs button{width:100%;min-height:44px;padding:6px 4px;font-size:.84rem;line-height:1.15}
+.panel>.toolbar{margin:8px 0;gap:8px}
+}

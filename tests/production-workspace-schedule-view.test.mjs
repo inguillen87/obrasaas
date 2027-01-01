@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {calendarDay, formatCalendarDay, loadedScheduleOverview, mergeLoadedTasks, planningState, refreshLoadedTasks, registeredProgress, scheduleCalendar, scheduledBar, selectLoadedTasks, taskStatusLabel, updateLoadedTask} from '../src/app/(identity)/cuenta/schedule-workbench.mjs';
+import {calendarDay, formatCalendarDay, loadedScheduleOverview, mergeLoadedTasks, planningState, refreshLoadedTasks, registeredProgress, calendarDayAt, calendarToday, scheduleCalendar, scheduledBar, selectLoadedTasks, taskStatusLabel, updateLoadedTask} from '../src/app/(identity)/cuenta/schedule-workbench.mjs';
 
 const task = (id, extra = {}) => ({id, title: 'Tarea ' + id, status: 'BACKLOG', progress: 0, startsOn: null, endsOn: null, revision: '2026-10-02T22:00:00.000001', ...extra});
 const tasks = [task('c', {title: 'Mampostería · sector norte', status: 'IN_PROGRESS', progress: 37, startsOn: '2026-10-07', endsOn: '2026-10-15'}), task('a', {title: 'Acopio de materiales', status: 'BLOCKED'}), task('b', {title: 'Hormigón', status: 'DONE', progress: 100, startsOn: '2026-10-01', endsOn: '2026-10-03'}), task('d', {startsOn: '2026-10-05', endsOn: '2026-10-01', progress: 101, status: 'unknown'})];
@@ -176,4 +176,13 @@ test('a large partial loaded set supplies dates without inventing overall progre
  const changed = {...loaded[0], progress: 90};
  assert.deepEqual(scheduledBar(changed, calendar), scheduledBar(loaded[0], calendar));
  assert.equal(loaded[0].progress, 0);
+});
+
+test('the Gantt guide names the exact day under the pointer and places today in Argentina',()=>{
+ const calendar=scheduleCalendar({start:Date.UTC(2027,0,4),end:Date.UTC(2027,0,18)},'WEEKS',0);
+ assert.equal(calendar.startsOn,'2027-01-04');assert.equal(calendar.endsOn,'2027-01-17');
+ assert.deepEqual([0,.49,.5,1,-3,9].map(value=>calendarDayAt(calendar,value).date),['2027-01-04','2027-01-10','2027-01-11','2027-01-17','2027-01-04','2027-01-17']);
+ assert.equal(calendarDayAt(calendar,NaN),null);assert.equal(calendarDayAt(null,.5),null);
+ assert.equal(calendarToday(calendar,Date.UTC(2027,0,5,2,59)).date,'2027-01-04');assert.equal(calendarToday(calendar,Date.UTC(2027,0,5,3)).date,'2027-01-05');
+ assert.equal(calendarToday(calendar,Date.UTC(2027,0,18,3)),null);assert.equal(calendarToday(null,0),null);
 });
