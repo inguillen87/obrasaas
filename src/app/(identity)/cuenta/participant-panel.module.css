@@ -174,3 +174,14 @@
 }
 /* Escritorio: la sección se apoya en el fondo del panel, sin un marco de otro color. */
 @media(min-width:1100px){.panel.panel:not(.panel *){margin:0;padding:6px 0 0;border:0;border-radius:0;background:none;box-shadow:none}}
+/* Solicitudes: por qué no se puede todavía, y las que ya no necesitan decisión. */
+.intakeBlocked{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:10px 0 0;padding:10px 14px;border:1px solid #8a6426;border-radius:10px;background:#2c220f}.intakeBlocked p{flex:1 1 220px;margin:0;color:#ffd48f;font-size:.9rem;line-height:1.45}
+.card[data-intake-row=duplicate]{border-color:#2f6b55;background:#0e2019}.card[data-intake-row=duplicate] p{margin:6px 0 10px;color:#c9e9da;line-height:1.5}.card[data-intake-row=duplicate] b{color:#8fe3c0}
+.duplicateActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.duplicateActions>button{width:100%;padding:8px 10px;line-height:1.25}
+/* Equipo en escritorio: encabezados en una línea y explicaciones más discretas. */
+@media(min-width:1100px){
+.panel>.heading+p:not([role=status]),.panel>div>p:has(+.addPerson){margin:4px 0 10px;color:#a9bccb;font-size:.86rem;line-height:1.45}
+.evidence:not(:has(>form)){display:flex;flex-flow:row wrap;align-items:center;gap:10px 14px}.evidence:not(:has(>form))>*{flex:1 1 100%;min-width:0;margin:0;order:2}
+.evidence:not(:has(>form))>h4{flex:1 1 0;order:0}.evidence:not(:has(>form))>p[role=status]+button{flex:0 0 auto;width:auto;order:0;padding:8px 16px}.evidence:not(:has(>form))>p[role=status]{order:1}
+.addPerson.addPerson{margin:0 0 12px}
+}
