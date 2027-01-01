@@ -58,3 +58,4 @@
 /* Tareas en el celular: título y estado en una línea y los dos botones lado a lado (antes ~400 px por tarea). */
 @media(max-width:640px){.taskHeading{flex-direction:row;flex-wrap:wrap;align-items:center;gap:.5rem}.taskBody{gap:.6rem;margin-top:.7rem}.taskActions{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.7rem;padding-top:.6rem}.taskActions button{width:100%;white-space:normal;line-height:1.25}}
 @media(max-width:330px){.taskActions{grid-template-columns:1fr}}
+@media(min-width:1300px){.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}.tasks>*{margin:0;min-width:0}}

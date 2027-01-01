@@ -278,3 +278,10 @@ main:has(>.shell [data-cockpit]){padding:10px 14px;place-items:start center}
 .quickActions a:active,.quickClock:active,.dailyReport:active{transform:scale(.985)}
 .quickClock b svg,.dailyReport b svg{transition:transform .18s ease}.quickClock:hover b svg,.dailyReport:hover b svg{transform:translate(2px,-2px)}
 }
+/* Cronograma: tareas a la izquierda, herramientas a la derecha. Una herramienta abierta recupera todo el ancho. */
+@media(min-width:1300px){
+.schedule:has(>div+section):not(:has(>section :is(form,table,fieldset,input,textarea))){display:grid;grid-template-columns:minmax(0,1fr) 330px;column-gap:16px;align-items:start}
+.schedule:not(:has(>section :is(form,table,fieldset,input,textarea)))>*{grid-column:1/-1;min-width:0;box-sizing:border-box}
+.schedule:not(:has(>section :is(form,table,fieldset,input,textarea)))>div:not(.heading){grid-column:1;grid-row:2/span 24;margin-top:0}
+.schedule:not(:has(>section :is(form,table,fieldset,input,textarea)))>section{grid-column:2;margin:0 0 10px}
+}
