@@ -370,3 +370,6 @@ main:has(>.shell [data-cockpit]){padding:6px}
 .schedule>section[aria-label="Crear tarea de la obra"]{justify-content:center!important}
 .shell:has([data-cockpit])>.footer{margin-top:.6rem;padding-top:.4rem;gap:0 1rem;font-size:.84rem}
 }
+/* Sin obra elegida: accesos en una línea y, cuando ya está el resumen de la cartera, sin el cartel de arranque. */
+.workspace:has([data-portfolio-ready]) .startState:not([data-identity-project-choice]){display:none}
+@media(min-width:761px){.projectPicker[open] .projectCollection{margin:.5rem 0 .8rem}.projectPicker[open] .projects button{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:.6rem 1rem}.projectPicker[open] .projects button small{margin:0;white-space:nowrap}}

@@ -185,3 +185,8 @@
 .evidence:not(:has(>form))>h4{flex:1 1 0;order:0}.evidence:not(:has(>form))>p[role=status]+button{flex:0 0 auto;width:auto;order:0;padding:8px 16px}.evidence:not(:has(>form))>p[role=status]{order:1}
 .addPerson.addPerson{margin:0 0 12px}
 }
+/* Ficha en escritorio: selector en una línea y desplegables cerrados de a dos. */
+@media(min-width:1100px){
+.card[data-participant-profile]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px;grid-auto-flow:row dense;align-items:start}.card[data-participant-profile]>*{grid-column:1/-1;min-width:0}.card[data-participant-profile]>details:not([open]){grid-column:auto}
+.personSelector.personSelector{display:flex;align-items:center;gap:14px;white-space:nowrap}.personSelector.personSelector select{flex:1 1 auto;min-width:0;margin:0}
+}

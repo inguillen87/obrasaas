@@ -68,7 +68,7 @@ function StatusToaster(){
   const check=node=>{
    const element=node?.nodeType===1?node:node?.parentElement,status=element?.closest?.('[role="status"],[role="alert"]');
    if(!status||status.closest('[data-status-toast]'))return;
-   const text=(status.textContent||'').trim().replace(/\s+/g,' ');
+   const text=(status.innerText||status.textContent||'').trim().replace(/\s*\n\s*/g,' · ').replace(/\s+/g,' ');
    if(text.length<4||text.length>220||text===last.current)return;
    const box=status.getBoundingClientRect();
    if(box.width===0||box.height===0||box.bottom>0&&box.top<window.innerHeight)return;
@@ -79,7 +79,7 @@ function StatusToaster(){
   };
   const observer=new MutationObserver(records=>{for(const record of records){check(record.target);for(const node of record.addedNodes)check(node.nodeType===1&&node.querySelector?.('[role="status"],[role="alert"]')||node);}});
   observer.observe(document.body,{childList:true,subtree:true,characterData:true});
-  const act=event=>{const node=event.target;if(!node?.closest)return;if(event.type==='change'){if(node.closest('nav'))acted.current=0;return;}if(node.closest('nav,a[href]'))acted.current=0;else if(node.closest('button'))acted.current=Date.now();};
+  const act=event=>{const node=event.target;if(!node?.closest||event.isTrusted===false)return;if(event.type==='change'){if(node.closest('nav'))acted.current=0;return;}if(node.closest('nav,a[href],button[aria-pressed]'))acted.current=0;else if(node.closest('button'))acted.current=Date.now();};
   document.addEventListener('click',act,true);document.addEventListener('change',act,true);
   return()=>{document.removeEventListener('click',act,true);document.removeEventListener('change',act,true);observer.disconnect();window.clearTimeout(timer.current);};
  },[show]);
@@ -99,8 +99,17 @@ function SectionOpener(){
    for(const id of SELF_OPENING){const found=heading(id);if(found?.button&&found.button.contains(event.target))opened.add(found.section);}
    for(const wait of [350,1200]){const timer=window.setTimeout(()=>{timers.delete(timer);check();},wait);timers.add(timer);}
   };
+  // Sin obra elegida, quien dirige la empresa ve el estado de todas sus obras al entrar.
+  let company=null,tries=0;
+  const overview=()=>{
+   const home=document.getElementById('workspace-home-title'),title=document.getElementById('portfolio-overview-title'),button=title?.closest('section')?.querySelector('button');
+   if(document.querySelectorAll('details[open] button[aria-pressed="false"]').length<2)return;
+   if(!button||home?.textContent!=='Espacio de tu empresa'||title.offsetParent===null||button.disabled||button.textContent.trim()!=='Consultar resumen'||opened.has(button))return;
+   opened.add(button);button.click();
+  };
+  company=window.setInterval(()=>{tries+=1;overview();if(tries>40){window.clearInterval(company);company=null;}},600);
   document.addEventListener('click',later);document.addEventListener('change',later);
-  return()=>{document.removeEventListener('click',later);document.removeEventListener('change',later);for(const timer of timers)window.clearTimeout(timer);};
+  return()=>{window.clearInterval(company);document.removeEventListener('click',later);document.removeEventListener('change',later);for(const timer of timers)window.clearTimeout(timer);};
  },[]);
  return null;
 }

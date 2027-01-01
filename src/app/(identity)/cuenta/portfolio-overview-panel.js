@@ -13,6 +13,8 @@ export function portfolioProjectStatus(project) {
   if (project.unscheduledTasks > 0) return {tone:'plan',label:'Fechas por definir'};
   return {tone:'active',label:'En curso'};
 }
+const portfolioShare=(part,total)=>(total?Math.min(100,part/total*100):0)+'%';
+const portfolioTotals=projects=>{const sum=key=>projects.reduce((total,project)=>total+project[key],0);return [['info',projects.length,'obras'],['active',sum('inProgressTasks'),'tareas en ejecución'],['blocked',sum('blockedTasks'),'bloqueadas'],['plan',sum('unscheduledTasks'),'sin fecha']];};
 export function PortfolioOverviewPanel(props) {
   return <PortfolioOverviewContent key={`${props.scope}:${props.role}`} {...props}/>;
 }
@@ -51,10 +53,11 @@ function PortfolioOverviewContent({scope,role,getSessionToken,onOpenProject,onAc
     <div className={styles.heading}><div><h3 id="portfolio-overview-title"><Layers3 size={19} aria-hidden="true"/>Resumen de obras</h3><p>Revisá la planificación y los bloqueos de las obras disponibles para tu cuenta.</p></div><button type="button" disabled={locked||loading} onClick={()=>consult()}><RefreshCw size={16} aria-hidden="true"/>{expanded?'Actualizar resumen':'Consultar resumen'}</button></div>{actionPending&&<p className={styles.lockedHint} data-portfolio-locked>Se habilita cuando termines o canceles la acción en curso. La encontrás en “Acciones en curso”, en el menú de la obra.</p>}
     {expanded&&<div className={styles.body}>
       <div role="status" aria-live="polite">{notice&&<p className={styles.notice}>{notice}</p>}{loading&&<p className={styles.loading}><LoaderCircle size={17} aria-hidden="true"/>Consultando obras autorizadas…</p>}</div>
-      {snapshot&&<><p className={styles.caption}>{snapshot.projects.length} {snapshot.projects.length===1?'obra consultada':'obras consultadas'}{snapshot.nextCursor?' · Hay más obras para consultar':''}. Estado de las tareas al consultar.</p>
+      {snapshot&&<>{snapshot.projects.length>1&&!snapshot.nextCursor&&<ul className={styles.totals} aria-label="Totales de tus obras">{portfolioTotals(snapshot.projects).map(([tone,value,label])=><li key={label} data-tone={value?tone:'calm'}><strong>{value}</strong>{label}</li>)}</ul>}<p className={styles.caption}>{snapshot.projects.length} {snapshot.projects.length===1?'obra consultada':'obras consultadas'}{snapshot.nextCursor?' · Hay más obras para consultar':''}. Estado de las tareas al consultar.</p>
         {!snapshot.projects.length&&<p>No hay obras activas disponibles con tus permisos actuales.</p>}
-        <div className={styles.grid}>{snapshot.projects.map(project=><article className={styles.card} key={project.id} data-portfolio-status={portfolioProjectStatus(project).tone}>
+        <div className={styles.grid}>{snapshot.projects.map(project=><article className={styles.card} key={project.id} data-portfolio-status={portfolioProjectStatus(project).tone} data-portfolio-ready>
           <div className={styles.cardHeading}><h4>{project.name}</h4><span className={styles.status}>{portfolioProjectStatus(project).label}</span></div>
+          <i className={styles.meter} aria-hidden="true"><b data-part="done" style={{width:portfolioShare(project.completedTasks,project.totalTasks)}}/><b data-part="active" style={{width:portfolioShare(project.inProgressTasks,project.totalTasks)}}/><b data-part="blocked" style={{width:portfolioShare(project.blockedTasks,project.totalTasks)}}/></i>
           <dl><div><dt>Tareas completadas</dt><dd>{project.completedTasks} de {project.totalTasks}</dd></div><div><dt>En ejecución</dt><dd>{project.inProgressTasks}</dd></div><div className={project.blockedTasks?styles.attention:undefined}><dt>Bloqueadas</dt><dd>{project.blockedTasks}</dd></div><div className={project.unscheduledTasks?styles.attention:undefined}><dt>Por planificar</dt><dd>{project.unscheduledTasks}</dd></div></dl>
           <p className={styles.date}>Próximo fin previsto<strong>{portfolioDateLabel(project.nextEndsOn)}</strong></p>
           <button type="button" disabled={locked||loading} onClick={()=>openProject(project)}>Abrir {project.name}<ArrowUpRight size={16} aria-hidden="true"/></button>
