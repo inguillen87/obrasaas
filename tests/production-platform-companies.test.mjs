@@ -70,6 +70,6 @@ test('las porciones del consumo cubren el total y no dividen por cero',()=>{
 });
 test('con la sesión dormida el panel reintenta una sola vez y no revela nada',()=>{
  const source=readFileSync(new URL('../src/app/(identity)/cuenta/plataforma/not-found.js',import.meta.url),'utf8');
- assert.match(source,/if \(!isLoaded \|\| !isSignedIn \|\| retried\.current\) return;/);assert.match(source,/retried\.current = true;[\s\S]*router\.refresh\(\)/);
+ assert.match(source,/if \(!isLoaded \|\| !isSignedIn \|\| retried\.current\) return;/);assert.match(source,/retried\.current = true;[\s\S]*< 60000\) return;[\s\S]*setItem[\s\S]*catch \{ return; \}[\s\S]*window\.location\.reload\(\)/);
  const shown=source.slice(source.indexOf('return <section'));assert.match(shown,/This page could not be found\./);assert.doesNotMatch(shown,/plataforma|administra|Centro de control/i);
 });
