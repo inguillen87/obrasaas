@@ -356,3 +356,17 @@ main:has(>.shell [data-cockpit]){padding:6px}
 .workspace[data-cockpit]:has(>.workbench)>.loading::after{display:none}
 /* Lo que en el celular va al pie está antes en el documento: no debe servir de ancla del desplazamiento. */
 @media(max-width:760px){.shell:has([data-cockpit])>:not(.workspace),.workspace[data-cockpit]>:not(.workbench){overflow-anchor:none}.workspace[data-cockpit]>.liveLine{min-height:5.1rem;align-content:flex-start;box-sizing:border-box}}
+/* Cronograma en el celular: las herramientas cerradas son cuatro mosaicos, no cuatro carteles. */
+@media(max-width:760px){
+.schedule:has(>div+section):not(:has(>section :is(form,table,fieldset,input,textarea))){flex-flow:row wrap;align-items:stretch;gap:8px}
+.schedule:not(:has(>section :is(form,table,fieldset,input,textarea)))>*{flex:1 1 100%;min-width:0;margin:0;box-sizing:border-box}
+.schedule:not(:has(>section :is(form,table,fieldset,input,textarea)))>section:is(:has(>div:only-child),:has(>[id=plan-import-title]+p:last-child),[aria-label="Crear tarea de la obra"]):has(~div:not(.heading)){flex:1 1 calc(50% - 4px);display:flex;flex-direction:column;justify-content:space-between;padding:10px;border:1px solid #2f4964;border-radius:12px;background:#0f2133}
+.schedule:not(:has(>section :is(form,table,fieldset,input,textarea)))>section:is(:has(>div:only-child),:has(>[id=plan-import-title]+p:last-child),[aria-label="Crear tarea de la obra"]):has(~div:not(.heading))>div:only-child{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:8px;height:100%;margin:0}
+.schedule:not(:has(>section :is(form,table,fieldset,input,textarea)))>section:is(:has(>div:only-child),:has(>[id=plan-import-title]+p:last-child),[aria-label="Crear tarea de la obra"]):has(~div:not(.heading)) :is(h3,h4,strong){margin:0;font-size:.88rem;line-height:1.3}
+.schedule:not(:has(>section :is(form,table,fieldset,input,textarea)))>section:is(:has(>div:only-child),:has(>[id=plan-import-title]+p:last-child),[aria-label="Crear tarea de la obra"]):has(~div:not(.heading))>div:only-child p,.schedule:not(:has(>section :is(form,table,fieldset,input,textarea)))>section:is(:has(>div:only-child),:has(>[id=plan-import-title]+p:last-child),[aria-label="Crear tarea de la obra"]):has(~div:not(.heading))>[id=plan-import-title]+p{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.schedule:not(:has(>section :is(form,table,fieldset,input,textarea)))>section:is(:has(>div:only-child),:has(>[id=plan-import-title]+p:last-child),[aria-label="Crear tarea de la obra"]):has(~div:not(.heading)) button{width:100%;min-height:46px;margin:0;padding:6px 8px;font-size:.84rem;line-height:1.25}
+.schedule:not(:has(>section :is(form,table,fieldset,input,textarea)))>section[aria-labelledby=approved-progress-curve-title]{padding:10px 12px}
+.schedule:not(:has(>section :is(form,table,fieldset,input,textarea)))>section[aria-labelledby=approved-progress-curve-title]>h4+p{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.schedule>section[aria-label="Crear tarea de la obra"]{justify-content:center!important}
+.shell:has([data-cockpit])>.footer{margin-top:.6rem;padding-top:.4rem;gap:0 1rem;font-size:.84rem}
+}
