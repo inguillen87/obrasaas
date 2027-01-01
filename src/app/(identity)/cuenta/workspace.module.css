@@ -219,3 +219,62 @@
 .askWork button:hover{border-color:#eaaa56}.askWork input[type=text]:focus-visible,.askWork button:focus-visible{outline:3px solid #eeb263;outline-offset:2px}
 @media(max-width:640px){.askWork{grid-template-columns:minmax(0,1fr) auto}.askWork label{grid-column:1/-1}}
 
+
+/* Cabina de escritorio: una barra de empresa, una barra de obra y el trabajo a la vista.
+   Sólo presentación: el orden de lectura y los controles del documento no cambian. */
+@media(min-width:1100px){
+main:has(>.shell [data-cockpit]){padding:10px 14px;place-items:start center}
+.shell.shell:has([data-cockpit]){width:100%!important;max-width:1680px!important;padding:8px 18px 14px;border-radius:16px;display:flex;flex-wrap:wrap;align-items:center;gap:0 14px}
+.shell:has([data-cockpit])>*{flex:1 1 100%;min-width:0;order:6}
+.shell:has([data-cockpit])>header{display:contents}
+.shell:has([data-cockpit])>header>:first-child{order:1;flex:0 0 auto}
+.shell:has([data-cockpit])>header>:last-child{order:5;flex:0 0 auto}
+.shell:has([data-cockpit])>.organizationBar{order:2;flex:1 1 0;min-height:44px;margin:0;padding:0;border:0;justify-content:flex-start}
+.shell:has([data-cockpit])>.organizationBar:not(:has(>p))>div:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.shell:has([data-cockpit])>details:not([open]){order:3;display:block;flex:0 0 auto;margin:0;padding:0;border:0}
+.shell:has([data-cockpit])>.startGuide:not([open])>summary>span{display:none}
+.shell:has([data-cockpit])>.workspace{order:7;margin:2px 0 0}
+.workspace[data-cockpit]{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;padding-top:6px;border-top:1px solid #263b50}
+/* Al abrir una sección, las dos barras quedan a la vista. */
+.workspace[data-cockpit] h3[id]{scroll-margin-top:170px}
+.shell:has([data-cockpit])>p:has(~.workspace){order:8;display:block;margin:.5rem 0 0}
+.shell:has([data-cockpit])>.footer{order:9}
+.workspace[data-cockpit]>*{flex:1 1 100%;min-width:0;order:9}
+.workspace[data-cockpit]>.projectPicker:not([open]){order:1;flex:0 1 auto;margin:0;border:0}
+.workspace[data-cockpit]>.projectPicker[open]{order:5}
+.workspace[data-cockpit]>.projectPicker>summary strong{font-size:1.02rem}
+.workspace[data-cockpit]>.context{order:2;flex:0 0 auto;margin:0;padding:0;border:0;background:none;box-shadow:none}
+.shell:has(.organizationBar) .workspace[data-cockpit]>.context>.company{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.workspace[data-cockpit]>.liveLine{order:3;flex:1 1 0;display:flex;justify-content:flex-end;margin:0}
+.workspace[data-cockpit]>.heading{order:4;flex:0 0 auto;margin:0 0 0 auto;padding:0;border:0}
+.workspace[data-cockpit]>.heading>div:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.workspace[data-cockpit]>.workbench{margin-top:8px;gap:18px}
+.workspace[data-cockpit]>.silent{position:absolute}
+/* Resumen en columnas: registrar arriba; preparar, revisar y medir, lado a lado. */
+.overview{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;align-items:stretch}
+.overview>*{grid-column:1/-1;min-width:0;margin:0;box-sizing:border-box}
+.overviewHeading{padding:0}.overviewHeading>p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.overviewHeading h3{margin:0}
+.overview>.quickClock,.overview>.dailyReport{grid-column:span 4}
+.overview>.quickActions,.overview>.askWork{grid-column:span 8}
+.overview:has(>.decisions)>.setup{grid-column:1/span 5;grid-row:4/span 5}
+.overview:has(>.setup)>.decisions{grid-column:6/span 4;grid-row:4/span 5}
+.overview:has(>.setup):has(>.decisions)>:is(.alerts,.board,.overviewMetrics,.overviewNote,.caption){grid-column:10/span 3;align-self:start}
+.overview .board{grid-template-columns:1fr;gap:.7rem;padding:.8rem}.overview .boardRing svg{width:104px;height:104px}
+.overviewMetrics{grid-template-columns:1fr 1fr;padding:.6rem 0;gap:.6rem}.overviewMetrics>div:has(.roleMetric){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.overview>.setup{display:flex;flex-direction:column}.overview>.setup>ol{flex:1;grid-auto-rows:1fr}.overview>.setup>ol>li>a{height:100%;box-sizing:border-box}
+.workspace[data-cockpit]>.liveLine>div{flex-wrap:nowrap}.overviewNote{padding:0}
+.overview .decisionCards{grid-template-columns:1fr;gap:.5rem}
+.overview .decisionCards>article{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.1rem .7rem;padding:.6rem .8rem}
+.overview .decisionCards>article>p{margin:0;font-weight:650}
+.overview .decisionCards>article>strong{grid-column:2;grid-row:1/span 2;font-size:1.6rem}
+.overview .decisionCards>article>span{margin:0}
+.overview .decisionCards>article>:is(dl,a){grid-column:1/-1;margin-block:.15rem 0}
+}
+.boardCurve{cursor:crosshair;border-radius:8px;touch-action:pan-y}.boardCurve:focus-visible{outline:3px solid #eeb263;outline-offset:3px}
+.curveProbe{stroke:#ffd48f;stroke-width:1.5;vector-effect:non-scaling-stroke}.curveProbeDot{stroke:#ffd48f;stroke-width:12;stroke-linecap:round;vector-effect:non-scaling-stroke}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+.quickActions a,.quickClock,.dailyReport{transition:transform .18s ease,border-color .18s ease,background-color .18s ease,box-shadow .18s ease}
+.quickActions a:hover,.quickClock:hover,.dailyReport:hover{transform:translateY(-2px);box-shadow:0 10px 22px #040b1466}
+.quickActions a:active,.quickClock:active,.dailyReport:active{transform:scale(.985)}
+.quickClock b svg,.dailyReport b svg{transition:transform .18s ease}.quickClock:hover b svg,.dailyReport:hover b svg{transform:translate(2px,-2px)}
+}

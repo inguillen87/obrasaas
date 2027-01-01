@@ -26,3 +26,12 @@ export function constructorCrmOutcome(value,command){
 }
 export const constructorCrmDraft=row=>Object.fromEntries(['name','contactName','email','phone','stage','segment','source','nextFollowUpOn','notes'].map(key=>[key,row?.[key]??(key==='stage'?'NEW':'')]));
 export const constructorCrmPayload=draft=>Object.fromEntries(Object.entries(constructorCrmDraft(draft)).map(([key,value])=>[key,key==='name'||key==='stage'?value.trim():value.trim()||null]));
+
+// Tablero: agrupa sólo lo ya consultado; no ordena ni oculta registros.
+export const constructorCrmBoard=rows=>Object.entries(CRM_STAGE_LABELS).map(([stage,label])=>({stage,label,rows:rows.filter(row=>row.stage===stage)}));
+// Día de calendario local; las oportunidades cerradas no reclaman seguimiento.
+export function constructorCrmFollowUp(row,now=new Date()){
+ if(!row.nextFollowUpOn||['WON','LOST'].includes(row.stage))return null;
+ const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+ return row.nextFollowUpOn<today?'overdue':row.nextFollowUpOn===today?'today':null;
+}

@@ -98,13 +98,17 @@ function progressBoard(tasks,overview){
  const points=Array.from({length:25},(_,index)=>{const time=from+span*index/24;return {x:index/24,y:plannedAt(time)};});
  const now=new Date(),today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()),todayX=Math.min(1,Math.max(0,(today-from)/span)),planned=plannedAt(Math.min(to,Math.max(from,today)));
  const label=time=>new Date(time).toLocaleDateString('es-AR',{day:'numeric',month:'short',timeZone:'UTC'});
- return {real,pending,curve:{points,todayX,planned,started:today>=from,from:label(from),to:label(to-DAY_MS)}};
+ return {real,pending,curve:{dayAt:x=>label(from+span*Math.min(1,Math.max(0,x))),plannedAt:x=>plannedAt(from+span*Math.min(1,Math.max(0,x))),points,todayX,planned,started:today>=from,from:label(from),to:label(to-DAY_MS)}};
 }
 function ProgressBoard({tasks,overview}){
+ const p=useState(null),probe=p[0],setProbe=p[1];
  if(!overview.loaded)return null;
  const board=progressBoard(tasks,overview),curve=board.curve,gap=curve?board.real-curve.planned:0;
  const W=320,H=120,px=x=>8+x*(W-16),py=y=>H-10-y/100*(H-22);
  const line=curve?curve.points.map((p,index)=>(index?'L':'M')+px(p.x).toFixed(1)+' '+py(p.y).toFixed(1)).join(' '):'';
+ // El puntero o las flechas recorren la curva; sólo lee lo ya cargado, no consulta nada.
+ const move=event=>{const box=event.currentTarget.querySelector('svg').getBoundingClientRect();if(box.width>0)setProbe(Math.min(1,Math.max(0,((event.clientX-box.left)/box.width*W-8)/(W-16))));};
+ const step=event=>{const delta={ArrowLeft:-.04,ArrowRight:.04}[event.key];if(!delta||!curve)return;event.preventDefault();setProbe(current=>Math.min(1,Math.max(0,(current??curve.todayX)+delta)));};
  const ring=2*Math.PI*42,parts=[['done','Terminadas',overview.done],['doing','En curso',overview.inProgress],['blocked','Bloqueadas',overview.blocked],['todo','Por empezar',board.pending]].filter(part=>part[2]>0);
  const verdict=!curve||!curve.started?null:gap>=5?['ahead','Adelantada '+gap+' puntos']:gap<=-5?['behind','Atrasada '+Math.abs(gap)+' puntos']:['onTrack','En línea con lo previsto'];
  return <div className={styles.board} data-progress-board>
@@ -115,14 +119,15 @@ function ProgressBoard({tasks,overview}){
   <div className={styles.boardMain}>
    <div className={styles.boardBar} role="img" aria-label={parts.map(part=>part[1]+': '+part[2]).join(', ')}>{parts.map(part=><span key={part[0]} data-part={part[0]} style={{flexGrow:part[2]}}/>)}</div>
    <ul className={styles.boardLegend}>{parts.map(part=><li key={part[0]} data-part={part[0]}><strong>{part[2]}</strong> {part[1]}</li>)}</ul>
-   {curve?<figure className={styles.boardCurve}>
+   {curve?<figure className={styles.boardCurve} data-progress-curve tabIndex={0} aria-label="Curva de avance: recorrela con el mouse o con las flechas para ver cada fecha" onPointerMove={move} onPointerLeave={()=>setProbe(null)} onBlur={()=>setProbe(null)} onKeyDown={step}>
     <svg viewBox={'0 0 '+W+' '+H} role="img" aria-label={'Curva de avance previsto. Hoy: previsto '+curve.planned+' por ciento, real '+board.real+' por ciento'} preserveAspectRatio="none">
      {[0,50,100].map(y=><line key={y} x1={px(0)} x2={px(1)} y1={py(y)} y2={py(y)} className={styles.curveGrid}/>)}
      <path d={line+' L'+px(1)+' '+py(0)+' L'+px(0)+' '+py(0)+' Z'} className={styles.curveArea}/>
      <path d={line} className={styles.curveLine} pathLength="1"/>
      {curve.started&&<><line x1={px(curve.todayX)} x2={px(curve.todayX)} y1={py(0)} y2={py(100)} className={styles.curveToday}/><line x1={px(curve.todayX)} x2={px(curve.todayX)} y1={py(board.real)} y2={py(board.real)} className={styles.curveReal}/></>}
+     {probe!==null&&<><line x1={px(probe)} x2={px(probe)} y1={py(0)} y2={py(100)} className={styles.curveProbe}/><line x1={px(probe)} x2={px(probe)} y1={py(curve.plannedAt(probe))} y2={py(curve.plannedAt(probe))} className={styles.curveProbeDot}/></>}
     </svg>
-    <figcaption><span>{curve.from}</span><span>{curve.started?'Hoy: previsto '+curve.planned+'% · real '+board.real+'%':'La obra todavía no empezó según el cronograma'}</span><span>{curve.to}</span></figcaption>
+    <figcaption><span>{curve.from}</span><span role="status">{probe!==null?curve.dayAt(probe)+': previsto '+curve.plannedAt(probe)+'%':curve.started?'Hoy: previsto '+curve.planned+'% · real '+board.real+'%':'La obra todavía no empezó según el cronograma'}</span><span>{curve.to}</span></figcaption>
    </figure>:<p className={styles.caption}>Cargá fechas en las tareas para ver la curva de avance previsto.</p>}
   </div>
  </div>;
