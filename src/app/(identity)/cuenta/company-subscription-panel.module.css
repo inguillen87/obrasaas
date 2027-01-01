@@ -81,3 +81,13 @@
 @media(prefers-reduced-motion:reduce){.offer{transition:none}}
 /* sistema unico de botones: accion principal */
 .primary.primary{background:var(--action,#eaaa56);border-color:var(--action,#eaaa56);color:var(--action-ink,#152434);font-weight:700}.primary.primary:not(:disabled):hover{background:var(--action-hover,#f4c382);border-color:var(--action-hover,#f4c382);color:var(--action-ink,#152434)}
+/* Cuánto queda de prueba, de un vistazo. */
+.countdown{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:4px 10px;margin:14px 0 0}.countdown strong{font-size:2.4rem;line-height:1;color:#fff;font-variant-numeric:tabular-nums}.countdown span{color:#b9cbd6;font-size:.95rem}
+.countdown i{grid-column:1/-1;height:9px;margin-top:6px;border-radius:999px;background:#1d3140;overflow:hidden}.countdown b{display:block;height:100%;border-radius:999px;background:#45bd90}.countdown[data-soon=true] b{background:#eaaa56}.countdown[data-soon=true] strong{color:#ffd48f}
+@media(prefers-reduced-motion:no-preference){.countdown b{transform-origin:left;animation:trial-grow .7s ease-out}@keyframes trial-grow{from{transform:scaleX(0)}}.offer{transition:transform .16s ease,border-color .15s,background .15s}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.offer:hover{transform:translateY(-2px)}}
+/* Escritorio: la sección se apoya en el fondo del panel, sin un marco de otro color. */
+@media(min-width:1100px){.panel.panel:not(.panel *){margin:0;padding:6px 0 0;border:0;border-radius:0;background:none;box-shadow:none}}
+@media(max-width:760px){.panel.panel:not(.panel *){margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}}
+/* Plan: a la izquierda tu situación, a la derecha los planes. */
+@media(min-width:1100px){.panel:has(>.purchase){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);column-gap:32px;align-items:start;grid-auto-rows:min-content}.panel:has(>.purchase)>*{grid-column:1/-1;min-width:0}.panel:has(>.purchase)>.summary,.panel:has(>.purchase)>.summary~*:not(.purchase){grid-column:1}.panel>.purchase{grid-column:2;grid-row:3/span 12;margin-top:18px;padding:18px;border:1px solid #28403f;border-radius:14px;background:#0f1e2d}.panel:has(>.recovery)>.purchase{grid-row:4/span 12}}

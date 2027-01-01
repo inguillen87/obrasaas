@@ -186,6 +186,7 @@ function CompanySubscriptionContent({scope,getSessionToken,locked = false,onPend
     {pending && <div className={styles.recovery} data-subscription-recovery><h4>Hay un intento por comprobar</h4><p>Conservamos tu solicitud. Comprobarla consulta el mismo intento y evita enviar otra solicitud.</p><button type="button" className={styles.primary} disabled={busy} onClick={recover}>Comprobar este intento</button></div>}
     {view && <>
       <div className={styles.summary}><div><p className={styles.company}>{view.companyName}</p><p className={styles.plan}>{view.planLabel}</p></div><span className={view.tone === 'positive'?styles.positive:styles.attention}>{view.statusLabel}</span></div>
+      {view.trialDaysLeft!==null && view.trialDaysLeft!==undefined && <div className={styles.countdown} data-trial-days={view.trialDaysLeft} data-soon={view.trialDaysLeft<=14?'true':undefined}><strong>{view.trialDaysLeft}</strong><span>{view.trialDaysLeft===1?'día de prueba por delante':'días de prueba por delante'}</span><i aria-hidden="true"><b style={{width:Math.min(100,Math.max(3,view.trialDaysLeft/90*100))+'%'}}/></i></div>}
       <dl className={styles.facts}>
         {view.trialExpiryLabel && <div><dt>{view.trialCurrent?'Tu prueba vence':'Vencimiento de la prueba'}</dt><dd>{view.trialExpiryLabel}</dd></div>}
         <div><dt>Pago</dt><dd>{view.paymentLabel}</dd></div>

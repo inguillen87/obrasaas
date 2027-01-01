@@ -80,3 +80,15 @@ test('switching companies explicitly binds the response to the new token and sco
   assert.notEqual(envelope.organization.id,closedCompanySubscriptionFixture({scope}).organization.id);
   assert.throws(() => companySubscriptionView(envelope,{scope}),{code:'WORKSPACE_CONTEXT_CHANGED'});
 });
+
+test('a current trial reports the whole days left and never counts an expired one',() => {
+  const trial = (endsAt,allowed = true) => {
+    const envelope = closedCompanySubscriptionFixture({scope,observedAt:'2026-10-12T12:00:00.000Z'});
+    envelope.subscription = {plan:'TRIAL',status:'TRIALING',trialEndsAt:endsAt,entitlement:allowed?{allowed:true,basis:'CURRENT_TRIAL',reasonCode:null}:{allowed:false,basis:null,reasonCode:'COMPANY_ENTITLEMENT_TRIAL_EXPIRED'}};
+    return companySubscriptionView(envelope,{scope});
+  };
+  assert.equal(trial('2026-10-22T12:00:00.000Z').trialDaysLeft,10);
+  assert.equal(trial('2026-10-12T18:00:00.000Z').trialDaysLeft,1);
+  assert.equal(trial('2026-10-11T12:00:00.000Z',false).trialDaysLeft,null);
+  assert.equal(companySubscriptionView(closedCompanySubscriptionFixture({scope,observedAt:'2026-10-12T12:00:00.000Z'}),{scope}).trialDaysLeft,null);
+});

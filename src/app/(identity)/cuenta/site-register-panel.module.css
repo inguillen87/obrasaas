@@ -4,3 +4,6 @@
 .photoReview{min-width:0}.photoPreview{display:block;width:100%;max-width:560px;max-height:420px;object-fit:contain;background:#071d2d;border:1px solid #5e7d94;border-radius:8px}.recovery{margin-top:1rem;padding:1rem;border:1px solid #7a91a5;border-radius:10px}.recovery p{font-size:.84rem;line-height:1.6;color:#c8d6e4}.actions{flex-wrap:wrap}
 /* sistema unico de botones: accion principal */
 .actions.actions button:first-child{background:var(--action,#eaaa56);border-color:var(--action,#eaaa56);color:var(--action-ink,#152434);font-weight:700}.actions.actions button:first-child:not(:disabled):hover{background:var(--action-hover,#f4c382);border-color:var(--action-hover,#f4c382);color:var(--action-ink,#152434)}
+/* Escritorio: la sección se apoya en el fondo del panel, sin un marco de otro color. */
+@media(min-width:1100px){.panel.panel:not(.panel *){margin:0;padding:6px 0 0;border:0;border-radius:0;background:none;box-shadow:none}}
+@media(max-width:760px){.panel.panel:not(.panel *){margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}}
