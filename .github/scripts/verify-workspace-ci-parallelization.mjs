@@ -2919,7 +2919,7 @@ function portfolioSelftest(workflow,contract,root){
    mutate('dirty-source','PROOF_SOURCE_STATE',p=>{p.trackedClean=false;});mutate('local-uncommitted','PROOF_SOURCE_STATE',p=>{p.sourceState='LOCAL_REVIEW_SOURCE';});mutate('PG-executed','PROOF_SOURCE_STATE',p=>{p.postgresExecuted=true;});
    mutate('wrong-suite','PROOF_UNIT_EXECUTION',p=>{p.suite.file='tests/production-workspace.test.mjs';});mutate('nonzero-exit','PROOF_UNIT_EXECUTION',p=>{p.suite.exitCode=1;});mutate('tap-digest','PROOF_TAP_DIGEST',p=>{p.suite.tap.sha256='f'.repeat(64);});
    const filename=proof.suite.tap.path,original=evidence.get(filename);
-   for(const size of [16,18]){const bytes=tap(Array.from({length:size},(_,i)=>'changed shadow case '+i));evidence.set(filename,bytes);mutate('exact-count-'+size,'PROOF_UNIT_RESULTS',p=>{p.suite={file:PORTFOLIO_TEST_FILE,exitCode:0,...parseTap(bytes),tap:{path:filename,bytes:bytes.length,sha256:hash(bytes)}};});}
+   for(const size of [PORTFOLIO_TESTS-1,PORTFOLIO_TESTS+1]){const bytes=tap(Array.from({length:size},(_,i)=>'changed shadow case '+i));evidence.set(filename,bytes);mutate('exact-count-'+size,'PROOF_UNIT_RESULTS',p=>{p.suite={file:PORTFOLIO_TEST_FILE,exitCode:0,...parseTap(bytes),tap:{path:filename,bytes:bytes.length,sha256:hash(bytes)}};});}
    for(const key of ['fail','cancelled','skipped','todo']){const bytes=Buffer.from(original.toString().replace('# '+key+' 0','# '+key+' 1'));evidence.set(filename,bytes);mutate('tap-'+key,'PROOF_UNIT_RESULTS',p=>{p.suite.tap={path:filename,bytes:bytes.length,sha256:hash(bytes)};});}
    evidence.set(filename,original);mutate('declared-result-altered','PROOF_UNIT_RESULTS',p=>{p.suite.caseNames[0]='different assertion';});
   }else if(spec.kind==='UI_PORTFOLIO'){
