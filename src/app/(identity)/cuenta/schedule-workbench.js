@@ -91,7 +91,7 @@ export function ScheduleWorkbench({tasks, totalTasks, nextCursor, canPlan, canCo
    {tasks.length > 0 && !visible.length && <div className={styles.empty}><strong>No hay coincidencias entre las tareas cargadas.</strong><p>Revisá la búsqueda o usá «Limpiar filtros» para volver a verlas.{overview.partial && (nextCursor ? ' También podés cargar más tareas.' : ' Actualizá la consulta y volvé a abrir la obra para comprobar el total.')}</p></div>}
    <div className={styles.tasks}>{visible.map(task => {
     const state = planningState(task), progress = registeredProgress(task.progress), range = overview.range,measurement=taskMeasurementView(task);
-    return <article key={task.id} className={styles.task} data-task-id={task.id}>
+    return <article key={task.id} className={styles.task} data-task-id={task.id} data-planning={state}>
      <div className={styles.taskHeading}><h5>{task.title}</h5><span className={styles.badge} data-status={taskStatus(task.status)}>{taskStatusLabel(task.status)}</span></div>
      <div className={styles.taskBody}>
       <div className={styles.planning}><p className={styles.label}>Fechas previstas</p><p className={styles.dates}>{state === 'VALID' ? <><time dateTime={task.startsOn}>{formatCalendarDay(task.startsOn)}</time><span aria-hidden="true"> → </span><span className={styles.srOnly}> hasta </span><time dateTime={task.endsOn}>{formatCalendarDay(task.endsOn)}</time></> : state === 'MISSING' ? 'Sin fechas planificadas' : 'Fechas para revisar'}</p>

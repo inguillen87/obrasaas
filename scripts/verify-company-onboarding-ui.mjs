@@ -405,7 +405,7 @@ async function organizationDraftProtection(mode,width){
  }catch(error){errors.push({mode:'organization-lock-'+mode,width,message:error.message});if(!request.isInterceptResolutionHandled())await request.abort().catch(()=>{});}});
  try{
   await page.goto(origin+'/selector',{waitUntil:'networkidle0'});await ready('A');await openWork('A');await captureObservation();await edit('A');
-  assert.equal(posts.length,0);if(mode==='cancel'||mode==='save')await page.screenshot({path:path.join(output,'organization-draft-lock-'+mode+'-'+width+'.png'),fullPage:true});
+  assert.equal(posts.length,0);if(mode==='cancel'||mode==='save')await page.screenshot({path:path.join(output,'organization-draft-lock-'+mode+'-'+width+'.png')});
   if(mode==='cancel'){
    await click(page,'Cancelar');await unlocked('A');assert.equal(await page.$$eval('form[aria-labelledby="schedule-edit-title"]',nodes=>nodes.length),0);
    await page.select('[data-fixture-organization]','org_SelectorB');await ready('B');assert.equal(posts.length,0);
@@ -425,7 +425,7 @@ async function organizationDraftProtection(mode,width){
    if(mode==='unmount'){await page.evaluate(()=>window.__unmountSelector());await wait(page,'Selector desmontado en ensayo');await releaseOld();await oldObservation(false);assert.equal(await page.$$eval('[aria-labelledby="workspace-title"],#organization-context',nodes=>nodes.length),0);}
    else if(mode==='external-organization'){await page.evaluate(()=>window.__forceSelectorOrganization('org_SelectorB'));await ready('B');await releaseOld();await oldObservation(true);await ready('B');assert.equal(await page.$$eval('article[data-task-id],form[aria-labelledby="schedule-edit-title"]',nodes=>nodes.length),0);}
    else{
-    assert.equal(mode,'external-session');await page.click('[data-fixture-session-change]');await ready('A');await releaseOld();assert.equal(await page.$$eval('form[aria-labelledby="schedule-edit-title"]',nodes=>nodes.length),0);
+    assert.equal(mode,'external-session');await page.$eval('[data-fixture-session-change]',node=>node.click());await ready('A');await releaseOld();assert.equal(await page.$$eval('form[aria-labelledby="schedule-edit-title"]',nodes=>nodes.length),0);
     await openWork('A');await edit('A','Edición posterior al cambio de sesión');await oldObservation(false);await locked();assert.equal(await page.$eval('form[aria-labelledby="schedule-edit-title"] textarea',node=>node.value),'Edición posterior al cambio de sesión');
     await page.evaluate(()=>window.__endSelectorSession());await wait(page,'La sesión terminó');await oldObservation(true);assert.equal(await page.$$eval('[aria-labelledby="workspace-title"],#organization-context,article[data-task-id]',nodes=>nodes.length),0);
    }

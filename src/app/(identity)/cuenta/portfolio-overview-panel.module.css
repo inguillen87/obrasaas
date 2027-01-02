@@ -29,3 +29,7 @@
 /* Cada obra, más corta: fecha y acceso en el mismo renglón. */
 .card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;align-content:start}.card>*{grid-column:1/-1;min-width:0}.card>.date{grid-column:1;margin:10px 0 0}.card.card>button{grid-column:2;width:auto;max-width:100%;margin-top:10px;gap:8px}
 @media(max-width:650px){.panel.panel:not(.panel *){margin:0;padding:0;border:0;border-radius:0;background:none}.heading h3 svg{flex:0 0 auto}.card>.date{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 8px}.card.card>button{grid-column:1/-1;width:100%}.card dl{gap:8px 12px}}
+/* Lo que espera respuesta se abre desde la tarjeta de la obra. */
+.card.card>.pending{grid-column:1/-1;width:100%;justify-content:space-between;margin-top:12px;border-color:#8a6426;background:#2c220f;color:#ffd48f}.card.card>.pending:hover:not(:disabled){border-color:#eaaa56;background:#3a2c12}
+@media(min-width:900px){.totals{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
+@media(max-width:650px){.totals li:first-child:nth-last-child(5){grid-column:1/-1}}

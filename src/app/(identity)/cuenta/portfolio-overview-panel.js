@@ -14,7 +14,7 @@ export function portfolioProjectStatus(project) {
   return {tone:'active',label:'En curso'};
 }
 const portfolioShare=(part,total)=>(total?Math.min(100,part/total*100):0)+'%';
-const portfolioTotals=projects=>{const sum=key=>projects.reduce((total,project)=>total+project[key],0);return [['info',projects.length,'obras'],['active',sum('inProgressTasks'),'tareas en ejecución'],['blocked',sum('blockedTasks'),'bloqueadas'],['plan',sum('unscheduledTasks'),'sin fecha']];};
+const portfolioTotals=projects=>{const sum=key=>projects.reduce((total,project)=>total+project[key],0);const known=projects.every(project=>Number.isSafeInteger(project.pendingDecisions));return [['info',projects.length,'obras'],...(known?[['plan',sum('pendingDecisions'),'esperan tu respuesta']]:[]),['active',sum('inProgressTasks'),'tareas en ejecución'],['blocked',sum('blockedTasks'),'bloqueadas'],['plan',sum('unscheduledTasks'),'sin fecha']];};
 export function PortfolioOverviewPanel(props) {
   return <PortfolioOverviewContent key={`${props.scope}:${props.role}`} {...props}/>;
 }
@@ -45,9 +45,9 @@ function PortfolioOverviewContent({scope,role,getSessionToken,onOpenProject,onAc
       if(error.name!=='AbortError'&&mounted.current&&current===generation.current){latest.current=null;setSnapshot(null);setNotice(error.message);if([401,403,409].includes(error.status))onAccessRejected?.();}
     }finally{if(mounted.current&&current===generation.current)setLoading(false);}
   },[locked,loading,request,scope,role,onAccessRejected]);
-  const openProject=project=>{
+  const openProject=(project,target)=>{
     if(!mounted.current||locked||loading||!snapshot||snapshot!==latest.current||!snapshot.projects.includes(project))return;
-    onOpenProject?.(project.id,{scope,role,project});
+    onOpenProject?.(project.id,{scope,role,project},target);
   };
   return <section className={styles.panel} aria-labelledby="portfolio-overview-title" aria-busy={loading}>
     <div className={styles.heading}><div><h3 id="portfolio-overview-title"><Layers3 size={19} aria-hidden="true"/>Resumen de obras</h3><p>Revisá la planificación y los bloqueos de las obras disponibles para tu cuenta.</p></div><button type="button" disabled={locked||loading} onClick={()=>consult()}><RefreshCw size={16} aria-hidden="true"/>{expanded?'Actualizar resumen':'Consultar resumen'}</button></div>{actionPending&&<p className={styles.lockedHint} data-portfolio-locked>Se habilita cuando termines o canceles la acción en curso. La encontrás en “Acciones en curso”, en el menú de la obra.</p>}
@@ -59,8 +59,9 @@ function PortfolioOverviewContent({scope,role,getSessionToken,onOpenProject,onAc
           <div className={styles.cardHeading}><h4>{project.name}</h4><span className={styles.status}>{portfolioProjectStatus(project).label}</span></div>
           <i className={styles.meter} aria-hidden="true"><b data-part="done" style={{width:portfolioShare(project.completedTasks,project.totalTasks)}}/><b data-part="active" style={{width:portfolioShare(project.inProgressTasks,project.totalTasks)}}/><b data-part="blocked" style={{width:portfolioShare(project.blockedTasks,project.totalTasks)}}/></i>
           <dl><div><dt>Tareas completadas</dt><dd>{project.completedTasks} de {project.totalTasks}</dd></div><div><dt>En ejecución</dt><dd>{project.inProgressTasks}</dd></div><div className={project.blockedTasks?styles.attention:undefined}><dt>Bloqueadas</dt><dd>{project.blockedTasks}</dd></div><div className={project.unscheduledTasks?styles.attention:undefined}><dt>Por planificar</dt><dd>{project.unscheduledTasks}</dd></div></dl>
+          {project.pendingDecisions>0&&<button type="button" className={styles.pending} data-portfolio-pending={project.pendingDecisions} disabled={locked||loading} onClick={()=>openProject(project,'operation-status-title')}>{project.pendingDecisions===1?'1 pendiente espera tu respuesta':project.pendingDecisions+' pendientes esperan tu respuesta'}<ArrowUpRight size={16} aria-hidden="true"/></button>}
           <p className={styles.date}>Próximo fin previsto<strong>{portfolioDateLabel(project.nextEndsOn)}</strong></p>
-          <button type="button" disabled={locked||loading} onClick={()=>openProject(project)}>Abrir {project.name}<ArrowUpRight size={16} aria-hidden="true"/></button>
+          <button type="button" data-portfolio-open disabled={locked||loading} onClick={()=>openProject(project)}>Abrir {project.name}<ArrowUpRight size={16} aria-hidden="true"/></button>
         </article>)}</div>
         {snapshot.nextCursor&&<button className={styles.more} type="button" disabled={locked||loading} onClick={()=>consult(true)}>Consultar más obras</button>}
       </>}

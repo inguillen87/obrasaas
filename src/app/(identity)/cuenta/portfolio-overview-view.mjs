@@ -12,7 +12,7 @@ export function portfolioOverviewMatches(value, {scope, role}) {
   if (!keys(value, ['scope', 'organizationName', 'role', 'projects', 'nextCursor']) || value.scope !== scope || !/^[a-f0-9]{64}$/.test(scope || '') || value.role !== role || !roles.includes(role) || typeof value.organizationName !== 'string' || !value.organizationName.trim() || !Array.isArray(value.projects) || value.projects.length > 50) return false;
   let previous = '';
   for (const row of value.projects) {
-    if (!keys(row, ['id','name','status','totalTasks','completedTasks','inProgressTasks','blockedTasks','unscheduledTasks','nextEndsOn']) || !id(row.id) || row.id <= previous || typeof row.name !== 'string' || !row.name.trim() || row.status !== 'ACTIVE' || !date(row.nextEndsOn)) return false;
+    if (!keys(row, ['id','name','status','totalTasks','completedTasks','inProgressTasks','blockedTasks','unscheduledTasks','nextEndsOn',...(Object.hasOwn(row ?? {},'pendingDecisions')?['pendingDecisions']:[])]) || Object.hasOwn(row,'pendingDecisions') && !count(row.pendingDecisions) || !id(row.id) || row.id <= previous || typeof row.name !== 'string' || !row.name.trim() || row.status !== 'ACTIVE' || !date(row.nextEndsOn)) return false;
     if (![row.totalTasks,row.completedTasks,row.inProgressTasks,row.blockedTasks,row.unscheduledTasks].every(count) || [row.completedTasks,row.inProgressTasks,row.blockedTasks,row.unscheduledTasks].some(amount => amount > row.totalTasks) || row.completedTasks + row.inProgressTasks + row.blockedTasks > row.totalTasks || row.totalTasks === 0 && row.nextEndsOn !== null) return false;
     previous = row.id;
   }

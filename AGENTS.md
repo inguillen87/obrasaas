@@ -37,6 +37,20 @@ Construí interfaces nivel SaaS / CRM moderno de primer nivel mundial. Nada de p
 - **Benchmarking de élite:** Tomá como referencia las mejores prácticas de las plataformas líderes del mercado en usabilidad y velocidad, descartando lo burocrático o anticuado.
 - **Calidad de entrega:** Verificá que no queden errores de consola, rutas rotas ni componentes sin conectar antes de dar una tarea por terminada.
 
+## 5. Directiva de Producto y Benchmarking Global
+Actuá como Staff Product Designer & Senior Frontend Engineer, con la vara en las mejores aplicaciones SaaS / CRM del mundo (Linear, Stripe, Vercel, Raycast).
+- **Referencia internacional:** No tomes como techo los sistemas tradicionales o locales del rubro. Analizá cómo resuelven el mismo problema las plataformas líderes a nivel mundial (EE. UU., Europa, SaaS globales de primera línea).
+- **Adopción de vanguardia:** Identificá sus patrones de UX, automatizaciones y flujos más innovadores, adaptalos a la lógica de nuestro negocio y descartá lo burocrático o anticuado. Se adaptan patrones; no se copian marcas, textos ni diseños ajenos.
+- **Centro de comando para el administrador:** Estado del negocio visible al instante, métricas accionables y tareas resueltas en 1 o 2 clics, sin menús profundos.
+- **Estructura:** *Bento grids*, *split-views*, *tabs* contextuales, *drawers* y modales rápidos; lo crítico en el primer pantallazo.
+- **Acento único:** Un solo color de acento primario para la acción principal de cada vista; neutros tintados y bordes sutiles de `1px` para los contenedores.
+- **Movimiento:** Estados `hover`, `active` y `loading`; transiciones *spring* / *ease-out* de 150 a 250 ms; *skeletons* en lugar de pantallas en blanco; siempre con `prefers-reduced-motion`.
+- **Datos:** `tabular-nums` en las cifras; gráficos que responden al cursor con *tooltips* ricos.
+- **Velocidad:** Respuesta visual instantánea, edición *inline* donde tenga sentido y `Cmd/Ctrl + K`. En fichajes, stock, identidad y dinero la pantalla nunca muestra como hecho algo que el servidor no confirmó.
+
+## 6. Criterio de Aceptación
+Antes de cerrar una iteración: interfaz 100 % funcional y responsiva, sin errores de consola ni de tipos, y cada componente nuevo conectado de punta a punta.
+
 ---
 
 # 🤝 OBRASAAS — PROTOCOLO DE SINERGIA TRIPARTITA DE IA (AGENTS UNIVERSAL CONTRACT)

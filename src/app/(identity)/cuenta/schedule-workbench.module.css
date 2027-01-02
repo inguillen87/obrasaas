@@ -84,3 +84,12 @@
 .ganttCard{position:fixed;z-index:70;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:start;width:286px;box-sizing:border-box;padding:12px 14px;border:1px solid #ffffff24;border-radius:12px;background:#0e1c2ce6;backdrop-filter:blur(10px);color:#dce8f2;font-size:.84rem;line-height:1.4;box-shadow:0 14px 34px #040b1499;pointer-events:none;font-variant-numeric:tabular-nums}
 .ganttCard strong{color:#fff;font-size:.92rem;overflow-wrap:anywhere}.ganttCard p{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;margin:0;color:#b9cbd6}.ganttCard p b{flex:0 0 auto;white-space:nowrap;color:#ffdb9e}.ganttCard i{grid-column:1/-1;height:7px;border-radius:999px;background:#1d3349;overflow:hidden}.ganttCard i b{display:block;height:100%;background:#45bd90}.ganttCard small{grid-column:1/-1;color:#b9cbd6}
 @media(prefers-reduced-motion:no-preference){.ganttCard{animation:gantt-card .14s ease-out}@keyframes gantt-card{from{opacity:0}}}
+/* Escritorio: filtros en un renglón, Gantt sin fechas en dos líneas y tareas compactas con la acción que falta destacada. */
+@media(min-width:1100px){
+.toolbar.toolbar{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:8px 0}.toolbar.toolbar .search{grid-column:auto}.overviewHeading+.context{margin:4px 0 8px}
+.gantt:not(:has(.ganttScroll)){padding:10px 16px}.gantt:not(:has(.ganttScroll))>.ganttContext,.gantt:not(:has(.ganttScroll)) .zoom{display:none}.gantt:not(:has(.ganttScroll))>.ganttHelp{margin:4px 0 0}
+.task.task{display:flex;flex-direction:column;gap:10px;padding:14px 16px}.task.task .taskHeading{margin:0}.task.task .taskBody{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0}.task.task .taskBody p{margin:0}.task.task .progress .label{display:flex;justify-content:space-between;gap:10px;white-space:nowrap}
+.task.task .planning{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px}.task.task .planning .track{flex:1 1 100%}.task[data-planning=MISSING] .planning .track{display:none}
+.task.task .taskActions{display:flex;flex-wrap:nowrap;gap:8px;margin:auto 0 0;padding:10px 0 0}.task.task .taskActions button{flex:1 1 0;min-width:0;padding:6px 8px;font-size:.84rem;line-height:1.2}
+}
+.task.task.task[data-planning=MISSING] .taskActions button:last-child:not(:disabled){border-color:var(--action,#eaaa56);background:var(--action,#eaaa56);color:var(--action-ink,#152434);font-weight:700}
