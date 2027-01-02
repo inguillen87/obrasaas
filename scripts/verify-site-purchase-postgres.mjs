@@ -91,6 +91,11 @@ try {
  assert.equal(observed.proposals.pending,1);
  assert.deepEqual(observed.channel.inbox,{total:6+META_CUSTOMER_PROOF_REVIEW_CODES.length,pending:4+META_CUSTOMER_PROOF_REVIEW_CODES.length,processing:1,staleLease:1,retryableErrors:1,proofReviewRequired:META_CUSTOMER_PROOF_REVIEW_CODES.length,processed:2,businessApplied:1});assert.deepEqual(observed.channel.outbound,{total:10,pending:2,processing:1,staleLease:1,unknown:2,sent:2,delivered:1,read:1,rejected:3});
  assert.equal(observed.reports.evidencePending,4);assert.equal(observed.reports.processingQueued,1);assert.equal(observed.reports.processingRunning,1);assert.equal(observed.reports.processingFailed,1);assert.equal(observed.reports.manualReviewPending,1);assert.equal(observed.reports.requestsOpen,2);
+ await pool.query(`CREATE TABLE "Task"(id text PRIMARY KEY,"projectId" text,status text,progress int,"startsAt" timestamp,"endsAt" timestamp)`);
+ const portfolioRow=(await workspace.overview(owner,{scope:observed.scope})).projects.find(row=>row.id===context.projectId),{people,attendance,proposals,reports}=observed;
+ assert.equal(portfolioRow.pendingDecisions,people.kycPending+people.invitationUncertain+attendance.pending+proposals.pending+reports.evidencePending+reports.purchasesPending+reports.requestsOpen+reports.issuesOpen,'The portfolio count must equal the decisions shown inside the project');
+ await pool.query('DROP TABLE "Task"');
+ checks.push('portfolio-pending-decisions-equal-project-status-queues');
  assert.ok(!JSON.stringify(observed).includes('synthetic-encrypted-payload-must-not-leak'));assert.ok(!JSON.stringify(observed).includes('synthetic-private-provider-error'));assert.equal(observed.acceptance,'NOT_VERIFIED');
  checks.push('unverified-proof-errors-require-manual-authenticity-review-and-never-count-as-retryable-provider-failures');checks.push('customer-inbox-and-outbound-namespaces-count-tenant-isolation-pending-active-expired-errors-applied-and-unknown-without-claiming-delivery-acceptance');checks.push('canonical-private-media-processing-and-open-material-requests-exclude-foreign-legacy-and-reviewed-records');
 

@@ -59,3 +59,12 @@ test('page merge requires the cursor of the authorized preceding page and never 
 test('date formatting does not shift a planned calendar date by timezone',()=>{
  assert.equal(portfolioDateLabel('2026-11-03'),'03/11/2026');assert.equal(portfolioDateLabel(null),'Sin fecha pendiente registrada');assert.equal(portfolioDateLabel('2026-02-30'),'Sin fecha pendiente registrada');
 });
+test('decision counts reach only the roles that decide them, and a failed count is absent instead of zero',async()=>{
+ const run=async(role,answer)=>{const queries=[];const store=createWorkspaceStore({connect:async()=>({query:async(sql,args)=>{queries.push(sql);if(sql.includes('AS pending FROM'))return answer(args);if(sql.includes('FROM public."PlatformUser"'))return {rows:[{...member,role}]};if(sql.includes('FROM public."Project" p'))return {rows:[row(1),row(2)]};return {rows:[]};},release:()=>{}})});
+  const own=scopeStamp(session,{...member,role});const value=await store.overview(session,{scope:own});return {value,asked:queries.some(sql=>sql.includes('AS pending FROM')),own};};
+ const known=await run('ADMIN',args=>{assert.deepEqual(args,[['p-001','p-002']]);return {rows:[{id:'p-001',pending:3},{id:'p-002',pending:0}]};});
+ assert.deepEqual(known.value.projects.map(project=>project.pendingDecisions),[3,0]);assert.equal(portfolioOverviewMatches(known.value,{scope:known.own,role:'ADMIN'}),true);
+ const failed=await run('ADMIN',()=>{throw new Error('synthetic');});assert.ok(failed.value.projects.every(project=>!Object.hasOwn(project,'pendingDecisions')));assert.equal(portfolioOverviewMatches(failed.value,{scope:failed.own,role:'ADMIN'}),true);
+ assert.equal((await run('AUDITOR',()=>{throw new Error('must not ask');})).asked,false);
+ assert.equal(portfolioOverviewMatches({...known.value,projects:[{...known.value.projects[0],pendingDecisions:-1}]},{scope:known.own,role:'ADMIN'}),false);
+});

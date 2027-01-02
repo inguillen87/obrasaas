@@ -15,6 +15,23 @@ const taskColumns = `t.id, t.title, t.status::text AS status, t.progress, t.meta
 const publicTask = row => {const measurement=publicTaskMeasurement(row);return { id: row.id, title: row.title, status: row.status, progress: row.progress, startsOn: row.startsOn, endsOn: row.endsOn, revision: row.revision,...(measurement?{measurement}:{}) };};
 const publicReceipt = row => ({ id: row.id, taskId: row.entityId, recordedAt: row.recordedAt, before: row.metadata.before, after: row.metadata.after });
 
+async function portfolioPendingCounts(client,ids){
+  try{
+    const result=await client.query(`SELECT p.id,(
+        (SELECT count(*) FROM public."Incident" i WHERE i."projectId"=p.id AND (
+          i.metadata->'fieldOperations'->>'version'='1' AND i.metadata->'fieldOperations'->>'kind'='EVIDENCE' AND (i.metadata->'fieldOperations'->'review' IS NULL OR i.metadata->'fieldOperations'->'review'='null'::jsonb)))
+        +(SELECT count(*) FROM public."Incident" i WHERE i."projectId"=p.id AND i.metadata->'procurement'->>'state'='DRAFT')
+        +(SELECT count(*) FROM public."Incident" i WHERE i."projectId"=p.id AND i.metadata->'siteRegister'->>'version'='1' AND i.metadata->'siteRegister'->>'type' IN ('MATERIAL_REQUEST','ISSUE') AND i.metadata->'siteRegister'->>'state' IN ('OPEN','ACKNOWLEDGED'))
+        +(SELECT count(*) FROM public."AttendanceEntry" a WHERE a."projectId"=p.id AND a.metadata->'fieldOperations'->>'verificationStatus'='REVIEW_REQUIRED' AND (a.metadata->'fieldOperations'->'review' IS NULL OR a.metadata->'fieldOperations'->'review'='null'::jsonb))
+        +(SELECT count(*) FROM public."OperationalProposal" o WHERE o."projectId"=p.id AND o.type='TASK_PROGRESS' AND o."sourceProvider"='account-field' AND o.status='PENDING' AND o."expiresAt">transaction_timestamp() AND o.action->>'fieldOperationsVersion'='1')
+        +(SELECT count(*) FROM public."Worker" w WHERE w."projectId"=p.id AND w.active=true AND w.metadata->'participant'->>'status'='ACTIVE' AND w.metadata->'participant'->'kyc'->>'status'='PENDING_REVIEW' AND EXISTS(SELECT 1 FROM public."PlatformUser" u
+            JOIN public."TenantMembership" m ON m."userId"=u.id AND m.status='ACTIVE' AND m."organizationId"=p."organizationId" JOIN public."ProjectMembership" pm ON pm."tenantMembershipId"=m.id AND pm.status='ACTIVE' AND pm."projectId"=p.id
+            WHERE u."clerkUserId"=w.metadata->'participant'->>'clerkUserId'))
+        +(SELECT count(*) FROM public."Worker" w WHERE w."projectId"=p.id AND w.metadata->'participant'->'invitation'->>'state' IN ('ATTEMPTED','UNCERTAIN'))
+      )::int AS pending FROM public."Project" p WHERE p.id=ANY($1::text[])`,[ids]);
+    return new Map(result.rows.filter(row=>Number.isSafeInteger(row.pending)&&row.pending>=0).map(row=>[row.id,row.pending]));
+  }catch{return null;}
+}
 export function createWorkspaceStore({ connect }) {
   if (typeof connect !== 'function') throw new TypeError('An explicit database connection is required');
   async function transaction(session, writable, callback, companyWritable=false) {
@@ -279,13 +296,17 @@ export function createWorkspaceStore({ connect }) {
           ) counts WHERE p."organizationId"=$1 AND p.id=ANY($2::text[]) AND p.status='ACTIVE'
           ORDER BY p.id`,[member.organizationId,admitted.map(row=>row.id)]):{rows:[]};
         const rows = result.rows.slice(0, 50);
+        // Same queues as the project status panel, for the roles that decide them.
+        // A failed count is reported as absent, never as zero.
+        const pending=rows.length&&portfolioAccess(member.role)?await portfolioPendingCounts(client,rows.map(row=>row.id)):null;
         // Only aggregate facts are projected. No participant, private document,
         // bank account, provider credential or unapproved evidence is read.
         const projects = rows.map(row => ({
           id: row.id, name: row.name, status: row.status,
           totalTasks: row.totalTasks, completedTasks: row.completedTasks,
           inProgressTasks: row.inProgressTasks, blockedTasks: row.blockedTasks,
-          unscheduledTasks: row.unscheduledTasks, nextEndsOn: row.nextEndsOn
+          unscheduledTasks: row.unscheduledTasks, nextEndsOn: row.nextEndsOn,
+          ...(Number.isSafeInteger(pending?.get(row.id))?{pendingDecisions:pending.get(row.id)}:{})
         }));
         return { scope, organizationName: member.organizationName, role: member.role,
           projects, nextCursor: result.rows.length > 50 ? projects.at(-1).id : null };
