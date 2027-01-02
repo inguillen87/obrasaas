@@ -9,7 +9,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {loadBindings,transform} from 'next/dist/build/swc/index.js';
 
-let fixtureDirectory,WorkspaceToolsNavigation,workspaceFinderResults;
+let fixtureDirectory,WorkspaceToolsNavigation,workspaceFinderResults,workspaceFinderRecords;
 before(async()=>{
  await loadBindings();
  const require=createRequire(import.meta.url),reactUrl=pathToFileURL(require.resolve('react')).href,lucideUrl=pathToFileURL(require.resolve('lucide-react')).href;
@@ -20,7 +20,7 @@ before(async()=>{
  const compiled=await transform(imports+source,{filename:'workspace-tools-navigation.js',jsc:{parser:{syntax:'ecmascript',jsx:true},target:'es2022',transform:{react:{runtime:'classic'}}},module:{type:'es6'}});
  fixtureDirectory=mkdtempSync(path.join(tmpdir(),'obrasaas-workspace-tools-navigation-'));
  const compiledPath=path.join(fixtureDirectory,'workspace-tools-navigation.mjs');writeFileSync(compiledPath,compiled.code);
- ({WorkspaceToolsNavigation,workspaceFinderResults}=await import(pathToFileURL(compiledPath).href));
+ ({WorkspaceToolsNavigation,workspaceFinderResults,workspaceFinderRecords}=await import(pathToFileURL(compiledPath).href));
 });
 
 after(()=>{
@@ -108,6 +108,13 @@ test('the finder understands everyday words, accents and partial text',()=>{
  assert.equal(first('gantt').id,'schedule-title');assert.equal(first('plantil').id,'own-company-templates-title');
  assert.equal(first('materiales').id,'inventory-title','A section named like the query comes before a related word');
  assert.deepEqual(workspaceFinderResults('zzz',ids,true),[]);
+});
+test('typing finds other projects and loaded tasks, never the open project nor anything before typing',()=>{
+ const records=workspaceFinderRecords([{id:'p-1',name:'Casa Los Álamos'},{id:'p-2',name:'Galpón Norte'}],[{id:'t-1',title:'Hormigón de bases'}],'p-1');
+ const find=query=>workspaceFinderResults(query,['schedule-title'],false,records);
+ assert.deepEqual(find('').map(row=>row.id),['schedule-title']);
+ assert.equal(find('galpon')[0].projectId,'p-2');assert.deepEqual(find('alamos'),[]);
+ assert.equal(find('hormigon')[0].taskId,'t-1');assert.equal(find('hormigon')[0].id,'schedule-title');
 });
 test('the finder never lists a section or action outside the current capabilities',()=>{
  assert.deepEqual(workspaceFinderResults('',['workspace-home-title'],false).map(row=>row.id),['workspace-home-title']);
