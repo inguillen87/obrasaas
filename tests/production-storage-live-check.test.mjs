@@ -30,7 +30,7 @@ test('default never runs provider calls or requires credentials',async()=>{
   assert.equal(storageCheckEnabled({}),false);const result=await verifyProductionStorage({environment:{}});assert.equal(result.providerRequests,0);
 });
 for(const patch of [{OBRASAAS_RUN_STORAGE_CHECK:'yes'},{VERCEL_ENV:'preview'},{VERCEL_ENV:'development'},{VERCEL_PROJECT_ID:'other-project'},
-  {NEXT_PUBLIC_APP_URL:'https://chatboc.ar'},{PRIVATE_MEDIA_PROVIDER:'public'}])test('rejects mismatched operational context '+JSON.stringify(patch),()=>{
+  {NEXT_PUBLIC_APP_URL:'https://otro-sitio.example'},{PRIVATE_MEDIA_PROVIDER:'public'}])test('rejects mismatched operational context '+JSON.stringify(patch),()=>{
     assert.throws(()=>storageCheckEnabled({...env,...patch}),{code:'STORAGE_CHECK_CONTEXT_REJECTED'});
   });
 test('two new private images read back exactly and exact retry uploads nothing',async()=>{

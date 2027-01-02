@@ -373,3 +373,7 @@ main:has(>.shell [data-cockpit]){padding:6px}
 /* Sin obra elegida: accesos en una línea y, cuando ya está el resumen de la cartera, sin el cartel de arranque. */
 .workspace:has([data-portfolio-ready]) .startState:not([data-identity-project-choice]){display:none}
 @media(min-width:761px){.projectPicker[open] .projectCollection{margin:.5rem 0 .8rem}.projectPicker[open] .projects button{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:.6rem 1rem}.projectPicker[open] .projects button small{margin:0;white-space:nowrap}}
+/* Tacto: números que no saltan, botones que responden al dedo y desplegables que aparecen suaves. */
+.workspace{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference){.workspace button:not(:disabled):active,.workspace summary:active{transform:scale(.98)}.workspace details::details-content{opacity:0;transition:opacity .22s ease-out}.workspace details[open]::details-content{opacity:1}.workspace [data-task-id][data-found]{animation:task-found 2.2s ease-out}@keyframes task-found{0%,45%{box-shadow:0 0 0 3px #eaaa56}100%{box-shadow:0 0 0 3px transparent}}}
+@media(prefers-reduced-motion:reduce){.workspace [data-task-id][data-found]{outline:3px solid #eaaa56}}
