@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {parseTap} from './verify-participant-bank-intake-contracts.mjs';
 
 export const TEST_FILE='tests/production-portfolio-overview.test.mjs';
-export const EXPECTED_TESTS=17;
+export const EXPECTED_TESTS=18;
 const output='.vercel/portfolio-overview-contract-evidence';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 export function sourceFiles(root){

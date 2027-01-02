@@ -32,3 +32,5 @@
 /* El fichaje que corresponde ahora se destaca; los demás quedan apagados hasta que tengan sentido. */
 .panel [data-clock-actions]>button:not(:disabled){min-height:50px;padding-inline:22px;border-color:#3fb68b;background:#3fb68b;color:#06241a;font-weight:800;transition:background-color .16s ease,transform .16s ease}
 .panel [data-clock-actions]>button:not(:disabled):hover{border-color:#6ad3ab;background:#6ad3ab;color:#06241a}.panel [data-clock-actions]>button:not(:disabled):active{transform:scale(.98)}
+/* Celular: fichar y consultar entran en la primera pantalla; la explicación queda para lectores de pantalla. */
+@media(max-width:760px){.panel>.intro{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}.sectorPreparation.sectorPreparation{margin:10px 0;padding:10px 12px}.sectorPreparation>.toolbar.toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}.sectorPreparation>.toolbar>button{width:auto;min-width:0;padding-inline:6px;font-size:.88rem;line-height:1.2}.sectorPreparation>p{margin:8px 0 0;font-size:.82rem;line-height:1.4}.empty.empty{margin:8px 0;padding:10px 12px;font-size:.88rem}}

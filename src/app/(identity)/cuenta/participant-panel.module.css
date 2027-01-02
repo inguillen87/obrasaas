@@ -190,3 +190,5 @@
 .card[data-participant-profile]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px;grid-auto-flow:row dense;align-items:start}.card[data-participant-profile]>*{grid-column:1/-1;min-width:0}.card[data-participant-profile]>details:not([open]){grid-column:auto}
 .personSelector.personSelector{display:flex;align-items:center;gap:14px;white-space:nowrap}.personSelector.personSelector select{flex:1 1 auto;min-width:0;margin:0}
 }
+/* Celular: desplegables y selector más bajos, y la ficha ya registrada en un renglón. */
+@media(max-width:760px){.options.options>summary{min-height:44px;padding-block:6px;font-size:.92rem;line-height:1.3}.personSelector.personSelector{gap:4px;font-size:.88rem}.identityStatus.identityStatus{padding:10px 14px}.list>.card.card[data-intake-row=registered]>strong{grid-column:1;grid-row:1;margin:0}.list>.card.card[data-intake-row=registered]>button{grid-column:2;grid-row:1;width:100%;margin:0}}
