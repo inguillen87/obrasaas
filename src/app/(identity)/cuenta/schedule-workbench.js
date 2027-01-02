@@ -5,9 +5,15 @@ import {calendarDay, calendarDayAt, calendarToday, formatCalendarDay, loadedSche
 import styles from './schedule-workbench.module.css';
 import {taskMeasurementView,measuredQuantityLabel} from './task-progress-measurement-view.mjs';
 
+// Ficha que acompaña al mouse; los mismos datos ya están en la lista y en el texto para lectores de pantalla.
+function GanttCard({task, left, top}) {
+ if (!task || planningState(task) !== 'VALID') return null;
+ const days = Math.round((calendarDay(task.endsOn) - calendarDay(task.startsOn)) / 86400000) + 1, progress = registeredProgress(task.progress);
+ return <div className={styles.ganttCard} style={{left, top}} aria-hidden="true" data-gantt-card><strong>{task.title}</strong><span className={styles.badge} data-status={taskStatus(task.status)}>{taskStatusLabel(task.status)}</span><p>{formatCalendarDay(task.startsOn)} → {formatCalendarDay(task.endsOn)}<b>{days === 1 ? '1 día' : days + ' días'}</b></p><i><b style={{width: (progress ?? 0) + '%'}}/></i><small>{progress === null ? 'Avance por revisar' : progress + ' % registrado'}</small></div>;
+}
 function ScheduleTimeline({tasks, range, partial}) {
  const [scale, setScale] = useState('WEEKS'), [page, setPage] = useState(0);
- const scroll = useRef(null), guide = useState(null), probe = guide[0], setProbe = guide[1];
+ const scroll = useRef(null), guide = useState(null), probe = guide[0], setProbe = guide[1], tip = useState(null), card = tip[0], setCard = tip[1];
  const calendar = useMemo(() => scheduleCalendar(range, scale, page), [range, scale, page]);
  const today = calendar ? calendarToday(calendar, new Date().getTime()) : null;
  // Sólo con mouse o lápiz: en el celular el dedo desplaza el calendario.
@@ -15,8 +21,10 @@ function ScheduleTimeline({tasks, range, partial}) {
   if (event.pointerType === 'touch') return;
   const box = event.currentTarget.querySelector('[data-gantt-axis]').getBoundingClientRect(), fraction = (event.clientX - box.left) / box.width, next = fraction >= 0 && fraction <= 1 ? calendarDayAt(calendar, fraction) : null;
   setProbe(current => current?.date === next?.date ? current : next);
+  const row = event.target.closest?.('[data-gantt-task-id]'), overBar = event.target.closest?.('[data-gantt-planned]');
+  setCard(row && overBar ? {id: row.dataset.ganttTaskId, left: Math.min(event.clientX + 14, window.innerWidth - 300), top: Math.min(event.clientY + 18, window.innerHeight - 170)} : null);
  };
- const move = nextPage => {setProbe(null); setPage(nextPage); scroll.current?.scrollTo({left: 0});};
+ const move = nextPage => {setProbe(null); setCard(null); setPage(nextPage); scroll.current?.scrollTo({left: 0});};
  const zoom = nextScale => {setScale(nextScale); move(0);};
  const navigate = event => {
   if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -30,7 +38,7 @@ function ScheduleTimeline({tasks, range, partial}) {
    <div className={styles.calendarNavigation}><button type="button" aria-label="Intervalo anterior del Gantt" disabled={calendar.page === 0} onClick={() => move(calendar.page - 1)}>Anterior</button><p aria-live="polite" data-gantt-window><strong>{formatCalendarDay(calendar.startsOn)} — {formatCalendarDay(calendar.endsOn)}</strong><span>Intervalo {calendar.page + 1} de {calendar.pages}</span></p><button type="button" aria-label="Intervalo siguiente del Gantt" disabled={calendar.page + 1 === calendar.pages} onClick={() => move(calendar.page + 1)}>Siguiente</button></div>
    <p id="schedule-gantt-help" className={styles.ganttHelp}>Deslizá el calendario para recorrerlo. Con el teclado, enfocá el Gantt y usá las flechas izquierda y derecha; Inicio y Fin recorren el intervalo. Las fechas y la edición siguen disponibles en la lista.</p>
    <div className={styles.ganttScroll} ref={scroll} tabIndex={0} role="region" aria-label="Gantt de tareas cargadas" aria-describedby="schedule-gantt-help" onKeyDown={navigate} data-gantt-scroll data-gantt-scale={calendar.scale}>
-    <div className={styles.ganttCanvas} style={{'--gantt-axis-width': calendar.width + 'px'}} onPointerMove={point} onPointerLeave={() => setProbe(null)}>
+    <div className={styles.ganttCanvas} style={{'--gantt-axis-width': calendar.width + 'px'}} onPointerMove={point} onPointerLeave={() => {setProbe(null); setCard(null);}}>
      <div className={styles.ganttHeader}><div className={styles.ganttLabelHeader}>Tarea y avance registrado</div><div className={styles.ganttAxis} aria-label="Calendario de fechas previstas" data-gantt-axis>{calendar.cells.map(cell => <span className={styles.calendarCell} key={cell.start} style={{left: cell.left + '%', width: cell.width + '%'}} title={cell.description}><time dateTime={cell.startsOn}>{cell.label}</time></span>)}{probe && <b className={styles.probeDay} style={{left: Math.min(94, Math.max(6, probe.left)) + '%'}} aria-hidden="true" data-gantt-probe={probe.date}>{formatCalendarDay(probe.date)}</b>}</div></div>
      <div className={styles.ganttRows}>
       <div className={styles.calendarLines} aria-hidden="true">{calendar.cells.slice(1).map(cell => <span key={cell.start} style={{left: cell.left + '%'}}/>)}{today && <i className={styles.todayLine} style={{left: today.left + '%'}} data-gantt-today={today.date}/>}{probe && <i className={styles.probeLine} style={{left: probe.left + '%'}}/>}</div>
@@ -44,6 +52,7 @@ function ScheduleTimeline({tasks, range, partial}) {
      </div>
     </div>
    </div>
+   {card && <GanttCard task={tasks.find(task => task.id === card.id)} left={card.left} top={card.top}/>}
   </> : <p className={styles.ganttHelp}>Las tareas necesitan fechas previstas válidas para ubicarse en el calendario. Podés consultarlas y revisar sus fechas en la lista.</p>}
  </section>;
 }

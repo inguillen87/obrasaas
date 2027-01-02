@@ -80,3 +80,7 @@
 .probeLine{border-left:1px dashed #ffdb9e}
 .probeDay{position:absolute;bottom:3px;z-index:1;transform:translateX(-50%);padding:.1rem .5rem;border-radius:999px;background:#ffdb9e;color:#172434;font-size:.75rem;line-height:1.5;white-space:nowrap;pointer-events:none}
 @media(hover:hover){.ganttRow:hover,.ganttRow:hover .ganttLabel{background:#183149}.ganttRow:hover .plannedBar{background:#ffcb7d;box-shadow:0 0 0 3px #edb66440}}
+/* Ficha de la barra: sigue al mouse y no tapa los clics. */
+.ganttCard{position:fixed;z-index:70;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:start;width:286px;box-sizing:border-box;padding:12px 14px;border:1px solid #ffffff24;border-radius:12px;background:#0e1c2ce6;backdrop-filter:blur(10px);color:#dce8f2;font-size:.84rem;line-height:1.4;box-shadow:0 14px 34px #040b1499;pointer-events:none;font-variant-numeric:tabular-nums}
+.ganttCard strong{color:#fff;font-size:.92rem;overflow-wrap:anywhere}.ganttCard p{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;margin:0;color:#b9cbd6}.ganttCard p b{flex:0 0 auto;white-space:nowrap;color:#ffdb9e}.ganttCard i{grid-column:1/-1;height:7px;border-radius:999px;background:#1d3349;overflow:hidden}.ganttCard i b{display:block;height:100%;background:#45bd90}.ganttCard small{grid-column:1/-1;color:#b9cbd6}
+@media(prefers-reduced-motion:no-preference){.ganttCard{animation:gantt-card .14s ease-out}@keyframes gantt-card{from{opacity:0}}}

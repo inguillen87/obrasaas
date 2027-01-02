@@ -103,3 +103,7 @@
 }
 /* Escritorio: la sección se apoya en el fondo del panel, sin un marco de otro color. */
 @media(min-width:1100px){.panel.panel:not(.panel *){margin:0;padding:6px 0 0;border:0;border-radius:0;background:none;box-shadow:none}}
+/* Reprogramar en la tarjeta y guardado a la vista, sin esperar a que recargue el tablero. */
+.quick{display:flex;align-self:stretch;width:100%;gap:6px;margin:6px 0 2px}.panel .quick>button{flex:1 1 0;min-width:0;min-height:44px;padding:4px 8px;border:1px solid #36516b;border-radius:999px;background:#0f1e2d;color:#cfe0ee;font-size:.8rem;font-weight:600;white-space:nowrap}.panel .quick>button:hover:not(:disabled){border-color:#eaaa56;background:#1b2e42}.panel .quick>button[aria-pressed=true]{border-color:#45bd90;background:#12382a;color:#9be3bf;opacity:1}
+.saving{display:inline-flex;align-items:center;gap:6px;color:#ffd48f;font-size:.78rem;font-weight:650}.saving::before{content:'';width:8px;height:8px;border-radius:50%;background:#eaaa56}.column .card[data-saving=true]{border-color:#8a6426}
+@media(prefers-reduced-motion:no-preference){.saving::before{animation:crm-saving 1s ease-in-out infinite alternate}@keyframes crm-saving{to{opacity:.25}}.column .card[data-saving=true]{animation:crm-land .34s linear(0,.3 9%,.7 20%,.95 32%,1.03 44%,1.02 56%,1 74%,1)}@keyframes crm-land{from{transform:scale(.96)}}}
