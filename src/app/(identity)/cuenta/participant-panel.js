@@ -4,7 +4,7 @@ import {participantOnboardingNextStep,participantPendingIdentityReviews,particip
 
 import {browserRecoveryJournal,RECOVERY_EVENT,recoveryQuery,recoveryResult,PARTICIPANT_INTAKE_RECOVERY_ACTIONS,wasCaptureQualityRejected,wasFacialManualReferenceClosed} from './workspace-recovery-journal.mjs';
 import {PRIVATE_BANK_ACTIONS} from './private-bank-account-format.mjs';
-import {EmployeeIntakePanel} from './employee-intake-panel.js';
+import {EmployeeIntakePanel,employeeIntakeNeedsAction} from './employee-intake-panel.js';
 import {employeeIntakeInvitationQuery,employeeIntakeInvitationPreparation} from './employee-intake-continuity.mjs';
 import {useWorkspaceRequest} from './workspace-request-lifecycle.js';
 import {KYC_PHOTO_LIMIT} from './kyc-photo-preparation.js';
@@ -168,7 +168,7 @@ function ParticipantPanelInner({projectId,scope,onPending,getSessionToken,channe
  const [selectedId,setSelectedId]=useState(null),[durableReference,setDurableReference]=useState(null),[recoveryReady,setRecoveryReady]=useState(false),[consultationClosed,setConsultationClosed]=useState(false);
  const editor=useRef(null),profile=useRef(null),profileFocus=useRef(null),[clock,setClock]=useState(()=>Date.now());
  const editingKey=draft?draft.action+':'+draft.payload.workerId:null;
- const [chatChallenge,setChatChallenge]=useState(null),[bankPending,setBankPending]=useState({}),[intakePending,setIntakePending]=useState(false);
+ const [chatChallenge,setChatChallenge]=useState(null),[bankPending,setBankPending]=useState({}),[intakePending,setIntakePending]=useState(false),[intakeWaiting,setIntakeWaiting]=useState(0),[teamChoice,setTeamChoice]=useState(null);
  useEffect(()=>{if(!data)return;const timer=setInterval(()=>{const now=Date.now();setClock(now);if(Number.isFinite(now))setChatChallenge(value=>value?.code&&Number.isFinite(Date.parse(value.expiresAt))&&now>=Date.parse(value.expiresAt)?{...value,code:undefined,expired:true}:value);},1000);return()=>clearInterval(timer);},[data]);
  const [civilPending,setCivilPending]=useState(false);
  // A durable civil hold stays within its section; only an in-flight request
@@ -326,7 +326,7 @@ function ParticipantPanelInner({projectId,scope,onPending,getSessionToken,channe
    const fresh=await api(query,{},endpoint,false,value=>scoped(value,true));
    if(!alive.current||current!==sequence.current)return;
    const preparation=employeeIntakeInvitationPreparation(fresh,application,{projectId,scope,now:clock});if(!preparation)throw changedContext();
-   clearPersonRam();setData(fresh);setSnapshotEpoch(observationEpoch);setSelectedId(preparation.workerId);
+   setTeamChoice('people');clearPersonRam();setData(fresh);setSnapshotEpoch(observationEpoch);setSelectedId(preparation.workerId);
    if(preparation.canPrepare){
     setDraft({action:'INVITE',sendWhatsApp:false,onboardingContactNotice:participantOnboardingContactNotice(fresh.onboardingContactNotice),payload:preparation.payload});
     setNotice('Ficha y correo declarado consultados. Revisá la invitación antes de enviarla; el correo se verificará al aceptar.');
@@ -439,14 +439,20 @@ function ParticipantPanelInner({projectId,scope,onPending,getSessionToken,channe
   if(!focusOutcome.current||!active||!notice)return;
   focusOutcome.current=false;resultStatus.current?.focus();
  },[active,notice,captureStep,receipt]);
+ // En el celular se ve una parte por vez: las solicitudes cuando se pueden resolver, si no las personas.
+ const teamTab=data?.employeeIntake?.available&&!accessBlocked?(intakePending?'requests':teamChoice||(recoveryReady&&!durableReference&&!hasBankPending&&!draft&&!attempt&&employeeIntakeNeedsAction(data.employeeIntake,data.records)?'requests':'people')):null;
  return <section className={styles.panel} aria-labelledby="participant-title"><div className={styles.heading}><div><p className={styles.eyebrow}>{ownIdentityPresentation?'IDENTIDAD PRIVADA':'PERSONAS Y ACCESO'}</p><h3 id="participant-title" tabIndex={-1}>{ownIdentityPresentation?'Mi identidad':'Participantes y revisión de identidad'}</h3></div><button hidden={draft?.action==='SUBMIT_KYC'&&!revisionReview} type="button" disabled={busy||Boolean(attempt)||hasBankPending||intakePending||Boolean(data&&draft)&&!revisionReview} onClick={()=>load()}>{revisionReview?'Actualizar registro conservando borrador':ownIdentityPresentation?'Consultar mi identidad':data?.participantFocus?'Actualizar esta ficha':'Consultar participantes'}</button></div>
   {data?.participantFocus&&<button type="button" disabled={locked||Boolean(draft)} onClick={()=>load(false,true)}>Volver a lista de participantes</button>}
   <p hidden={draft?.action==='SUBMIT_KYC'}>{ownIdentityPresentation?'Presentá y consultá tu documentación privada para esta obra. Un responsable autorizado revisará tu identidad antes de habilitar el trabajo.':'Revisá cada perfil y su próximo paso. El acceso requiere cuenta verificada y la decisión de otra persona autorizada.'}</p><p role="status" aria-live="polite" ref={resultStatus} tabIndex={-1}>{notice}</p>
   {accessBlocked&&<p>Ocultamos los datos y las imágenes de esta obra porque no pudimos confirmar tu acceso vigente.{attempt?' Conservamos el intento pendiente: comprobá su estado sin volver a enviarlo.':' Volvé a consultar cuando recuperes tu acceso.'}</p>}
-  <div hidden={draft?.action==='SUBMIT_KYC'}>
+  {teamTab&&draft?.action!=='SUBMIT_KYC'&&<div className={styles.teamTabs} role="group" aria-label="Qué ver del equipo" data-team-tabs>
+   <button type="button" aria-pressed={teamTab==='requests'} disabled={intakePending} onClick={()=>setTeamChoice('requests')}>Solicitudes{intakeWaiting>0&&<b>{intakeWaiting}<span> por revisar</span></b>}</button>
+   <button type="button" aria-pressed={teamTab==='people'} disabled={intakePending} onClick={()=>setTeamChoice('people')}>Personas{pendingIdentityReviews.length>0&&<b>{pendingIdentityReviews.length}<span> por revisar</span></b>}</button>
+  </div>}
+  <div hidden={draft?.action==='SUBMIT_KYC'} data-team-view={teamTab||undefined}>
   {data?.canManage===true&&data.canInvite===false&&data.employeeIntake===null&&!accessBlocked&&!locked&&!draft&&<section className={styles.card} aria-labelledby="employee-intake-admin-guidance-title" data-employee-intake-admin-guidance><h4 id="employee-intake-admin-guidance-title">Ingreso inicial por WhatsApp</h4><p><strong>Las solicitudes nuevas que llegan por WhatsApp no aparecen en tu pantalla.</strong> Sólo las ve y las incorpora el administrador de la empresa, que también envía las invitaciones. Cuando una persona queda incorporada, su ficha aparece acá abajo y podés revisar su identidad y sus permisos.</p><a className={styles.photoLink} href="/manual#equipo" target="_blank" rel="noopener noreferrer">Ver pasos para incorporar al equipo</a><details className={styles.options}><summary>Alcance de tu acceso</summary><p>La admisión inicial por WhatsApp requiere al administrador de la empresa. Las revisiones de identidad y permisos conservan sus requisitos individuales.</p></details></section>}
   {!data&&networkBusy&&!draft&&<p className={styles.loadingHint} aria-hidden="true" data-participants-loading><span className={styles.loadingDot}/>{ownIdentityPresentation?'Cargando tu identidad en esta obra…':'Cargando el equipo de esta obra…'}</p>}
-  {data?.employeeIntake&&<EmployeeIntakePanel key={scope+':'+projectId} projectId={projectId} scope={scope} snapshot={data.employeeIntake} getSessionToken={getSessionToken} onPending={setIntakePending} onInvite={inviteIntake} members={data.records} onOpenMember={value=>{selectPerson(value);profileFocus.current={workerId:value,scope,projectId,sequence:sequence.current,fromReviewQueue:true};}} canInvite={data.canInvite===true} disabled={busy||Boolean(attempt)||Boolean(durableReference)||!recoveryReady||Boolean(draft)||hasBankPending||accessBlocked}/> }
+  {data?.employeeIntake&&<EmployeeIntakePanel key={scope+':'+projectId} projectId={projectId} scope={scope} snapshot={data.employeeIntake} getSessionToken={getSessionToken} onPending={setIntakePending} onInvite={inviteIntake} members={data.records} onWaiting={setIntakeWaiting} onOpenMember={value=>{setTeamChoice('people');selectPerson(value);profileFocus.current={workerId:value,scope,projectId,sequence:sequence.current,fromReviewQueue:true};}} canInvite={data.canInvite===true} disabled={busy||Boolean(attempt)||Boolean(durableReference)||!recoveryReady||Boolean(draft)||hasBankPending||accessBlocked}/> }
   {data&&<><p>{data.canManage?'Invitaciones y participación de campo en esta obra. Los permisos de empresa se administran por separado.':'Tu participación en esta obra. Sólo podés presentar y consultar tu propia identidad.'}</p>
   {data.canManage===true&&data.canInvite===true&&!draft&&<p className={styles.addPerson} data-add-person><a href="#site-register-title">Agregar persona a la obra</a><span>Cargá su nombre, oficio y teléfono en Registros de obra. Después volvé acá para invitarla y revisar su identidad.</span></p>}
   {pendingIdentityReviews.length>0&&<section className={styles.nextStep} aria-labelledby="participant-review-queue-title">

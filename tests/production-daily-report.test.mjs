@@ -56,3 +56,9 @@ test('la línea del día ubica sólo lo registrado, en hora argentina, y disting
  const late=dailyReportTimeline({...empty,date:'2026-12-23',issues:[{title:'Corte de luz',open:true,at:'2026-12-24T01:30:00.000Z'}]},{today:'2026-12-24'});assert.equal(late.to,23);
  const crowd=dailyReportTimeline({...report,people:Array.from({length:11},(_,index)=>person('P'+index,'2026-12-23T11:00:00.000Z','2026-12-23T20:00:00.000Z'))},{today:'2026-12-24'});assert.equal(crowd.more,3);assert.equal(crowd.lanes.filter(lane=>lane.key==='people').length,8);
 });
+test('un día vacío lleva al último día con registros, con una sola lectura y en fecha argentina',async()=>{
+ const sql=[];let at='2026-12-24T01:21:00.000Z';const workspace={integrationProject:async(current,context,writable,callback)=>{assert.equal(writable,false);return callback({query:async(statement,params)=>{sql.push([statement,params]);return {rows:[{at}]};}},{organizationId:'company'},scope,{id:'project_1',name:'Obra de prueba'});}},store=createDailyReport({workspace}),context={projectId:'project_1',scope,date:'2027-01-02'};
+ assert.equal(await store.previousDay(session,context),'2026-12-23');assert.equal(sql.length,1);assert.deepEqual(sql[0][1],['project_1','2027-01-02T03:00:00.000','2027-01-02T03:00:00.000Z']);assert.doesNotMatch(sql[0][0],/\b(INSERT|UPDATE|DELETE)\b/);
+ at=null;assert.equal(await store.previousDay(session,context),null);
+ assert.throws(()=>store.previousDay({authenticated:false},context),/SESSION_REQUIRED/);
+});

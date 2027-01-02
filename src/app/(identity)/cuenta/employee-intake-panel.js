@@ -15,7 +15,11 @@ export function employeeIntakeMember(row,members=[]){
  return found.length===1?found[0]:null;
 }
 const DUPLICATE_REASON='Solicitud duplicada: la persona ya participa en esta obra con su cuenta.';
-export function EmployeeIntakePanel({projectId,scope,snapshot,getSessionToken,onPending,onInvite,canInvite=false,disabled=false,members=[],onOpenMember}){
+// Algo para resolver acá: un pedido que espera decisión, una ficha registrada sin invitar o más páginas por consultar.
+export function employeeIntakeNeedsAction(snapshot,members=[]){
+ return Boolean(snapshot?.available)&&(Boolean(snapshot.nextCursor)||snapshot.records.some(row=>row.status==='WAITING_RESPONSIBLE'?!employeeIntakeMember(row,members):members.some(member=>member.id===row.workerId&&member.status==='NOT_INVITED')));
+}
+export function EmployeeIntakePanel({projectId,scope,snapshot,getSessionToken,onPending,onInvite,canInvite=false,disabled=false,members=[],onOpenMember,onWaiting}){
  const request=useWorkspaceRequest(getSessionToken),alive=useRef(true),sending=useRef(false),editor=useRef(null);
  const [data,setData]=useState(snapshot),[draft,setDraft]=useState(null),[attempt,setAttempt]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[closed,setClosed]=useState(false),[blocked,setBlocked]=useState(false);
  const [lastSnapshot,setLastSnapshot]=useState(snapshot);
@@ -24,6 +28,8 @@ export function EmployeeIntakePanel({projectId,scope,snapshot,getSessionToken,on
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  const editingKey=draft?draft.action+':'+(draft.row?.id||'configuration'):null;
  useEffect(()=>{if(editingKey){editor.current?.focus({preventScroll:true});editor.current?.scrollIntoView({block:'nearest',behavior:'auto'});}},[editingKey]);
+ const waitingCount=closed||!data?.available?0:data.records.filter(row=>row.status==='WAITING_RESPONSIBLE'&&!employeeIntakeMember(row,members)).length;
+ useEffect(()=>{onWaiting?.(waitingCount);},[onWaiting,waitingCount]);
  useEffect(()=>{onPending?.(busy||!closed&&(Boolean(draft)||Boolean(attempt)));return()=>onPending?.(false);},[busy,draft,attempt,closed,onPending]);
  useEffect(()=>{let current=true;const read=async()=>{try{const refs=await browserRecoveryJournal.list(scope),pending=refs.find(r=>r.resource==='participants'&&PARTICIPANT_INTAKE_RECOVERY_ACTIONS.includes(r.action)&&r.projectId===projectId);if(current&&pending)setAttempt(pending);}catch{if(current){setBlocked(true);setNotice('No pudimos conservar las referencias. Consultá tu acceso antes de iniciar otra operación.');}}};read();window.addEventListener(RECOVERY_EVENT,read);return()=>{current=false;window.removeEventListener(RECOVERY_EVENT,read);};},[projectId,scope]);
  function hide(error){if([401,403].includes(error.status)||['WORKSPACE_CONTEXT_CHANGED','WORKSPACE_PROJECT_UNAVAILABLE'].includes(error.code)){setData(null);setDraft(null);setContinuation(null);setBlocked(true);}}

@@ -40,7 +40,8 @@ async function load(searchParams){
  try{
   const params=await searchParams,query=dailyReportQuery(params),session=await verifyWorkspaceSession(await headers()),store=createDailyReport({workspace:productionWorkspace}),report=await store.read(session,query),question=questionText(params?.pregunta),outcome=typeof params?.aviso==='string'?params.aviso:'';
   let notice=null;try{notice=await productionAttendanceNotice.read(session,query);}catch(error){if(!(error instanceof WorkspaceError))console.error('ATTENDANCE_NOTICE_UNAVAILABLE');}
-  if(!question)return {query,report,question,notice,outcome};
+  let previous=null;if([report.people,report.progress,report.deliveries,report.evidence,report.issues].every(rows=>rows.length===0))try{previous=await store.previousDay(session,query);}catch(error){if(!(error instanceof WorkspaceError))console.error('DAILY_REPORT_PREVIOUS_UNAVAILABLE');}
+  if(!question)return {query,report,question,notice,outcome,previous};
   // La respuesta sale de los mismos partes, uno por día y de a uno, sin consultas nuevas.
   try{
    const topic=questionTopic(question);
@@ -53,7 +54,7 @@ async function load(searchParams){
  catch(error){if(!(error instanceof WorkspaceError))console.error('DAILY_REPORT_UNAVAILABLE');return {error};}
 }
 export default async function DailyReportPage({searchParams}){
- const {query,report,error,question,answer,answerFailed,notice,outcome}=await load(searchParams);
+ const {query,report,error,question,answer,answerFailed,notice,outcome,previous}=await load(searchParams);
  if(!report)return <Problem error={error}/>;
  const share=dailyReportShareText(report,longDate(report.date));
  const link=(date,ask)=>'/cuenta/parte?'+new URLSearchParams({obra:query.projectId,acceso:query.scope,fecha:date,...(ask?{pregunta:ask}:{})})+(ask?'#consulta':'');
@@ -80,7 +81,8 @@ export default async function DailyReportPage({searchParams}){
   <Block id="registros" title="Fotos, audios y videos" count={report.evidence.length}><ul className={styles.media}>{report.evidence.map((row,index)=><li key={index} data-has-photo={row.photo||undefined}>{row.photo&&<ReportPhoto projectId={query.projectId} scope={query.scope} evidenceId={row.id} alt={row.caption||row.task||row.kind} className={styles.photo}/>}<strong>{row.task||row.kind}</strong>{row.caption&&<p>{row.caption}</p>}<small>{row.kind} · {clock(row.at)}{row.worker&&' · '+row.worker}{!row.reviewed&&' · sin revisar'}</small></li>)}</ul></Block>
   <Block id="incidencias" title="Incidencias" count={report.issues.length}><ul className={styles.list}>{report.issues.map((row,index)=><li key={index}><strong>{row.title}</strong>{row.description&&<p>{row.description}</p>}<small>{row.open?'Abierta':'Resuelta'} · {clock(row.at)}{row.sector&&' · '+row.sector}</small></li>)}</ul></Block>
   </div>
-  {(report.people.length===0||missing.length>0)&&<p className={styles.empty} data-day-missing>Sin registros este día: {[...(report.people.length===0?['fichajes']:[]),...missing].join(', ')}.</p>}
+  {!previous&&(report.people.length===0||missing.length>0)&&<p className={styles.empty} data-day-missing>Sin registros este día: {[...(report.people.length===0?['fichajes']:[]),...missing].join(', ')}.</p>}
+  {previous&&<p className={styles.previous} data-previous-day><span>Este día no tiene registros.</span><a href={link(previous)}>Ver el último día con registros: {longDate(previous).toLowerCase()}</a></p>}
   {report.truncated&&<p className={styles.warning}>Hay más de 200 registros en alguna sección; se muestran los primeros.</p>}
   {!question&&ask}
   {notice&&<section className={styles.daily} id="aviso-diario" aria-labelledby="aviso-diario-titulo" data-attendance-notice={notice.enabled?'on':'off'}>
