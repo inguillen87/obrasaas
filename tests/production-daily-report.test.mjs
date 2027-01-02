@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createDailyReport,dailyReportQuery,dailyReportShareText,dailyReportSummary,argentineToday,shiftDate} from '../src/app/api/_ai/daily-report.mjs';
+import {createDailyReport,dailyReportQuery,dailyReportShareText,dailyReportSummary,dailyReportTimeline,argentineToday,shiftDate} from '../src/app/api/_ai/daily-report.mjs';
 import {identityRoute} from '../src/lib/production-identity-config.mjs';
 const scope='a'.repeat(64),session={authenticated:true,verification:'clerk-production-jwt',userId:'user_Daily',organizationId:'org_Daily',organizationRole:'org:admin'};
 const empty={people:[],progress:[],deliveries:[],evidence:[],issues:[]};
@@ -44,4 +44,15 @@ test('el texto para compartir resume el día sin nombres de personas, proveedore
  assert.doesNotMatch(text,/Reservad|R-1|Pintura|Resuelta/);
  assert.ok(dailyReportShareText({...report,progress:Array.from({length:400},(_,index)=>({task:'Tarea '+index+' '+'x'.repeat(200),percent:1,approved:true}))},'d').length<=3000);
 });
-
+test('la línea del día ubica sólo lo registrado, en hora argentina, y distingue a quien sigue en obra',()=>{
+ assert.equal(dailyReportTimeline({...empty,date:'2026-12-23'},{today:'2026-12-23'}),null);
+ const person=(name,startedAt,endedAt,netMs=null)=>({name,startedAt,endedAt,netMs,review:false}),report={...empty,date:'2026-12-23',people:[person('Ana','2026-12-23T11:00:00.000Z','2026-12-23T20:00:00.000Z',28800000),person('Beto','2026-12-23T12:00:00.000Z',null)],progress:[{task:'Muro',percent:40,approved:true,at:'2026-12-23T15:30:00.000Z'}]};
+ const live=dailyReportTimeline(report,{today:'2026-12-23',now:new Date('2026-12-23T17:00:00.000Z')});
+ assert.deepEqual([live.from,live.to],[7,18]);assert.deepEqual(live.lanes.map(lane=>lane.title),['Ana','Beto','Avances']);
+ assert.equal(live.lanes[0].marks[0].tip,'Ana · 08:00 a 17:00 · 8 h 0 min netos');assert.ok(Math.abs(live.lanes[0].marks[0].left-9.09)<.02);assert.ok(Math.abs(live.lanes[0].marks[0].width-81.82)<.02);
+ assert.equal(live.lanes[1].marks[0].open,true);assert.match(live.lanes[1].marks[0].tip,/09:00 a ahora, sigue en obra/);assert.ok(Math.abs(live.now-63.64)<.02);
+ assert.equal(live.lanes[2].marks[0].tip,'12:30 · Muro: 40 %, aprobado');
+ const past=dailyReportTimeline(report,{today:'2026-12-24'});assert.equal(past.now,null);assert.match(past.lanes[1].marks[0].tip,/sin salida registrada/);assert.equal(past.lanes[1].marks[0].width,.8);
+ const late=dailyReportTimeline({...empty,date:'2026-12-23',issues:[{title:'Corte de luz',open:true,at:'2026-12-24T01:30:00.000Z'}]},{today:'2026-12-24'});assert.equal(late.to,23);
+ const crowd=dailyReportTimeline({...report,people:Array.from({length:11},(_,index)=>person('P'+index,'2026-12-23T11:00:00.000Z','2026-12-23T20:00:00.000Z'))},{today:'2026-12-24'});assert.equal(crowd.more,3);assert.equal(crowd.lanes.filter(lane=>lane.key==='people').length,8);
+});
