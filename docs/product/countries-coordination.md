@@ -45,7 +45,7 @@ NetKey y SmartOn describen funciones de obras dentro del barrio, no sólo acceso
 
 El resumen de obras desarrollado actualmente consulta sólo las obras autorizadas de la organización activa. No entrega supervisión de constructoras ajenas a un country. Los permisos entre organizaciones siguen planificados y necesitan implementación y validación antes de ofrecerlos.
 
-Se reutilizarán la autorización canónica por organización/obra, los recibos, el almacenamiento privado y la revisión humana existentes. La colaboración debe agregar un alcance explícito al modelo actual, sin otro motor de permisos, otra base ni cambios en MuniControl.
+Se reutilizarán la autorización canónica por organización/obra, los recibos, el almacenamiento privado y la revisión humana existentes. La colaboración debe agregar un alcance explícito al modelo actual, sin otro motor de permisos ni otra base.
 
 ## Piloto y aceptación
 

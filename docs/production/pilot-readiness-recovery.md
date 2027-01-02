@@ -134,7 +134,7 @@ Implementado, probado, publicado y aceptado son estados separados. El ingreso
 humano, correo de invitación, KYC real, geolocalización/QR del teléfono y recorrido
 de obra por WhatsApp permanecen pruebas independientes. Tampoco la presencia de
 variables de configuración demuestra Advanced Access o el alta de cualquier
-cliente. MuniControl no forma parte de este bloque.
+cliente.
 
 El bloque posterior de [recordatorio autorizado de jornada](./manual-template-reminder.md) agrega un envío manual específico con consentimiento, reserva durable y estados firmados; su implementación y publicación se acreditan por separado.
 

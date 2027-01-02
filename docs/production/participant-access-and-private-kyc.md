@@ -1,7 +1,7 @@
 # Participación de obra, invitación y revisión privada
 
 ## Contrato e integración
-Las APIs exactas `/api/identity/participants` y `/api/identity/participant-join` verifican el JWT de la instancia Clerk de producción. Las mutaciones de obra se componen sobre `workspace.projectOperation`: empresa, pertenencia canónica vigente, proyecto activo y revisión de contexto. No abren rutas legacy ni el agregado histórico, no cambian credenciales Meta y no escriben en MuniControl.
+Las APIs exactas `/api/identity/participants` y `/api/identity/participant-join` verifican el JWT de la instancia Clerk de producción. Las mutaciones de obra se componen sobre `workspace.projectOperation`: empresa, pertenencia canónica vigente, proyecto activo y revisión de contexto. No abren rutas legacy ni el agregado histórico, no cambian credenciales Meta.
 
 Se conservan las tablas canónicas `PlatformUser`, `TenantMembership`, `ProjectMembership`, `Worker` y `AuditLog`. No se requiere una migración, otro registro de empleados ni un motor de identidad paralelo. De enterprise se reutiliza el contrato de invitación por correo, rol oficial Clerk y aceptación de organización; la nueva composición agrega la reserva durable previa al envío y la correlación exacta para recuperar una respuesta perdida. No se importa el motor WhatsApp de altas porque depende de tablas no existentes en esta base y de una prueba de canal que todavía no se recibió.
 

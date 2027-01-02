@@ -10,7 +10,7 @@ El plan anterior se conserva en `docs/history/PLAN_2026-09-25_UNVERIFIED.md`. Su
 
 ## Base real y continuidad
 
-Repositorio único: `inguillen87/obrasaas`. Dominio principal: **obrasaas.com**. Base del corte integral del 1 de octubre: **2e6edee85726231b25cb845b7884bd100741ef5f**. Mantener separados Chatboc, MuniControl y los demás productos.
+Repositorio único: `inguillen87/obrasaas`. Dominio principal: **obrasaas.com**. Base del corte integral del 1 de octubre: **2e6edee85726231b25cb845b7884bd100741ef5f**. Mantener separado cualquier otro producto.
 
 Conservar sesión personal Clerk, marca v3, almacenamiento privado, rechazo de respuestas simuladas y ámbito canónico de empresas/obras. El alta de una empresa en Clerk no concede automáticamente acceso a todos los trabajadores, obras o registros históricos.
 
