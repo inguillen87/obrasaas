@@ -82,4 +82,25 @@ export function dailyReportShareText(report,dateLabel){
  block('Incidencias abiertas',open.map(row=>row.title));
  return lines.join('\n').slice(0,3000);
 }
-
+// Línea del día: ubica en horas de Argentina lo mismo que muestra el parte. No agrega ni estima registros.
+const TIMELINE_PEOPLE=8;
+export function dailyReportTimeline(report,{today,now=new Date()}={}){
+ const start=Date.parse(report.date+'T00:00:00.000'+OFFSET),hour=at=>{const time=Date.parse(at);return Number.isFinite(time)?Math.min(24,Math.max(0,(time-start)/3600000)):null;};
+ const label=at=>new Intl.DateTimeFormat('es-AR',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:DAILY_REPORT_ZONE}).format(new Date(at)),live=report.date===today?hour(now.toISOString()):null;
+ const people=new Map();
+ for(const row of report.people){const from=hour(row.startedAt);if(from===null)continue;
+  const closed=row.endedAt?hour(row.endedAt):null,open=closed===null,until=closed??(live!==null?Math.max(from,live):from),worked=Number.isSafeInteger(row.netMs)?` · ${Math.floor(row.netMs/3600000)} h ${Math.floor(row.netMs%3600000/60000)} min netos`:'';
+  const mark={from,until,open,review:row.review===true,tip:`${row.name} · ${label(row.startedAt)} a ${open?(live!==null?'ahora, sigue en obra':'sin salida registrada'):label(row.endedAt)}${worked}`};
+  people.set(row.name,[...(people.get(row.name)||[]),mark]);}
+ const points=(rows,tip)=>rows.map(row=>({from:hour(row.at),tip:row.at?`${label(row.at)} · ${tip(row)}`:''})).filter(mark=>mark.from!==null);
+ const named=[...people].map(([title,marks])=>({key:'people',target:'personal',title,marks})),lanes=[...named.slice(0,TIMELINE_PEOPLE),
+  {key:'progress',target:'avances',title:'Avances',marks:points(report.progress,row=>`${row.task}${row.percent===null?'':`: ${row.percent} %`}${row.approved?', aprobado':', espera aprobación'}`)},
+  {key:'deliveries',target:'materiales',title:'Entregas',marks:points(report.deliveries,row=>`${row.material}: ${Number.isFinite(Number(row.quantity))?Number(row.quantity).toLocaleString('es-AR'):row.quantity} ${row.unit}`.trim())},
+  {key:'evidence',target:'registros',title:'Fotos y audios',marks:points(report.evidence,row=>[row.kind,row.task].filter(Boolean).join(', '))},
+  {key:'issues',target:'incidencias',title:'Incidencias',marks:points(report.issues,row=>`${row.title}${row.open?', abierta':', resuelta'}`)}].filter(lane=>lane.marks.length);
+ if(!lanes.length)return null;
+ const all=lanes.flatMap(lane=>lane.marks.flatMap(mark=>[mark.from,mark.until??mark.from])),from=Math.min(7,Math.floor(Math.min(...all))),to=Math.max(18,Math.ceil(Math.max(...all))),at=value=>Math.round((value-from)/(to-from)*10000)/100;
+ const step=to-from>14?3:2,hours=[];for(let value=Math.ceil(from/step)*step;value<=to;value+=step)hours.push({value,left:at(value)});
+ return {from,to,hours,now:live!==null&&live>=from&&live<=to?at(live):null,more:Math.max(0,named.length-TIMELINE_PEOPLE),
+  lanes:lanes.map(lane=>({...lane,marks:lane.marks.map(mark=>({tip:mark.tip,left:at(mark.from),...(mark.until===undefined?{}:{width:Math.max(.8,at(mark.until)-at(mark.from)),open:mark.open,review:mark.review})}))}))};
+}
