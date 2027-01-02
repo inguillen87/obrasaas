@@ -192,3 +192,9 @@
 }
 /* Celular: desplegables y selector más bajos, y la ficha ya registrada en un renglón. */
 @media(max-width:760px){.options.options>summary{min-height:44px;padding-block:6px;font-size:1rem;line-height:1.25}.personSelector.personSelector{gap:4px}.identityStatus.identityStatus{padding:10px 14px}.list>.card.card[data-intake-row=registered]>strong{grid-column:1;grid-row:1;margin:0}.list>.card.card[data-intake-row=registered]>button{grid-column:2;grid-row:1;width:100%;margin:0}}
+/* Equipo en celular: una parte por vez, con la cantidad por resolver a la vista. */
+.teamTabs{display:none}
+@media(max-width:760px){
+.teamTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:10px 0 12px;padding:4px;border:1px solid #1e314e;border-radius:14px;background:#0b1422}.teamTabs>button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;margin:0;padding:4px 8px;border:1px solid transparent;border-radius:10px;background:none;color:#b5c7d8;font-size:1rem;font-weight:650}.teamTabs>button[aria-pressed=true]{border-color:#3a5f8c;background:#1a2f4b;color:#fff}.teamTabs b{min-width:24px;padding:2px 7px;border-radius:999px;box-sizing:border-box;background:#eaaa56;color:#152434;font-size:.85rem;text-align:center;font-variant-numeric:tabular-nums}.teamTabs b>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.panel>[data-team-view=people]>.evidence,.panel>[data-team-view=requests]>:not(.evidence){display:none}
+}

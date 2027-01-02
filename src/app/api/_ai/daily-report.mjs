@@ -33,6 +33,19 @@ export function createDailyReport({workspace}){
     orders:kept.filter(row=>row.type==='MATERIAL_REQUEST').map(row=>({material:text(row.title),unit:text(row.unit,40),requested:text(row.requested,30),state:['DRAFT','APPROVED','PARTIAL'].includes(row.purchase)?row.purchase:'NONE',ordered:text(row.ordered,30),received:text(row.received,30),at:instant(row.at)}))};
   });
  },
+ // Último día anterior con algún registro, para no retroceder de a uno cuando el día está vacío.
+ previousDay(session,{projectId,scope,date}){
+  requireWorkspaceIdentity(session);
+  return workspace.integrationProject(session,{projectId,scope},false,async client=>{
+   const before=new Date(date+'T00:00:00.000'+OFFSET).toISOString();
+   const row=(await client.query(`SELECT max(at) AS at FROM (
+     SELECT max(to_char("createdAt",'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) AS at FROM public."Incident" WHERE "projectId"=$1 AND "createdAt"<$2::timestamp AND (metadata->'fieldOperations'->>'version'='1' AND metadata->'fieldOperations'->>'kind'='EVIDENCE' AND metadata->'fieldOperations'->'review'->>'decision' IS DISTINCT FROM 'REJECT' OR metadata->'siteRegister'->>'version'='1' AND metadata->'siteRegister'->>'type'='ISSUE')
+     UNION ALL SELECT max(r->>'at') FROM public."Incident" i CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(i.metadata->'procurement'->'receipts')='array' THEN i.metadata->'procurement'->'receipts' ELSE '[]'::jsonb END) r WHERE i."projectId"=$1 AND i.metadata->'siteRegister'->>'type'='MATERIAL_REQUEST' AND r->>'at'<$3
+     UNION ALL SELECT max(to_char(CASE WHEN status='APPLIED' THEN "resolvedAt" ELSE "createdAt" END,'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) FROM public."OperationalProposal" WHERE "projectId"=$1 AND type='TASK_PROGRESS' AND (status='APPLIED' AND "resolvedAt"<$2::timestamp OR status='PENDING' AND "createdAt"<$2::timestamp)
+     UNION ALL SELECT max(metadata->'fieldOperations'->>'recordedAt') FROM public."AttendanceEntry" WHERE "projectId"=$1 AND metadata->'fieldOperations'->>'eventType'='CHECK_IN' AND metadata->'fieldOperations'->>'recordedAt'<$3) activity`,[projectId,before.slice(0,-1),before])).rows[0];
+   const at=instant(row?.at);return at?argentineToday(new Date(at)):null;
+  });
+ },
  read(session,{projectId,scope,date}){
   requireWorkspaceIdentity(session);
   return workspace.integrationProject(session,{projectId,scope},false,async(client,member,currentScope,project)=>{
