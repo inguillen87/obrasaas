@@ -29,6 +29,10 @@ export const constructorCrmPayload=draft=>Object.fromEntries(Object.entries(cons
 
 // Tablero: agrupa sólo lo ya consultado; no ordena ni oculta registros.
 export const constructorCrmBoard=rows=>Object.entries(CRM_STAGE_LABELS).map(([stage,label])=>({stage,label,rows:rows.filter(row=>row.stage===stage)}));
+// Reprogramar en un toque: día local, sin depender de la zona horaria del servidor.
+export function constructorCrmQuickDate(days,now=new Date()){const day=new Date(now.getFullYear(),now.getMonth(),now.getDate()+days);return [day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');}
+// Mientras se guarda, la tarjeta ya se ve en su lugar nuevo y marcada; si no se confirma, vuelve a como estaba.
+export const constructorCrmPreview=(rows,row,draft)=>row&&draft?rows.map(item=>item.id===row.id?{...item,stage:draft.stage,nextFollowUpOn:draft.nextFollowUpOn||null,saving:true}:item):rows;
 // Día de calendario local; las oportunidades cerradas no reclaman seguimiento.
 export function constructorCrmFollowUp(row,now=new Date()){
  if(!row.nextFollowUpOn||['WON','LOST'].includes(row.stage))return null;
