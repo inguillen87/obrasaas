@@ -1,6 +1,6 @@
 # Operación integral de una obra: corte del 1 de octubre de 2026
 
-Base: master `2e6edee85726231b25cb845b7884bd100741ef5f`. Este corte usa las tablas productivas existentes de ObraSaaS. No modifica MuniControl, el número demo, la app/WABA actuales ni sus tokens. No sustituye el esquema vivo por el esquema enterprise.
+Base: master `2e6edee85726231b25cb845b7884bd100741ef5f`. Este corte usa las tablas productivas existentes de ObraSaaS. No modifica el número demo, la app/WABA actuales ni sus tokens. No sustituye el esquema vivo por el esquema enterprise.
 
 ## Recorrido integrado
 
